@@ -23,7 +23,8 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 | `safety_tables.py` | The tables `SafetyClassifier` reads: risky programs, protected prefixes, wrappers, the backstop rows |
 | `assignments.py` | Which variables a call assigns besides a leading `NAME=value` (`export`/`declare`, `read`, `printf -v`, namerefs, `for`, `${NAME:=x}`), so `safety.py` can note a changed `PATH`; a name built at run time asks (`docs/INVARIANTS.md` §2.83) |
 | `state.py` | VERIFY_STATE: `StateVerifier`, preconditions rechecked between steps, TTL cached |
-| `script_rules.py` | Recognising the sed and awk programs torra runs without a tick: a parser that accepts only simple sed commands, and an awk check that blanks string literals first (`docs/INVARIANTS.md` §2.72) |
+| `script_rules.py` | Recognising the sed programs torra runs without a tick: a parser that accepts only simple sed commands (`docs/INVARIANTS.md` §2.72) |
+| `awk_program.py` | Reading an awk program as awk reads it (strings, regex literals, comments, backslash-newline) and allowing only pure builtins, `print` to stdout and `getline` from the main input; anything else, or anything read two ways, asks (P5.6, `docs/plans/P5_6_TO_P5_9_PLAN.md`) |
 | `service_state.py` | Reading and restoring systemd unit state for a step's undo: which units a `systemctl` step names, a unit's scope, active and enabled state, and the verbs that put both back (`docs/INVARIANTS.md` §2.63) |
 | `undo.py` | ROLLBACK_ON_FAIL, half one: `UndoGenerator` derives undo actions from what a step declares -- also `capture_remote_file`, the same real snapshot/restore bar over an optional executor SSH runner, for `remote_push` steps (`docs/INVARIANTS.md` §2.53) |
 | `undo_types.py` | `SnapshotKind`, `Snapshot` and `UndoAction`; `undo.py` re-exports them |

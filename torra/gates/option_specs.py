@@ -33,6 +33,16 @@ def _n(words: str) -> frozenset[str]:
     return frozenset(words.split())
 
 
+# mount (util-linux 2.39.3) `mount --help`: with no operand it lists, filtered by -t. Off: -a (mounts
+# every fstab entry), -L/-U (mount by label or UUID), and every other option (P5.9).
+MOUNT = OptionSpec(
+    short="lhV",
+    short_value="t",
+    long=_n("--show-labels --help --version"),
+    long_value=_n("--types"),
+)
+
+
 # sort (GNU coreutils 9.4) --help. Off: -o/--output (writes), --compress-program (runs a program),
 # -T/--temporary-directory (writes temporaries where told).
 SORT = OptionSpec(

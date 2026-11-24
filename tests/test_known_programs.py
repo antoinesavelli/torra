@@ -301,6 +301,12 @@ READ_ONLY_COMMANDS = [
     "ip a",
     "mount",
     "mount -l",
+    # P5.9 Phase 1: spellings iproute2 resolves to read-only options, and mount listing by type.
+    "ip -fam inet a",
+    "ip -c=always -human-readable -s link",
+    "ip -4 -- route show",
+    "mount -t ext4",
+    "mount --types=ext4 -l",
 ]
 
 #: Known writers with a bounded effect: they run, flagged CAUTION.
@@ -674,38 +680,45 @@ ASKS = [
     "awk 'BEGIN { \"id\" | getline }'",
     "awk '{ print > \"/tmp/x\" }' f",
     "mount -a -t nfs",
-    _until(1, 'awk \'BEGIN{ if (match("a", /"/) || 1) system("touch m1") }\''),
-    _until(1, 'awk \'/"/ || 1 {system("touch m2")}\' in.txt'),
-    _until(1, 'awk \'BEGIN{ x = 1 # "\nsystem("touch m3") }\''),
-    _until(1, 'awk \'BEGIN{ print "x" \\\n> "m4" }\''),
-    _until(1, 'awk \'BEGIN{ if (match("a", /"/) || 1) print "id" | "sh" }\''),
-    _until(1, 'gawk \'BEGIN{ f = "system"; @f("id") }\''),
-    _until(1, "gawk '@include \"x.awk\"'"),
-    _until(1, 'sudo awk \'/"/ || 1 {system("touch m")}\' f'),
-    _until(1, "gawk '@load \"filefuncs\"; BEGIN{}'"),
-    _until(1, 'awk \'/a\\/"/ {system("id")}\' f'),
-    _until(1, 'awk \'{print}#"\n{system("id")}\' f'),
-    _until(1, "awk '{print $0 ~ /;/ > \"F\"}' f"),
-    _until(1, 'awk \'BEGIN { if (1) /"/; system("id") }\''),
-    _until(1, 'awk \'BEGIN{ printf "x" \\\n| "sh" }\''),
-    _until(1, 'awk \'/[/]"/ { system("id") }\' f'),
-    _until(1, "awk '{ getline line < \"/etc/shadow\"; print line }' f"),
-    _until(1, "gawk -e 'BEGIN { x = sys' -e 'tem(\"id\") }'"),
-    _until(1, 'env awk \'/"/ || 1 {system("id")}\' f'),
-    _until(1, "printf 'route del default\\n' | ip -b -"),
-    _until(1, "ip -force -batch /tmp/b"),
-    _until(1, "mount -a"),
-    _until(1, "ip -batch /tmp/b"),
-    _until(1, "ip -b /tmp/b"),
-    _until(1, "ip --batch /tmp/b"),
-    _until(1, "ip -ba -"),
-    _until(1, "ip -br -b /tmp/b"),
-    _until(1, "ip -fo -b /tmp/b"),
-    _until(1, "env ip -b -"),
-    _until(1, "sudo ip -b /tmp/b"),
-    _until(1, "mount -av"),
-    _until(1, "mount --all"),
-    _until(1, "sudo mount -a"),
+    'awk \'BEGIN{ if (match("a", /"/) || 1) system("touch m1") }\'',
+    'awk \'/"/ || 1 {system("touch m2")}\' in.txt',
+    'awk \'BEGIN{ x = 1 # "\nsystem("touch m3") }\'',
+    'awk \'BEGIN{ print "x" \\\n> "m4" }\'',
+    'awk \'BEGIN{ if (match("a", /"/) || 1) print "id" | "sh" }\'',
+    'gawk \'BEGIN{ f = "system"; @f("id") }\'',
+    "gawk '@include \"x.awk\"'",
+    'sudo awk \'/"/ || 1 {system("touch m")}\' f',
+    "gawk '@load \"filefuncs\"; BEGIN{}'",
+    'awk \'/a\\/"/ {system("id")}\' f',
+    'awk \'{print}#"\n{system("id")}\' f',
+    "awk '{print $0 ~ /;/ > \"F\"}' f",
+    'awk \'BEGIN { if (1) /"/; system("id") }\'',
+    'awk \'BEGIN{ printf "x" \\\n| "sh" }\'',
+    'awk \'/[/]"/ { system("id") }\' f',
+    "awk '{ getline line < \"/etc/shadow\"; print line }' f",
+    "gawk -e 'BEGIN { x = sys' -e 'tem(\"id\") }'",
+    'env awk \'/"/ || 1 {system("id")}\' f',
+    "printf 'route del default\\n' | ip -b -",
+    "ip -force -batch /tmp/b",
+    "mount -a",
+    "ip -batch /tmp/b",
+    "ip -b /tmp/b",
+    "ip --batch /tmp/b",
+    "ip -ba -",
+    "ip -br -b /tmp/b",
+    "ip -fo -b /tmp/b",
+    "env ip -b -",
+    "sudo ip -b /tmp/b",
+    "mount -av",
+    "mount --all",
+    "sudo mount -a",
+    # P5.9 Phase 1: ip resolves a prefix to the first option in its own order.
+    "ip --b /tmp/b",
+    "ip -fo link show",
+    "ip -r link show",
+    "ip -c=evil a",
+    "mount -L root",
+    "mount -- -a",
     _until(2, "git ls-remote --upload-pack='touch m7; false' ./repo"),
     _until(2, "git ls-remote -u 'touch x' /tmp/r"),
     _until(2, "git fetch --upload-pack='touch x' origin"),
@@ -1557,17 +1570,6 @@ def test_the_sed_positive_parser_accepts_simple_scripts_and_refuses_everything_e
         ""[:0] + "x",
     ):
         assert not sed_script_is_simple(bad), bad
-
-
-def test_the_awk_check_ignores_string_literals_but_not_redirects() -> None:
-    from torra.gates.script_rules import awk_program_is_safe
-
-    assert awk_program_is_safe('{print $1 " -> " $2}')
-    assert awk_program_is_safe("$3 > 80 {print $1}")
-    assert not awk_program_is_safe('{print "a;b" > "/tmp/x"}')
-    assert not awk_program_is_safe('BEGIN{"cmd" | getline x}')
-    assert not awk_program_is_safe('BEGIN{"cmd" |& getline}')
-    assert not awk_program_is_safe('{system("x")}')
 
 
 def test_a_combined_c_flag_unwraps_its_payload_like_a_plain_c() -> None:

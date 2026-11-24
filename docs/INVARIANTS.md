@@ -1133,7 +1133,8 @@ snapshot over a file edited since the last check.
 - Deny lists match option abbreviations (`_hits`: `--out` for `--output`, `--del`, `--req`) and attached
   values (`-C/etc`, `-t/dir`, `unzip -d/etc`); destination flags are collected for every writer; abbreviated
   destructive options ask.
-- `ip` (verb allowlist), `sed` (parser), `awk` (string literals blanked before the check) and `git config`
+- `ip` (options resolved as ip resolves them, then a verb allowlist), `sed` (parser), `awk` (a lexer and an
+  allow list, `torra/gates/awk_program.py`) and `git config`
   are judged by what they positively accept, not by what they are known to avoid.
 - Indirect runners are judged or unwrapped: `<(...)` and `>(...)` like `$(...)`; `env -S`, `su
   -c`/`-lc`/`--command` and `bash -lc` unwrapped or left as the unknown program; a function definition hides

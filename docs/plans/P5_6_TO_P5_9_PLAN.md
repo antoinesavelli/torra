@@ -1,8 +1,8 @@
 # Plan: P5.6 to P5.9, the judges §2.93 left deny-shaped go on allow lists
 
 Status: active
-Owner decisions pending: G0 (O1 to O6, section 3)
-Last verified: 53b09c4 on 2026-11-24
+Owner decisions pending: G1 (O1 to O6 answered and G0 given 2026-11-24; Phase 1 done)
+Last verified: e0cf085 on 2026-11-24 (Phase 1 built on it)
 Executor: this Opus session builds each phase; one fresh Opus verifies the integrated diff against the request and the grade section
 
 ## 1. Goal
@@ -72,7 +72,7 @@ case, time and bit functions; `close` and `fflush` write nothing). Everything el
 - `system`, or any name other than a pure builtin followed by `(`, so a user function and `x (y)` ask too;
 - any `|` other than `||` (pipes, `|&`); any `>`/`>>` inside a `print`/`printf` statement; `getline` with `<`;
 - `@` anywhere outside a string or regex (gawk indirect calls, `@include`, `@load`, `@namespace`); `::`;
-- `function`/`func` definitions (no real one-liner uses one);
+- `function`/`func` definitions (the Phase 1 replay found one real script with one; see its result);
 - anything the lexer cannot read one way: an unterminated string or regex, a newline inside either, a `\` not
   followed by a newline, a `[` bracket holding `/` inside a regex (gawk reads past it, mawk stops), an unknown
   character;
@@ -174,7 +174,8 @@ environment, so each replay records the sorted names of its environment and runs
 
 Done 2026-11-24: this plan, the corpus above, the baseline. Suite at this commit in section 8.
 
-**Gate G0 (owner):** O1 to O6 answered, and a yes to edit `torra/gates/**` for Phase 1.
+**Gate G0 (owner):** O1 to O6 answered, and a yes to edit `torra/gates/**` for Phase 1. Given 2026-11-24: all six
+as recommended (O4 = A). The section 7 items were not taken up.
 
 ### Phase 1: awk (P5.6), ip and mount (P5.9)
 
@@ -231,3 +232,26 @@ Done 2026-11-24: this plan, the corpus above, the baseline. Suite at this commit
 Phase 3: 26), 10 pairs (8 Phase 3, 2 residual), 6 plain guards, 37 read-only cases. Suite 2547 passed and 5
 xfailed before, 2590 passed and 89 xfailed after; `ruff check`, `ruff format --check`, `mypy` clean; scorecard
 strong (band mean 3.83, floor 3.80). Baseline as in section 5.
+
+**Phase 1 (2026-11-24).** `torra/gates/awk_program.py` (new): the lexer and allow list of O1; `_awk_ok` lexes only
+the program text (the one `-e`/`--source` value, else the first operand), and two or more sources ask;
+`awk_program_is_safe` and its regexes left `script_rules.py`. `_ip` resolves each global option through iproute2
+6.1.0's own order (`_IP_OPTIONS`, `system_checks.py`), one extra leading `-` dropped, and only `-color` takes
+`=WHEN`; `mount` is `allowing(MOUNT, no_operands)`. All 32 Phase 1 cases pass and are plain cases now; 66 lexer
+tests in `tests/test_awk_program.py` (the old awk test's assertions among them), 11 more `ip`/`mount` spellings.
+Breaking the first build found three holes, each confirmed on mawk 1.3.4 and fixed with its cases:
+- mawk divides after `getline`, so `x = getline / system("id") / 2` ran `system` while the lexer read a regex.
+  A `/` after a keyword now starts a regex only after `print printf return exit else do`; after any other it asks.
+- mawk reads gawk's `BEGINFILE` as a plain name (`BEGINFILE / system("id") / 1` is a pattern): same fix.
+- a newline after `,`, `&&`, `||`, `{`, `?`, `:`, `do` or `else` continues the statement, so `print $1,<newline>
+  $2 > "f"` wrote `f`. Such a newline no longer ends a print.
+mawk has no `-e` (it refuses the option), so only gawk joins sources. `ip -f -b link` and `ip link show -b` stay
+SAFE: ip rejects `-b` as a family and as a device (checked).
+
+Suite 2707 passed and 57 xfailed (2590 and 89 before); `ruff check`, `ruff format --check`, `mypy` clean;
+scorecard `--enforce` strong (band mean 3.83, floor 3.80). Replay against the baseline, commands present in both
+runs: 3 moved, all SAFE to DANGEROUS, all explained under O6. One is the grade's own live probe (`ip -h` with
+`ip -b -` in the same line). Two are one real script, run twice, that defines `function flush()` to print
+section sizes of `AGENTS.md`: function definitions ask under O1. Widening O1 to allow a function the program
+defines (its body checked by the same rules, its name not a builtin) would free them; the owner's call at G1.
+

@@ -20,6 +20,7 @@ from .option_specs import (
     HOSTNAME,
     JOURNALCTL,
     MOKUTIL,
+    MOUNT,
     RG,
     SDIFF,
     SENSORS,
@@ -177,7 +178,7 @@ PREDICATES: dict[str, Callable[[Sequence[str]], str | None]] = {
     "uniq": lambda argv: READ_ONLY if len(_operands(argv)) <= 1 else None,
     "find": lambda argv: None if _FIND_WRITES & set(argv[1:]) else READ_ONLY,
     "dd": lambda argv: BOUNDED_WRITE if any(a.startswith("of=") for a in argv[1:]) else READ_ONLY,
-    "mount": lambda argv: None if _operands(argv) else READ_ONLY,
+    "mount": allowing(MOUNT, no_operands),  # no operand lists; -a, -L, -U mount (P5.9)
     "ip": lambda argv: _ip(argv),
     "sed": _sed,
     "awk": _awk,

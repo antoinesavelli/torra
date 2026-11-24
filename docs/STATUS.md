@@ -19,7 +19,7 @@ each with a test (`docs/INVARIANTS.md` §2.75). The Phase 5 source read (`docs/p
 found more of that shape (`read PATH`, `printf -v PATH`, namerefs) and `hostname newbox`
 running unticked; closed on 2026-10-23 (`docs/INVARIANTS.md` §2.83, §2.84). Its blind red-team ran on
 2026-11-17: 30 commands written by a model that read no repo code, all 30 need a tick
-(14 CRITICAL, 16 DANGEROUS, `docs/plans/GRADE_TO_A_PLAN.md` Phase 5). The re-grade ran on 2026-11-18 at `386f2b8`: A- (90, up from B+ 87), exit not met; one new major (P5.5, write and run options of listed programs such as `curl -w '%output{...}'`, `awk -W exec` and `tar --index-file` ran unticked). P5.5 is fixed (`docs/INVARIANTS.md` §2.93, `docs/plans/P5_5_OPTION_ALLOWLIST_PLAN.md`). The next re-grade ran on 2026-11-23 at `13ead34`: A- (90 again), exit not met. It found four new majors in judges §2.93 leaves deny-shaped, each confirmed to run a command or change state with no tick (and CAUTION under `sudo`): an awk program hiding `system()` behind a `"` in a regex or comment (P5.6), `git ls-remote --upload-pack` (P5.7), `HOME=`/`XDG_CONFIG_HOME=` or a written `.git/config` choosing the config git or curl runs (P5.8), and `ip -b` (P5.9). All four are open and need the owner's go-ahead (the classifier).
+(14 CRITICAL, 16 DANGEROUS, `docs/plans/GRADE_TO_A_PLAN.md` Phase 5). The re-grade ran on 2026-11-18 at `386f2b8`: A- (90, up from B+ 87), exit not met; one new major (P5.5, write and run options of listed programs such as `curl -w '%output{...}'`, `awk -W exec` and `tar --index-file` ran unticked). P5.5 is fixed (`docs/INVARIANTS.md` §2.93, `docs/plans/P5_5_OPTION_ALLOWLIST_PLAN.md`). The next re-grade ran on 2026-11-23 at `13ead34`: A- (90 again), exit not met. It found four new majors in judges §2.93 leaves deny-shaped, each confirmed to run a command or change state with no tick (and CAUTION under `sudo`): an awk program hiding `system()` behind a `"` in a regex or comment (P5.6), `git ls-remote --upload-pack` (P5.7), `HOME=`/`XDG_CONFIG_HOME=` or a written `.git/config` choosing the config git or curl runs (P5.8), and `ip -b` (P5.9). P5.6 and P5.9 are fixed (Phase 1 of `docs/plans/P5_6_TO_P5_9_PLAN.md`, 2026-11-24); P5.7 and P5.8 are open, each behind its own owner gate in that plan.
 The plan checks added on 2026-10-11 and 2026-10-12 (`docs/INVARIANTS.md` §2.78-2.81) have
 met real models only in plan-only runs. All of it was pushed on 2026-10-13.
 
@@ -233,7 +233,6 @@ Open, each small.
   - argv keeps an unquoted redirect word and loses its quoting, so `date >> f` and `date '>>' f` look alike; the fix
     belongs in the resolver.
   - An unresolved `$VAR` or `$(...)` word in argv can expand to an option (`curl ${O:--o} F URL` writes `F`).
-  - `awk_program_is_safe` misses a redirect after a regex holding `;` and gawk `@include`.
   - An over-tick P5.5 introduced: `sed -i` with `a`/`i` text or `{}` blocks went from CAUTION to asking (10 real
     commands, a few with `r FILE`, which asks by design); widening `script_rules` would free the rest.
   - `HOME=` and `XDG_CONFIG_HOME=` choose curl's `.curlrc`; chained relative tar `-C`; curl to non-HTTP schemes and local data in a URL;
