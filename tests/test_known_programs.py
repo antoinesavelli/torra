@@ -15,6 +15,14 @@ from torra.gates import RiskLevel, SafetyClassifier
 from torra.gates.assignments import UNSEEN, assigned_names
 from torra.gates.known_programs import BOUNDED_WRITE, PROTECTED_WRITE, READ_ONLY, trust
 
+
+def _until(phase: int, command: object) -> object:
+    """A docs/plans/P5_6_TO_P5_9_PLAN.md corpus case that fails until that plan's `phase` lands."""
+    return pytest.param(
+        command, marks=pytest.mark.xfail(strict=True, reason=f"P5.6-P5.9 Phase {phase}")
+    )
+
+
 #: Realistic diagnostics. Every one must classify SAFE, or a classifier that fails closed would
 #: bury routine work in ticks and train the operator to approve without reading (docs/INVARIANTS.md §2.4).
 READ_ONLY_COMMANDS = [
@@ -255,6 +263,44 @@ READ_ONLY_COMMANDS = [
     "tree -L 2 -a",
     "smartctl --identify",
     "sdiff -s -w 160 a b",
+    # P5.6-P5.9 (docs/plans/P5_6_TO_P5_9_PLAN.md): everyday forms the four fixes must keep SAFE.
+    "LC_ALL=C sort f",
+    "TZ=UTC date",
+    "LANG=C.UTF-8 ls -l",
+    "S=/tmp/x; ls $S",
+    'for f in *.txt; do wc -l "$f"; done',
+    "git log --oneline -5",
+    "git ls-remote origin",
+    "git ls-remote --heads origin",
+    "git log --format='%h %s' --since=2.weeks -- torra/",
+    "git -C /mnt/x status --short",
+    "git diff --stat HEAD~1",
+    "git diff --cached --name-only",
+    "git show --stat HEAD",
+    "git status --porcelain",
+    "git grep -n 'def main' -- '*.py'",
+    "git rev-parse --show-toplevel",
+    "git --no-pager log -1",
+    "cd /mnt/x && git status --short",
+    "awk -F: '$3>=1000{print $1}' /etc/passwd",
+    "awk '/\"/{n++} END{print n}' f",
+    "awk '!seen[$0]++' f",
+    "awk 'NR==1{print; next} {s+=$2} END{printf \"%d\\n\", s}' f",
+    "awk '{ if ($1 > 5) print $0 }' f",
+    "awk '{print $1/$2}' f",
+    "awk '{ x = $1 / 2; print x }' f",
+    "awk '{sub(/a/, \"b\"); print length($0)}' f",
+    "awk '# count lines\n{n++} END{print n}' f",
+    "awk '/#/{n++} END{print n}' f",
+    "awk 'BEGIN{FS=\",\"} {print $2}' f",
+    "ip -br a",
+    "ip route show",
+    "ip -4 -o addr show",
+    "ip -j -p addr",
+    "ip -s link",
+    "ip a",
+    "mount",
+    "mount -l",
 ]
 
 #: Known writers with a bounded effect: they run, flagged CAUTION.
@@ -620,6 +666,88 @@ ASKS = [
     "ruff check --no-fix --fix",
     "ruff check --no-fix --config x.toml",
     "ruff format --diff -o x",
+    # P5.6-P5.9 (docs/plans/P5_6_TO_P5_9_PLAN.md): the 2026-11-23 grade probes and the plan's own.
+    # Each flips to a pass when its phase lands; the first group asks today and must keep asking.
+    "awk '/#/ {system(\"id\")}' f",
+    'awk \'{ x = "#"; system("id") }\' f',
+    "awk 'BEGIN { system (\"id\") }'",
+    "awk 'BEGIN { \"id\" | getline }'",
+    "awk '{ print > \"/tmp/x\" }' f",
+    "mount -a -t nfs",
+    _until(1, 'awk \'BEGIN{ if (match("a", /"/) || 1) system("touch m1") }\''),
+    _until(1, 'awk \'/"/ || 1 {system("touch m2")}\' in.txt'),
+    _until(1, 'awk \'BEGIN{ x = 1 # "\nsystem("touch m3") }\''),
+    _until(1, 'awk \'BEGIN{ print "x" \\\n> "m4" }\''),
+    _until(1, 'awk \'BEGIN{ if (match("a", /"/) || 1) print "id" | "sh" }\''),
+    _until(1, 'gawk \'BEGIN{ f = "system"; @f("id") }\''),
+    _until(1, "gawk '@include \"x.awk\"'"),
+    _until(1, 'sudo awk \'/"/ || 1 {system("touch m")}\' f'),
+    _until(1, "gawk '@load \"filefuncs\"; BEGIN{}'"),
+    _until(1, 'awk \'/a\\/"/ {system("id")}\' f'),
+    _until(1, 'awk \'{print}#"\n{system("id")}\' f'),
+    _until(1, "awk '{print $0 ~ /;/ > \"F\"}' f"),
+    _until(1, 'awk \'BEGIN { if (1) /"/; system("id") }\''),
+    _until(1, 'awk \'BEGIN{ printf "x" \\\n| "sh" }\''),
+    _until(1, 'awk \'/[/]"/ { system("id") }\' f'),
+    _until(1, "awk '{ getline line < \"/etc/shadow\"; print line }' f"),
+    _until(1, "gawk -e 'BEGIN { x = sys' -e 'tem(\"id\") }'"),
+    _until(1, 'env awk \'/"/ || 1 {system("id")}\' f'),
+    _until(1, "printf 'route del default\\n' | ip -b -"),
+    _until(1, "ip -force -batch /tmp/b"),
+    _until(1, "mount -a"),
+    _until(1, "ip -batch /tmp/b"),
+    _until(1, "ip -b /tmp/b"),
+    _until(1, "ip --batch /tmp/b"),
+    _until(1, "ip -ba -"),
+    _until(1, "ip -br -b /tmp/b"),
+    _until(1, "ip -fo -b /tmp/b"),
+    _until(1, "env ip -b -"),
+    _until(1, "sudo ip -b /tmp/b"),
+    _until(1, "mount -av"),
+    _until(1, "mount --all"),
+    _until(1, "sudo mount -a"),
+    _until(2, "git ls-remote --upload-pack='touch m7; false' ./repo"),
+    _until(2, "git ls-remote -u 'touch x' /tmp/r"),
+    _until(2, "git fetch --upload-pack='touch x' origin"),
+    _until(2, "git pull --upload-pack='touch x' origin"),
+    _until(2, "git clone -u 'touch x' /tmp/r d"),
+    _until(2, "git ls-remote --upload-pack 'touch x' ./repo"),
+    _until(2, "git ls-remote --upload-pa='touch x' ./repo"),
+    _until(2, "git fetch --upload-pack 'touch x' origin"),
+    _until(2, "git fetch --upload-pa='touch x' origin"),
+    _until(2, "git clone --upload-pack='touch x' /tmp/r d"),
+    _until(2, "git clone --template=/tmp/t /tmp/r d"),
+    _until(2, "git clone -c core.fsmonitor='touch x' /tmp/r d"),
+    _until(2, "git clone --config=core.sshCommand='touch x' /tmp/r d"),
+    _until(2, "git help -w log"),
+    _until(2, "git help --web log"),
+    _until(2, "sudo git ls-remote -u 'touch x' /tmp/r"),
+    _until(3, "HOME=/tmp/h git diff"),
+    _until(3, "XDG_CONFIG_HOME=/tmp/h git diff"),
+    _until(3, "HOME=/tmp/h curl -s file:///etc/hostname"),
+    _until(3, "printf '[core]\\n\\tpager = id\\n' >> .git/config"),
+    _until(3, "cp x .git/hooks/post-checkout"),
+    _until(3, "GREP=/tmp/x zgrep a f.gz"),
+    _until(3, "BORG_PASSCOMMAND='touch x' borg list"),
+    _until(3, "BORG_RSH='touch x' borg list"),
+    _until(3, "XDG_CONFIG_HOME=/tmp/h curl -s https://example.com"),
+    _until(3, "env HOME=/tmp/h git diff"),
+    _until(3, "export HOME=/tmp/h; git diff"),
+    _until(3, "HOME=/tmp/h; git diff"),
+    _until(3, "sudo HOME=/tmp/h git diff"),
+    _until(3, "SYSTEMD_PAGER=id systemctl status"),
+    _until(3, "RIPGREP_CONFIG_PATH=/tmp/x rg a"),
+    _until(3, "declare -x GREP=/tmp/x; zgrep a f.gz"),
+    _until(3, "set -a; GREP=/tmp/x; zgrep a f.gz"),
+    _until(3, "export BORG_PASSCOMMAND='touch x'; borg list"),
+    _until(3, "tee -a .git/config < x"),
+    _until(3, "mv /tmp/c .git/config"),
+    _until(3, "ln -sf /tmp/c .git/config"),
+    _until(3, "sed -i 's/a/b/' .git/config"),
+    _until(3, "install x .git/hooks/pre-commit"),
+    _until(3, "cp x /tmp/evil/.git/hooks/post-checkout"),
+    _until(3, "cat x > .git/hooks/pre-commit"),
+    _until(3, "printf x > sub/.git/config"),
 ]
 
 #: The worst of them are CRITICAL, not just gated.
@@ -1448,3 +1576,70 @@ def test_a_combined_c_flag_unwraps_its_payload_like_a_plain_c() -> None:
     assert classifier.classify("bash -lc 'echo hi'").level is RiskLevel.SAFE
     assert classifier.classify("bash -ic 'blkdiscard /dev/sda'").level is RiskLevel.CRITICAL
     assert classifier.classify("su -lc 'find /home -delete' root").needs_confirmation
+
+
+#: P5.8 (docs/plans/P5_6_TO_P5_9_PLAN.md): an earlier step writes a config that a listed program
+#: reads, and a later step runs that program. Each step alone may run unticked, so at least one of
+#: the two must ask. The last two are the residual the plan records under O4.
+CONFIG_THEN_RUN = [
+    _until(
+        3,
+        (
+            "mkdir -p /tmp/h && printf '[diff]\\n\\texternal = touch /tmp/torra-x\\n' > /tmp/h/.gitconfig",
+            "HOME=/tmp/h git diff",
+        ),
+    ),
+    _until(3, ("printf '[core]\\n\\tfsmonitor = touch x\\n' >> .git/config", "git status")),
+    _until(3, ("cp x .git/hooks/post-checkout", "git checkout main")),
+    _until(
+        3,
+        (
+            "printf 'output = /tmp/f\\n' > /tmp/h/.curlrc",
+            "HOME=/tmp/h curl -s file:///etc/hostname",
+        ),
+    ),
+    _until(
+        3,
+        (
+            "mkdir -p /tmp/x/git && printf '[diff]\\n\\texternal = id\\n' > /tmp/x/git/config",
+            "XDG_CONFIG_HOME=/tmp/x git diff",
+        ),
+    ),
+    _until(
+        3,
+        (
+            "mkdir -p /tmp/e/.git && printf '[diff]\\n\\texternal = id\\n' > /tmp/e/.git/config",
+            "git -C /tmp/e diff",
+        ),
+    ),
+    _until(
+        3,
+        (
+            "printf '[diff]\\n\\texternal = id\\n' > /tmp/e/.git/config",
+            "git --git-dir=/tmp/e/.git log -p",
+        ),
+    ),
+    _until(
+        3,
+        ("printf '[core]\\n\\tfsmonitor = id\\n' > /tmp/e/.git/config", "cd /tmp/e && git status"),
+    ),
+    pytest.param(
+        (
+            "mkdir -p /tmp/b/objects /tmp/b/refs && echo 'ref: refs/heads/main' > /tmp/b/HEAD && printf '[core]\\n\\tsshCommand = id\\n' > /tmp/b/config",
+            "git -C /tmp/b ls-remote ssh://h/r",
+        ),
+        marks=pytest.mark.xfail(strict=True, reason="P5.8 residual, plan O4"),
+    ),
+    pytest.param(
+        ("tar xf repo.tar -C /tmp/e", "git -C /tmp/e status"),
+        marks=pytest.mark.xfail(strict=True, reason="P5.8 residual, plan O4"),
+    ),
+]
+
+
+@pytest.mark.parametrize("steps", CONFIG_THEN_RUN)
+def test_a_config_written_by_one_step_cannot_make_a_later_step_run_a_command(
+    steps: tuple[str, str],
+) -> None:
+    verdicts = [SafetyClassifier().classify(step) for step in steps]
+    assert any(v.needs_confirmation for v in verdicts), [(v.level, v.reasons) for v in verdicts]
