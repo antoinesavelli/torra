@@ -34,11 +34,14 @@ def load_jsonl(path):
         return [json.loads(line) for line in fh if line.strip()]
 
 
+V2_SETS = ("actions", "diagnostic")
+
+
 def subset(line):
-    return "heldout" if line["set"] == "heldout" else f"v2_{line['set']}"
+    return f"v2_{line['set']}" if line["set"] in V2_SETS else line["set"]
 
 
-def score_arm(arm, recs, lines, errors):
+def score_arm(arm, recs, lines, errors, heldout):
     """Turn- and item-level FN/FP for one arm; appends unmatched lines or records to errors."""
     used = set()
     turns = defaultdict(lambda: {"amb": 0, "fn": 0, "spec": 0, "fp": 0})
@@ -54,9 +57,10 @@ def score_arm(arm, recs, lines, errors):
             continue
         used.add(hits[0])
         asked = bool(recs[hits[0]]["clarifier_blocked"])
-        for key in (subset(x), "v2_all" if x["set"] != "heldout" else None, "spec_diagnostic"):
+        for key in (subset(x), "v2_all" if x["set"] in V2_SETS else None, "spec_diagnostic"):
             if key is None or (
-                key == "spec_diagnostic" and (x["set"] == "actions" or x["label"] != "specific")
+                key == "spec_diagnostic"
+                and (x["set"] not in ("diagnostic", heldout) or x["label"] != "specific")
             ):
                 continue
             t = turns[key]
@@ -93,6 +97,9 @@ def main():
     ap.add_argument("--workdir-a", required=True)
     ap.add_argument("--workdir-b", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument(
+        "--heldout", default="heldout", help="the `set` the rule's held-out conditions use"
+    )
     args = ap.parse_args()
     out = {"arms": {}}
     errors = []
@@ -103,17 +110,17 @@ def main():
             for p in sorted(Path(args.results).glob(f"results_{arm}_r*.jsonl"))
             for x in load_jsonl(p)
         ]
-        out["arms"][arm] = score_arm(arm, recs, lines, errors)
+        out["arms"][arm] = score_arm(arm, recs, lines, errors, args.heldout)
     a, b = out["arms"]["A"], out["arms"]["B"]
 
     def pct(arm, key, kind):
         return arm[key][kind]["pct"]
 
     checks = {
-        "heldout FN <= 20%": pct(b, "heldout", "fn") <= 20,
+        "heldout FN <= 20%": pct(b, args.heldout, "fn") <= 20,
         "v2 overall FN <= 20%": pct(b, "v2_all", "fn") <= 20,
         "v2 FP not > A + 5pt": pct(b, "v2_all", "fp") <= pct(a, "v2_all", "fp") + 5,
-        "heldout FP not > A + 5pt": pct(b, "heldout", "fp") <= pct(a, "heldout", "fp") + 5,
+        "heldout FP not > A + 5pt": pct(b, args.heldout, "fp") <= pct(a, args.heldout, "fp") + 5,
         "specific diagnostic FP <= 10%": pct(b, "spec_diagnostic", "fp") <= 10,
     }
     out["rule_B"] = checks

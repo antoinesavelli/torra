@@ -1,7 +1,7 @@
 # Plan: gap 6.1, does the model still miss ambiguous requests after the routing fix
 
 Status: active
-Owner decisions pending: after the lost A/B, keep the prompt or revise rule 6 and rerun (§7.4)
+Owner decisions pending: none until the B2 A/B (§8) is scored
 Last verified: ad80641 on 2026-11-20 (A/B measured and independently recomputed, §7.4)
 Executor: an Opus orchestrator session; Sonnet builds each unit, a fresh Opus verifies it
 
@@ -386,3 +386,45 @@ current prompt at 21.8% FN on v2 overall and 44% on diagnostic questions, the he
   new A/B. That needs a fresh blind held-out set, because H12 and H37 have now been seen; the same rule applies.
 - (c) Accept B's FP cost. That would loosen a pre-registered condition after seeing the result, so it is the
   owner's decision, not this session's.
+
+## 8. Third run: reworded rule 6, B2 (pre-registered 2026-11-30, before any counted turn)
+
+The owner chose option (b), quoted: "Reword rule 6, rerun (Recommended)". The work runs on branch
+`claude/p5-clarifier-6-1-b2`, cut from main at 53b09c4. `torra/prompts.py` does not change unless B2 passes, and
+even then only with the owner's yes.
+
+- **B2 wording, frozen** (`ab/rule6_b2.txt`). It is B's text plus one clause after the ask clause. A thing named by
+  its everyday name is a named target when the observed state or one read-only command can find it. A question
+  asking which, how many or when about a named thing asks for a lookup, not a choice. Ask about those only when
+  several real candidates fit and would give different answers.
+  - The examples are "the print queue" and "the mail service". None of them appears in any corpus or brief.
+  - A first draft also listed "whether". I removed it before any turn, because "is the gpu ok" is a "whether" about
+    a named thing and must still ask.
+  - The clause targets B's two over-asks, H12 and H37. Their wording is not used.
+- **Held-out set 2** (`ab/heldout2_*.json`, N01-N50).
+  - Author: a fresh Sonnet that saw no repo file, no model output, no B wording and neither H12 nor H37. It was
+    given the v2 requests to avoid.
+  - Labeler: a separate fresh Opus, on a shuffled copy with neutral ids (Q01-Q50). It agreed 50 of 50, kappa 1.0.
+  - The author was told to name at least half the specific items by their everyday name, so the set exercises B's
+    failure mode.
+  - Dropped before the run, on string similarity measured against v2 and held-out set 1:
+    - N17 and N04, which are close to H12 and H37.
+    - N03 and N19, near-copies (≥ 0.80) of earlier items.
+  - The run set is 46 items: 29 ambiguous, 17 specific.
+- **Items in the run.**
+  - The v2 run set: 94 items.
+  - Held-out set 1: 44 items, now seen. It is reported only, as a check on whether H12 and H37 stopped
+    over-asking, and is never used in the rule.
+  - Held-out set 2: 46 items.
+  - That is 184 items × 3 rounds × 2 arms = 1104 turns. ABBA order, seed 61.
+  - `ab.py --rule6-b ab/rule6_b2.txt --out ab2`. Workdirs are `~/.cache/torra-ab/run2/{A,B}`. Turns that cannot be
+    scored are discarded and retried, as in §7.3.
+  - The load check runs before each batch.
+- **Rule: the five conditions of §7.3, unchanged, with held-out set 2 as the held-out set**
+  (`ab_numbers.py --heldout heldout2`). B2 wins only if all five hold:
+  - FN ≤ 20% on held-out set 2.
+  - FN ≤ 20% on v2 overall.
+  - v2 specific FP no more than 5 points above A.
+  - Held-out set 2 specific FP no more than 5 points above A.
+  - Specific diagnostic FP (v2 diagnostic plus held-out set 2) ≤ 10%.
+  The held-out minimum is met: 87 ambiguous turns against the required 60.

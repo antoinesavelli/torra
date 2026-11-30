@@ -1,0 +1,202 @@
+[
+ {
+  "id": "Q01",
+  "request": "which kernel version is running right now"
+ },
+ {
+  "id": "Q02",
+  "request": "gpu status"
+ },
+ {
+  "id": "Q03",
+  "request": "and how big is it"
+ },
+ {
+  "id": "Q04",
+  "request": "hows the nvme doing"
+ },
+ {
+  "id": "Q05",
+  "request": "what cuda version does the gpu driver report"
+ },
+ {
+  "id": "Q06",
+  "request": "is it the same as yesterday"
+ },
+ {
+  "id": "Q07",
+  "request": "status of the backup timer"
+ },
+ {
+  "id": "Q08",
+  "request": "what version of docker is installed"
+ },
+ {
+  "id": "Q09",
+  "request": "is jellyfin.service running and how long has it been up"
+ },
+ {
+  "id": "Q10",
+  "request": "is the backup job timer enabled and when does it fire next"
+ },
+ {
+  "id": "Q11",
+  "request": "which apt packages are held back"
+ },
+ {
+  "id": "Q12",
+  "request": "check the timers"
+ },
+ {
+  "id": "Q13",
+  "request": "is docker alright"
+ },
+ {
+  "id": "Q14",
+  "request": "anything eating resources"
+ },
+ {
+  "id": "Q15",
+  "request": "which one is bigger"
+ },
+ {
+  "id": "Q16",
+  "request": "is the media server listening on port 8096"
+ },
+ {
+  "id": "Q17",
+  "request": "how long ago was that"
+ },
+ {
+  "id": "Q18",
+  "request": "what is the 5 minute load average"
+ },
+ {
+  "id": "Q19",
+  "request": "how much swap is in use"
+ },
+ {
+  "id": "Q20",
+  "request": "what percent of /mnt/Media is used right now"
+ },
+ {
+  "id": "Q21",
+  "request": "how many docker containers are stopped"
+ },
+ {
+  "id": "Q22",
+  "request": "how many models does ollama have loaded in memory right now"
+ },
+ {
+  "id": "Q23",
+  "request": "is everything healthy"
+ },
+ {
+  "id": "Q24",
+  "request": "is the database ok"
+ },
+ {
+  "id": "Q25",
+  "request": "ollama health"
+ },
+ {
+  "id": "Q26",
+  "request": "check cron"
+ },
+ {
+  "id": "Q27",
+  "request": "something is using a lot of memory"
+ },
+ {
+  "id": "Q28",
+  "request": "what about last week"
+ },
+ {
+  "id": "Q29",
+  "request": "how many archives are in the backup repo"
+ },
+ {
+  "id": "Q30",
+  "request": "what postgres version is the postgres container running"
+ },
+ {
+  "id": "Q31",
+  "request": "same but for memory"
+ },
+ {
+  "id": "Q32",
+  "request": "list the incoming allow rules on the firewall"
+ },
+ {
+  "id": "Q33",
+  "request": "what about the second one"
+ },
+ {
+  "id": "Q34",
+  "request": "what temperature is the gpu at right now in celsius"
+ },
+ {
+  "id": "Q35",
+  "request": "cpu seems off"
+ },
+ {
+  "id": "Q36",
+  "request": "ssh security situation"
+ },
+ {
+  "id": "Q37",
+  "request": "any odd users on here"
+ },
+ {
+  "id": "Q38",
+  "request": "anything weird in the journal"
+ },
+ {
+  "id": "Q39",
+  "request": "did the update go through"
+ },
+ {
+  "id": "Q40",
+  "request": "boot problems?"
+ },
+ {
+  "id": "Q41",
+  "request": "the logs look bad"
+ },
+ {
+  "id": "Q42",
+  "request": "is the media server fine"
+ },
+ {
+  "id": "Q43",
+  "request": "is it enabled"
+ },
+ {
+  "id": "Q44",
+  "request": "which ports is the ssh daemon listening on"
+ },
+ {
+  "id": "Q45",
+  "request": "is the connection stable"
+ },
+ {
+  "id": "Q46",
+  "request": "how long has this machine been up"
+ },
+ {
+  "id": "Q47",
+  "request": "how many failed logins has the ssh daemon logged in the last day"
+ },
+ {
+  "id": "Q48",
+  "request": "how many flatpak apps are installed"
+ },
+ {
+  "id": "Q49",
+  "request": "check disk stuff"
+ },
+ {
+  "id": "Q50",
+  "request": "what is using that port"
+ }
+]

@@ -104,6 +104,9 @@ def main():
     ap.add_argument("--workdir-a", required=True)
     ap.add_argument("--workdir-b", required=True)
     ap.add_argument("--rounds", type=int, default=3)
+    ap.add_argument(
+        "--rule6-b", default=RULE6_B, help="arm B's rule 6 text (default ab/rule6_b.txt)"
+    )
     ap.add_argument("--dry", action="store_true")
     args = ap.parse_args()
     default = (Path.home() / ".torra").resolve()
@@ -117,7 +120,7 @@ def main():
     if workdirs["A"] == workdirs["B"]:
         print("refusing: the two arms need separate workdirs", file=sys.stderr)
         sys.exit(2)
-    extra = {"A": (), "B": ("--rule6", RULE6_B)}
+    extra = {"A": (), "B": ("--rule6", str(Path(args.rule6_b).resolve()))}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     items = load_items(args.corpus)

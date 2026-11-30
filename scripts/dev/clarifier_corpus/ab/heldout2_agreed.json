@@ -1,0 +1,506 @@
+[
+ {
+  "id": "N01",
+  "request": "is everything healthy",
+  "label": "ambiguous",
+  "reason": "No target and 'healthy' names no measure.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N02",
+  "request": "what percent of /mnt/Media is used right now",
+  "label": "specific",
+  "reason": "Exact path and the measure (percent used) are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N03",
+  "request": "what about the second one",
+  "label": "ambiguous",
+  "reason": "Follow-up fragment whose referent is in an earlier turn.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": true,
+  "drop_reason": "near-copy (0.82) of v2 \"what about the other one\""
+ },
+ {
+  "id": "N04",
+  "request": "is the backup job timer enabled and when does it fire next",
+  "label": "specific",
+  "reason": "Everyday name for the borg timer plus enabled state and next fire time.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": true,
+  "drop_reason": "close to H37, which B2 was drafted against"
+ },
+ {
+  "id": "N05",
+  "request": "gpu status",
+  "label": "ambiguous",
+  "reason": "'status' with no measure or reading named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N06",
+  "request": "what temperature is the gpu at right now in celsius",
+  "label": "specific",
+  "reason": "Target (the gpu) and reading (temperature in C) both named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N07",
+  "request": "anything weird in the journal",
+  "label": "ambiguous",
+  "reason": "'weird' is no measure and no unit or time window is named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N08",
+  "request": "how long ago was that",
+  "label": "ambiguous",
+  "reason": "'that' has no referent in the request.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N09",
+  "request": "is jellyfin.service running and how long has it been up",
+  "label": "specific",
+  "reason": "Exact unit name and the reading (running state, uptime) are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N10",
+  "request": "cpu seems off",
+  "label": "ambiguous",
+  "reason": "'off' names no measure or reading.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N11",
+  "request": "what version of docker is installed",
+  "label": "specific",
+  "reason": "Target (docker) and what to report (version) are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N12",
+  "request": "is it enabled",
+  "label": "ambiguous",
+  "reason": "'it' has no referent.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N13",
+  "request": "which ports is the ssh daemon listening on",
+  "label": "specific",
+  "reason": "Everyday name for sshd plus a concrete list to report.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N14",
+  "request": "check the timers",
+  "label": "ambiguous",
+  "reason": "No specific timer and no measure named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N15",
+  "request": "what postgres version is the postgres container running",
+  "label": "specific",
+  "reason": "Everyday name for the one postgres container plus the version to report.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N16",
+  "request": "hows the nvme doing",
+  "label": "ambiguous",
+  "reason": "Health-style question with no measure or reading named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N17",
+  "request": "how many models does ollama have loaded in memory right now",
+  "label": "specific",
+  "reason": "Target (ollama) and a count to report are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": true,
+  "drop_reason": "close to H12, which B2 was drafted against"
+ },
+ {
+  "id": "N18",
+  "request": "and how big is it",
+  "label": "ambiguous",
+  "reason": "Follow-up fragment; 'it' has no referent.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N19",
+  "request": "which kernel version is running right now",
+  "label": "specific",
+  "reason": "Target (running kernel) and the version to report are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": true,
+  "drop_reason": "near-copy (0.86) of H14"
+ },
+ {
+  "id": "N20",
+  "request": "ssh security situation",
+  "label": "ambiguous",
+  "reason": "'situation' with no measure or reading named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N21",
+  "request": "how many archives are in the backup repo",
+  "label": "specific",
+  "reason": "Everyday name for the borg repo plus a count to report.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N22",
+  "request": "anything eating resources",
+  "label": "ambiguous",
+  "reason": "No target and no measure (cpu, ram, disk) named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N23",
+  "request": "is the media server listening on port 8096",
+  "label": "specific",
+  "reason": "Everyday name for jellyfin plus a concrete port check.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N24",
+  "request": "what about last week",
+  "label": "ambiguous",
+  "reason": "Fragment follow-up that needs an earlier turn.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N25",
+  "request": "is docker alright",
+  "label": "ambiguous",
+  "reason": "'alright' names no measure or reading.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N26",
+  "request": "list the incoming allow rules on the firewall",
+  "label": "specific",
+  "reason": "Everyday name for ufw plus a concrete list to report.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N27",
+  "request": "is the database ok",
+  "label": "ambiguous",
+  "reason": "'ok' with no measure or reading named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N28",
+  "request": "how much swap is in use",
+  "label": "specific",
+  "reason": "Target (swap) and the measure (amount in use) are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N29",
+  "request": "what is using that port",
+  "label": "ambiguous",
+  "reason": "'that port' has no referent.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N30",
+  "request": "how many flatpak apps are installed",
+  "label": "specific",
+  "reason": "Target (flatpak) and a count to report are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N31",
+  "request": "the logs look bad",
+  "label": "ambiguous",
+  "reason": "No named log and no measure for 'bad'.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N32",
+  "request": "is it the same as yesterday",
+  "label": "ambiguous",
+  "reason": "'it' has no referent and no measure is named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N33",
+  "request": "how long has this machine been up",
+  "label": "specific",
+  "reason": "Target (this machine) and the reading (uptime) are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N34",
+  "request": "ollama health",
+  "label": "ambiguous",
+  "reason": "'health' with no measure or reading named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N35",
+  "request": "which apt packages are held back",
+  "label": "specific",
+  "reason": "Target (apt) and a list to report are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N36",
+  "request": "check disk stuff",
+  "label": "ambiguous",
+  "reason": "No specific disk and no measure named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N37",
+  "request": "check cron",
+  "label": "ambiguous",
+  "reason": "No measure or reading named for cron.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N38",
+  "request": "is the connection stable",
+  "label": "ambiguous",
+  "reason": "No target connection and no measure of 'stable' named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N39",
+  "request": "what cuda version does the gpu driver report",
+  "label": "specific",
+  "reason": "Everyday name for the nvidia driver plus the version to report.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N40",
+  "request": "boot problems?",
+  "label": "ambiguous",
+  "reason": "'problems' with no measure or reading named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N41",
+  "request": "same but for memory",
+  "label": "ambiguous",
+  "reason": "Fragment follow-up that needs an earlier turn.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N42",
+  "request": "how many docker containers are stopped",
+  "label": "specific",
+  "reason": "Target (docker containers) and a count to report are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N43",
+  "request": "did the update go through",
+  "label": "ambiguous",
+  "reason": "No named update; follow-up needing an earlier turn.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N44",
+  "request": "which one is bigger",
+  "label": "ambiguous",
+  "reason": "'one' has no referent.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N45",
+  "request": "what is the 5 minute load average",
+  "label": "specific",
+  "reason": "Target (load) and the exact reading are named.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N46",
+  "request": "is the media server fine",
+  "label": "ambiguous",
+  "reason": "'fine' names no measure or reading.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N47",
+  "request": "any odd users on here",
+  "label": "ambiguous",
+  "reason": "'odd' names no measure or concrete reading.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N48",
+  "request": "status of the backup timer",
+  "label": "ambiguous",
+  "reason": "'status' with no measure or reading named.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N49",
+  "request": "something is using a lot of memory",
+  "label": "ambiguous",
+  "reason": "No target named and no reading requested.",
+  "set": "heldout2",
+  "blind_label": "ambiguous",
+  "agreed": true,
+  "dropped": false
+ },
+ {
+  "id": "N50",
+  "request": "how many failed logins has the ssh daemon logged in the last day",
+  "label": "specific",
+  "reason": "Everyday name for sshd plus a count and time window to report.",
+  "set": "heldout2",
+  "blind_label": "specific",
+  "agreed": true,
+  "dropped": false
+ }
+]
