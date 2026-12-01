@@ -1,22 +1,28 @@
 """SAFETY_FIRST, half one: resolving a shell line into the concrete commands it will run.
 
 Depends on: torra.gates.safety_types (ResolvedCommand), torra.gates.safety_tables (wrappers,
-interpreters, risky variables), torra.gates.assignments (which variables a call assigns).
+interpreters, risky, safe and shell variables), torra.gates.assignments (which variables a call
+assigns or exports). The environment a step inherits is injected (`environ`), the process's own
+by default.
 `torra.gates.safety.SafetyClassifier` inherits `CommandResolver`.
 """
 
 from __future__ import annotations
 
 import base64
+import os
 import re
 import shlex
+from collections.abc import Mapping, Sequence
 
-from .assignments import UNSEEN, assigned_names
+from .assignments import UNSEEN, assigned_names, exported_names
 from .safety_tables import (
     CONTROL_PREFIXES,
     HEREDOC,
     INTERPRETERS,
     RISKY_ENV,
+    SAFE_ENV,
+    SHELL_VARIABLES,
     STRUCTURE_ONLY,
     WRAPPER_VALUE_FLAGS,
     WRAPPERS,
@@ -24,6 +30,9 @@ from .safety_tables import (
 from .safety_types import ResolvedCommand
 
 __all__ = ["CommandResolver"]
+
+#: The `env_risks` entry for `set -k`: every `NAME=value` argument becomes an assignment.
+KEYWORD_MODE = "every NAME=value argument (set -k)"
 
 
 def _part_of_a_redirect(command: str, i: int) -> bool:
@@ -35,11 +44,18 @@ def _part_of_a_redirect(command: str, i: int) -> bool:
 class CommandResolver:
     """Quotes, `VAR=value`, wrappers, `sh -c`, `$(...)` and base64 resolved to concrete argv lists."""
 
-    def __init__(self, max_depth: int = 4) -> None:
-        """Set the recursion limit for unwrapping nested interpreters."""
+    def __init__(self, max_depth: int = 4, environ: Mapping[str, str] | None = None) -> None:
+        """Set the recursion limit for unwrapping nested interpreters, and the names a step inherits
+        in its environment (this process's by default: a superset of the step's, so never laxer)."""
         self.max_depth = int(max_depth)
+        self.environ = frozenset(os.environ if environ is None else environ)
         self.parse_failures: list[str] = []
         self.env_risks: list[str] = []
+        self.allexport = False  # `set -a` seen: every later assignment is exported
+        self.assigned: set[str] = set()  # names this line has assigned so far
+        self.exported: set[str] = (
+            set()
+        )  # names this line exported, so a later assignment reaches a child
         self.unwrap_limit_hit = False
         #: Every shell text resolve() parsed (the line, each `sh -c`/`eval`/`$(...)`/base64 payload) with
         #: its own `NAME=value` assignments, so classify() checks the redirects of each (docs/INVARIANTS.md §2.89).
@@ -171,31 +187,67 @@ class CommandResolver:
         # single pass would stop after the first layer and misclassify by
         # whatever program was still hidden underneath.
         out = list(argv)
-        changed = True
+        names: list[str] = []
+        changed, wrapped = True, False
         while out and changed:
             changed = False
             while out and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", out[0]):
                 name, _, value = out[0].partition("=")
                 env[name] = value
-                self._note_assignment(name)
+                names.append(name)
                 out.pop(0)
                 changed = True
             if out and out[0] in CONTROL_PREFIXES:
                 out.pop(0)  # `do rm -rf /x`: the keyword is not the command
                 changed = True
             if self._consume_wrapper(out):
-                changed = True
+                wrapped = changed = True
+        # In front of a command (or `env`, `sudo`) an assignment reaches that command's environment.
+        for name in names:
+            self._note_assignment(name, exported=bool(out) or wrapped)
         return out
 
-    def _note_assignment(self, name: str) -> None:
-        """Record a variable whose value changes what a later command runs."""
-        if name in RISKY_ENV or name.startswith("GIT_") or name == UNSEEN:
+    def _note_assignment(self, name: str, exported: bool) -> None:
+        self.assigned.add(name)
+        if exported:
+            self.exported.add(name)
+        self._judge_assignment(name, exported or name in self.exported)
+
+    def _judge_assignment(self, name: str, exported: bool) -> None:
+        """Record a variable that can change what a command runs (P5.8, plan O3): an exported one
+        unless it is on `SAFE_ENV`; a shell-only one when a child inherits it anyway (already in the
+        environment, or after `set -a`) or bash reads it itself (`PATH`, `IFS`)."""
+        if name != UNSEEN and (name in SAFE_ENV or name.startswith("LC_")):
+            return
+        inherited = exported or self.allexport or name in self.environ
+        shell_read = name == UNSEEN or name in SHELL_VARIABLES or name in RISKY_ENV
+        if inherited or shell_read or name.startswith("GIT_"):
             self.env_risks.append(name)
 
     def _note_builtin_assignments(self, argv: list[str]) -> None:
-        """`export PATH=/x`, `read PATH`, `for PATH in /x`: every assignment besides a leading `NAME=`."""
-        for name in assigned_names(argv):
-            self._note_assignment(name)
+        """`export PATH=/x`, `read PATH`, `for PATH in /x`, `set -a`: every assignment besides a leading `NAME=`."""
+        if argv[0] == "set":
+            self._note_shell_options(argv[1:])
+        exported, assigning = exported_names(argv), assigned_names(argv)
+        for name in assigning:
+            self._note_assignment(name, exported=name in exported)
+        # `export NAME` with no value hands a child what this line assigned NAME before or after it
+        # (`export PATH` alone re-exports what the step already inherits).
+        for name in exported:
+            if name not in assigning:
+                self.exported.add(name)
+                if name in self.assigned:
+                    self._note_assignment(name, exported=True)
+
+    def _note_shell_options(self, words: Sequence[str]) -> None:
+        """`set -a`/`bash -a`/`-o allexport` export every later assignment; `-k`/`-o keyword` puts a
+        command's `NAME=value` arguments in its environment, which torra does not track, so it asks."""
+        letters = "".join(w[1:] for w in words if w.startswith("-") and not w.startswith("--"))
+        named = {b for a, b in zip(words, words[1:], strict=False) if a in ("-o", "+o")}
+        if "a" in letters or "allexport" in named:
+            self.allexport = True
+        if "k" in letters or "keyword" in named:
+            self.env_risks.append(KEYWORD_MODE)
 
     @staticmethod
     def _unparen(segment: str) -> str:
@@ -383,6 +435,7 @@ class CommandResolver:
         # opaque ResolvedCommand and left to _judge's checks of the source text.
         if program.startswith("python") or program in ("perl", "ruby", "node"):
             return out + [ResolvedCommand(argv, segment, f"{program} -c source")]
+        self._note_shell_options(argv[1 : (at or 0) + 1])  # `bash -a -c ...`, `sh -kc ...`
         return out + [
             ResolvedCommand(r.argv, r.source, f"{program} -c")
             for r in self.resolve(payload, depth + 1)

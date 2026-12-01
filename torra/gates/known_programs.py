@@ -16,15 +16,17 @@ import posixpath
 import re
 from collections.abc import Callable, Sequence
 
+from .git_specs import _subcommand_at
 from .options import OptionSpec, parse
 from .program_basics import (
     BOUNDED_WRITE,
     PROTECTED_WRITE,
     READ_ONLY,
+    names_git_dir,
     reads_credentials,
 )
 from .program_checks import _operands
-from .program_options import _tar_paths
+from .program_options import _SED, _tar_paths
 from .program_tables import PREDICATES, SUBCOMMANDS
 from .subcommand_specs import LEAD_ANY, LEAD_NONE
 
@@ -40,6 +42,7 @@ __all__ = [
     "WRITER_PROGRAMS",
     "reads_credentials",
     "trust",
+    "writes_with_a_git_path",
 ]
 
 
@@ -80,6 +83,9 @@ STANDARD_BIN_DIRS = (
 )
 
 _DESTINATION_FLAGS = ("-t", "-d", "-C")
+#: Long options whose value is where the program writes; git's `--work-tree`/`--git-dir` included,
+#: so `git --work-tree=/etc checkout` is judged like `git -C /etc checkout`.
+_LONG_DESTINATIONS = ("--target-directory", "--directory", "--work-tree", "--git-dir")
 
 
 def _program(argv0: str) -> str | None:
@@ -181,11 +187,12 @@ def _unresolved(path: str) -> bool:
 
 def _flag_value(tok: str, following: list[str]) -> list[str]:
     """The path a destination flag carries, if `tok` is one: `-t dir`, `-d/dir`, `--directory=dir`."""
-    if tok in (*_DESTINATION_FLAGS, "--target-directory", "--directory"):
+    if tok in (*_DESTINATION_FLAGS, *_LONG_DESTINATIONS):
         return following
     if tok.startswith(_DESTINATION_FLAGS) and len(tok) > 2 and tok[2] in "/~.$":
         return [tok[2:]]
-    return [tok.split("=", 1)[1]] if tok.startswith(("--target-directory=", "--directory=")) else []
+    name, eq, value = tok.partition("=")
+    return [value] if eq and name in _LONG_DESTINATIONS else []
 
 
 def _flag_destinations(argv: Sequence[str]) -> list[str]:
@@ -219,3 +226,40 @@ def trust(argv: Sequence[str], protected: Callable[[str], bool]) -> str | None:
     ):
         return PROTECTED_WRITE
     return verdict
+
+
+#: Options whose value is a pattern to match, never a path to write (`rsync --exclude .git`).
+_PATTERN_OPTIONS = ("--exclude", "--include", "--filter")
+
+
+def _path_words(program: str, argv: Sequence[str]) -> list[str]:
+    """The words a writer can take as a path, source or destination: its operands (`of=` values
+    included) and destination-flag values; not a pattern option's value, nor sed's script."""
+    if program == "sed":
+        parsed = parse(argv, _SED)
+        if parsed is not None:
+            scripted = parsed.values("-e", "--expression", "-f", "--file")
+            return list(parsed.operands[0 if scripted else 1 :])
+    words = [
+        word.rpartition("=")[2]
+        for before, word in zip(argv, argv[1:], strict=False)
+        if not word.startswith("-")
+        and not (before.startswith(_PATTERN_OPTIONS) and "=" not in before)
+    ]
+    return words + _flag_destinations(argv)
+
+
+def writes_with_a_git_path(argv: Sequence[str]) -> bool:
+    """A writer naming a `.git` path as a source or destination (`cp -r evil/.git .`, `ln -s .git g`,
+    `tar -C .git`, `git clone URL x/.git`), or `ln` linking a path known only at run time (`ln -s
+    "$(git rev-parse --git-dir)" g`): whatever it writes can reach a repository's config, hooks or
+    gitfile (P5.8, docs/plans/P5_6_TO_P5_9_PLAN.md O4). Other git subcommands keep `-C`/`--git-dir`."""
+    program = _program(argv[0]) if argv else None
+    if program == "git":
+        at = _subcommand_at(argv)
+        cloning = at is not None and argv[at : at + 1] in (["clone"], ["init"])
+        return cloning and any(names_git_dir(w.rpartition("=")[2]) for w in argv[(at or 0) + 1 :])
+    words = _path_words(str(program), argv) if program else []
+    return any(names_git_dir(w) for w in words) or (
+        program == "ln" and any(_unresolved(w) for w in words)
+    )

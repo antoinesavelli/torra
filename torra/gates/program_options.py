@@ -6,16 +6,18 @@ that can still do harm (`curl -o`, `-w`, `-H`, `-X`; a sed or awk program text) 
 module-level function.
 
 Depends on: torra.gates.options (`OptionSpec`, `Parsed`, `parse`, `allowing`),
-torra.gates.program_basics (trust levels), torra.gates.script_rules (sed and awk programs).
+torra.gates.program_basics (trust levels), torra.gates.script_rules (sed programs),
+torra.gates.awk_program (awk programs).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
+from .awk_program import awk_program_is_safe
 from .options import OptionSpec, Parsed, allowing, parse
 from .program_basics import BOUNDED_WRITE, READ_ONLY
-from .script_rules import awk_program_is_safe, sed_script_is_simple
+from .script_rules import sed_script_is_simple
 
 
 def _names(text: str) -> frozenset[str]:
@@ -198,10 +200,15 @@ _AWK_WORDS = frozenset({"interactive", "version", "posix", "traditional", "usage
 
 
 def _awk_ok(parsed: Parsed) -> bool:
-    """Every program text (`-e`/`--source` value or operand) passes `awk_program_is_safe`, and
-    `-W` names one of a few harmless words (mawk would take an abbreviation; this does not)."""
-    texts = [*parsed.values("-e", "--source"), *parsed.operands]
-    return all(awk_program_is_safe(t) for t in texts if t is not None) and all(
+    """The program text passes `awk_program_is_safe`, and `-W` names one of a few harmless words
+    (mawk would take an abbreviation; this does not). The program is the one `-e`/`--source` value,
+    else the first operand; the other operands are input files and assignments. Two or more
+    `-e`/`--source` texts ask: gawk joins them, so a construct could straddle two."""
+    sources = parsed.values("-e", "--source")
+    if len(sources) > 1:
+        return False
+    texts = sources or list(parsed.operands[:1])
+    return all(t is not None and awk_program_is_safe(t) for t in texts) and all(
         w in _AWK_WORDS for w in parsed.values("-W")
     )
 

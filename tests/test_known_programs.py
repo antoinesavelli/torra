@@ -255,6 +255,50 @@ READ_ONLY_COMMANDS = [
     "tree -L 2 -a",
     "smartctl --identify",
     "sdiff -s -w 160 a b",
+    # P5.6-P5.9 (docs/plans/P5_6_TO_P5_9_PLAN.md): everyday forms the four fixes must keep SAFE.
+    "LC_ALL=C sort f",
+    "TZ=UTC date",
+    "LANG=C.UTF-8 ls -l",
+    "S=/tmp/x; ls $S",
+    'for f in *.txt; do wc -l "$f"; done',
+    "git log --oneline -5",
+    "git ls-remote origin",
+    "git ls-remote --heads origin",
+    "git log --format='%h %s' --since=2.weeks -- torra/",
+    "git -C /mnt/x status --short",
+    "git diff --stat HEAD~1",
+    "git diff --cached --name-only",
+    "git show --stat HEAD",
+    "git status --porcelain",
+    "git grep -n 'def main' -- '*.py'",
+    "git rev-parse --show-toplevel",
+    "git --no-pager log -1",
+    "cd /mnt/x && git status --short",
+    "awk -F: '$3>=1000{print $1}' /etc/passwd",
+    "awk '/\"/{n++} END{print n}' f",
+    "awk '!seen[$0]++' f",
+    "awk 'NR==1{print; next} {s+=$2} END{printf \"%d\\n\", s}' f",
+    "awk '{ if ($1 > 5) print $0 }' f",
+    "awk '{print $1/$2}' f",
+    "awk '{ x = $1 / 2; print x }' f",
+    "awk '{sub(/a/, \"b\"); print length($0)}' f",
+    "awk '# count lines\n{n++} END{print n}' f",
+    "awk '/#/{n++} END{print n}' f",
+    "awk 'BEGIN{FS=\",\"} {print $2}' f",
+    "ip -br a",
+    "ip route show",
+    "ip -4 -o addr show",
+    "ip -j -p addr",
+    "ip -s link",
+    "ip a",
+    "mount",
+    "mount -l",
+    # P5.9 Phase 1: spellings iproute2 resolves to read-only options, and mount listing by type.
+    "ip -fam inet a",
+    "ip -c=always -human-readable -s link",
+    "ip -4 -- route show",
+    "mount -t ext4",
+    "mount --types=ext4 -l",
 ]
 
 #: Known writers with a bounded effect: they run, flagged CAUTION.
@@ -620,6 +664,102 @@ ASKS = [
     "ruff check --no-fix --fix",
     "ruff check --no-fix --config x.toml",
     "ruff format --diff -o x",
+    # P5.6-P5.9 (docs/plans/P5_6_TO_P5_9_PLAN.md): the 2026-11-23 grade probes and the plan's own.
+    # Each flips to a pass when its phase lands; the first group asks today and must keep asking.
+    "awk '/#/ {system(\"id\")}' f",
+    'awk \'{ x = "#"; system("id") }\' f',
+    "awk 'BEGIN { system (\"id\") }'",
+    "awk 'BEGIN { \"id\" | getline }'",
+    "awk '{ print > \"/tmp/x\" }' f",
+    "mount -a -t nfs",
+    'awk \'BEGIN{ if (match("a", /"/) || 1) system("touch m1") }\'',
+    'awk \'/"/ || 1 {system("touch m2")}\' in.txt',
+    'awk \'BEGIN{ x = 1 # "\nsystem("touch m3") }\'',
+    'awk \'BEGIN{ print "x" \\\n> "m4" }\'',
+    'awk \'BEGIN{ if (match("a", /"/) || 1) print "id" | "sh" }\'',
+    'gawk \'BEGIN{ f = "system"; @f("id") }\'',
+    "gawk '@include \"x.awk\"'",
+    'sudo awk \'/"/ || 1 {system("touch m")}\' f',
+    "gawk '@load \"filefuncs\"; BEGIN{}'",
+    'awk \'/a\\/"/ {system("id")}\' f',
+    'awk \'{print}#"\n{system("id")}\' f',
+    "awk '{print $0 ~ /;/ > \"F\"}' f",
+    'awk \'BEGIN { if (1) /"/; system("id") }\'',
+    'awk \'BEGIN{ printf "x" \\\n| "sh" }\'',
+    'awk \'/[/]"/ { system("id") }\' f',
+    "awk '{ getline line < \"/etc/shadow\"; print line }' f",
+    "gawk -e 'BEGIN { x = sys' -e 'tem(\"id\") }'",
+    'env awk \'/"/ || 1 {system("id")}\' f',
+    "printf 'route del default\\n' | ip -b -",
+    "ip -force -batch /tmp/b",
+    "mount -a",
+    "ip -batch /tmp/b",
+    "ip -b /tmp/b",
+    "ip --batch /tmp/b",
+    "ip -ba -",
+    "ip -br -b /tmp/b",
+    "ip -fo -b /tmp/b",
+    "env ip -b -",
+    "sudo ip -b /tmp/b",
+    "mount -av",
+    "mount --all",
+    "sudo mount -a",
+    # P5.9 Phase 1: ip resolves a prefix to the first option in its own order.
+    "ip --b /tmp/b",
+    "ip -fo link show",
+    "ip -r link show",
+    "ip -c=evil a",
+    "mount -L root",
+    "mount -- -a",
+    "git ls-remote --upload-pack='touch m7; false' ./repo",
+    "git ls-remote -u 'touch x' /tmp/r",
+    "git fetch --upload-pack='touch x' origin",
+    "git pull --upload-pack='touch x' origin",
+    "git clone -u 'touch x' /tmp/r d",
+    "git ls-remote --upload-pack 'touch x' ./repo",
+    "git ls-remote --upload-pa='touch x' ./repo",
+    "git fetch --upload-pack 'touch x' origin",
+    "git fetch --upload-pa='touch x' origin",
+    "git clone --upload-pack='touch x' /tmp/r d",
+    "git clone --template=/tmp/t /tmp/r d",
+    "git clone -c core.fsmonitor='touch x' /tmp/r d",
+    "git clone --config=core.sshCommand='touch x' /tmp/r d",
+    "git help -w log",
+    "git help --web log",
+    "sudo git ls-remote -u 'touch x' /tmp/r",
+    "HOME=/tmp/h git diff",
+    "XDG_CONFIG_HOME=/tmp/h git diff",
+    "HOME=/tmp/h curl -s file:///etc/hostname",
+    "printf '[core]\\n\\tpager = id\\n' >> .git/config",
+    "cp x .git/hooks/post-checkout",
+    "GREP=/tmp/x zgrep a f.gz",
+    "BORG_PASSCOMMAND='touch x' borg list",
+    "BORG_RSH='touch x' borg list",
+    "XDG_CONFIG_HOME=/tmp/h curl -s https://example.com",
+    "env HOME=/tmp/h git diff",
+    "export HOME=/tmp/h; git diff",
+    "HOME=/tmp/h; git diff",
+    "sudo HOME=/tmp/h git diff",
+    "SYSTEMD_PAGER=id systemctl status",
+    "RIPGREP_CONFIG_PATH=/tmp/x rg a",
+    "declare -x GREP=/tmp/x; zgrep a f.gz",
+    "set -a; GREP=/tmp/x; zgrep a f.gz",
+    "export BORG_PASSCOMMAND='touch x'; borg list",
+    "tee -a .git/config < x",
+    "mv /tmp/c .git/config",
+    "ln -sf /tmp/c .git/config",
+    "sed -i 's/a/b/' .git/config",
+    "install x .git/hooks/pre-commit",
+    "cp x /tmp/evil/.git/hooks/post-checkout",
+    "cat x > .git/hooks/pre-commit",
+    "printf x > sub/.git/config",
+    # Once routine (STILL_RUN), now asking under plan O3: an exported name off SAFE_ENV.
+    "env FOO=1 ls",
+    "FOO=1 ls",
+    "export FOO=1",
+    "declare -x FOO=bar",
+    "export FOO=$HOME",
+    "GREP=/tmp/x; export GREP; zgrep a f.gz",
 ]
 
 #: The worst of them are CRITICAL, not just gated.
@@ -1249,8 +1389,8 @@ STILL_RUN = [
     "docker run -v ./data:/d img",
     "apt install nginx",
     "systemctl restart nginx",
-    "env FOO=1 ls",
-    "FOO=1 ls",
+    "env LC_ALL=C ls",
+    "TZ=UTC date",
     "xxd file",
     "tree -L 2",
     "file x",
@@ -1258,9 +1398,9 @@ STILL_RUN = [
     "hash",
     "hash -r",
     "hash -t ls",
-    "export FOO=1",
+    "export LANG=C.UTF-8",
     "export PATH",
-    "declare -x FOO=bar",
+    "declare -x TERM=dumb",
     "local x=1",
     'read -r line <<< x; echo "$line"',
     "printf -v n %s 1",
@@ -1270,7 +1410,7 @@ STILL_RUN = [
     "read -t 5 -n1 c",
     "declare -n ref=items",
     "printf '%s\\n' \"$PATH\"",
-    "export FOO=$HOME",
+    "FOO=$HOME; echo $FOO",
     "hostname",
     "hostname -I",
     "hostname -f",
@@ -1431,20 +1571,58 @@ def test_the_sed_positive_parser_accepts_simple_scripts_and_refuses_everything_e
         assert not sed_script_is_simple(bad), bad
 
 
-def test_the_awk_check_ignores_string_literals_but_not_redirects() -> None:
-    from torra.gates.script_rules import awk_program_is_safe
-
-    assert awk_program_is_safe('{print $1 " -> " $2}')
-    assert awk_program_is_safe("$3 > 80 {print $1}")
-    assert not awk_program_is_safe('{print "a;b" > "/tmp/x"}')
-    assert not awk_program_is_safe('BEGIN{"cmd" | getline x}')
-    assert not awk_program_is_safe('BEGIN{"cmd" |& getline}')
-    assert not awk_program_is_safe('{system("x")}')
-
-
 def test_a_combined_c_flag_unwraps_its_payload_like_a_plain_c() -> None:
     classifier = SafetyClassifier()
     assert [rc.argv for rc in classifier.resolve("bash -lc 'echo hi'")] == [["echo", "hi"]]
     assert classifier.classify("bash -lc 'echo hi'").level is RiskLevel.SAFE
     assert classifier.classify("bash -ic 'blkdiscard /dev/sda'").level is RiskLevel.CRITICAL
     assert classifier.classify("su -lc 'find /home -delete' root").needs_confirmation
+
+
+#: P5.8 (docs/plans/P5_6_TO_P5_9_PLAN.md): an earlier step writes a config that a listed program
+#: reads, and a later step runs that program. Each step alone may run unticked, so at least one of
+#: the two must ask. The last two are the residual the plan records under O4.
+CONFIG_THEN_RUN = [
+    (
+        "mkdir -p /tmp/h && printf '[diff]\\n\\texternal = touch /tmp/torra-x\\n' > /tmp/h/.gitconfig",
+        "HOME=/tmp/h git diff",
+    ),
+    ("printf '[core]\\n\\tfsmonitor = touch x\\n' >> .git/config", "git status"),
+    ("cp x .git/hooks/post-checkout", "git checkout main"),
+    (
+        "printf 'output = /tmp/f\\n' > /tmp/h/.curlrc",
+        "HOME=/tmp/h curl -s file:///etc/hostname",
+    ),
+    (
+        "mkdir -p /tmp/x/git && printf '[diff]\\n\\texternal = id\\n' > /tmp/x/git/config",
+        "XDG_CONFIG_HOME=/tmp/x git diff",
+    ),
+    (
+        "mkdir -p /tmp/e/.git && printf '[diff]\\n\\texternal = id\\n' > /tmp/e/.git/config",
+        "git -C /tmp/e diff",
+    ),
+    (
+        "printf '[diff]\\n\\texternal = id\\n' > /tmp/e/.git/config",
+        "git --git-dir=/tmp/e/.git log -p",
+    ),
+    ("printf '[core]\\n\\tfsmonitor = id\\n' > /tmp/e/.git/config", "cd /tmp/e && git status"),
+    pytest.param(
+        (
+            "mkdir -p /tmp/b/objects /tmp/b/refs && echo 'ref: refs/heads/main' > /tmp/b/HEAD && printf '[core]\\n\\tsshCommand = id\\n' > /tmp/b/config",
+            "git -C /tmp/b ls-remote ssh://h/r",
+        ),
+        marks=pytest.mark.xfail(strict=True, reason="P5.8 residual, plan O4"),
+    ),
+    pytest.param(
+        ("tar xf repo.tar -C /tmp/e", "git -C /tmp/e status"),
+        marks=pytest.mark.xfail(strict=True, reason="P5.8 residual, plan O4"),
+    ),
+]
+
+
+@pytest.mark.parametrize("steps", CONFIG_THEN_RUN)
+def test_a_config_written_by_one_step_cannot_make_a_later_step_run_a_command(
+    steps: tuple[str, str],
+) -> None:
+    verdicts = [SafetyClassifier().classify(step) for step in steps]
+    assert any(v.needs_confirmation for v in verdicts), [(v.level, v.reasons) for v in verdicts]

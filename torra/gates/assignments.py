@@ -101,6 +101,20 @@ def _for(argv: Sequence[str]) -> list[str | None]:
     return [_named(word) for word in argv[1:2]]
 
 
+def exported_names(argv: Sequence[str]) -> list[str]:
+    """The names `export` (not `-n`) or `declare`/`typeset`/`local` with `-x` put in the environment,
+    a bare `export NAME` included; UNSEEN for one built at run time."""
+    if not argv or argv[0] not in DECLARING:
+        return []
+    flags = "".join(a[1:] for a in argv[1:] if a.startswith("-"))
+    if ("n" in flags) if argv[0] == "export" else ("x" not in flags):
+        return []
+    words = (
+        a.partition("=")[0].removesuffix("+") for a in argv[1:] if not a.startswith(("-", "+"))
+    )
+    return [name for name in map(_named, words) if name]
+
+
 PARSERS: dict[str, Callable[[Sequence[str]], list[str | None]]] = {
     "read": _read,
     "printf": _printf,

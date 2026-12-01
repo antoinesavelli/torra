@@ -1133,7 +1133,8 @@ snapshot over a file edited since the last check.
 - Deny lists match option abbreviations (`_hits`: `--out` for `--output`, `--del`, `--req`) and attached
   values (`-C/etc`, `-t/dir`, `unzip -d/etc`); destination flags are collected for every writer; abbreviated
   destructive options ask.
-- `ip` (verb allowlist), `sed` (parser), `awk` (string literals blanked before the check) and `git config`
+- `ip` (options resolved as ip resolves them, then a verb allowlist), `sed` (parser), `awk` (a lexer and an
+  allow list, `torra/gates/awk_program.py`) and `git config`
   are judged by what they positively accept, not by what they are known to avoid.
 - Indirect runners are judged or unwrapped: `<(...)` and `>(...)` like `$(...)`; `env -S`, `su
   -c`/`-lc`/`--command` and `bash -lc` unwrapped or left as the unknown program; a function definition hides
@@ -1503,8 +1504,21 @@ cannot see (`EXPANSION`: a `$var`, a `$(...)`, a backtick), so a read-only subco
 against that spec (`option_specs.py`, `program_options.py`, `subcommand_specs.py`); an unknown, abbreviated or
 malformed option, a value that names a write, or a word ending in `;` around a subcommand (tmux reads it as a
 command separator) asks. Long names match in full only. `READ_ONLY_PROGRAMS` stay argument-blind (checked
-2026-10-13); the other `PREDICATES` keep their own checks.
+2026-10-13); the other `PREDICATES` keep their own checks, except awk program text, git, `ip` and the environment (§2.94).
 **Why:** A deny list is the open-ended shape of R-2/R-3/R-11: `curl -w '%output{F}'`, `awk -W exec`, `pip list
 --log=F` wrote or ran with no tick. Prefix matching was rejected in Phase 1: the real program matches its whole option table first, so a
 prefix rule read `curl --output F` as the allowed `--output-dir`.
 **Guarded by:** `tests/test_options.py::test_an_exact_name_matches_and_an_abbreviation_is_refused`, `tests/test_options.py::test_a_full_name_missing_from_the_spec_is_not_read_as_a_longer_spec_name`, the P5.5 rows in `ASKS` and `READ_ONLY_COMMANDS` (`tests/test_known_programs.py::test_anything_unrecognised_or_not_provably_harmless_asks`, `tests/test_known_programs.py::test_read_only_diagnostics_run_without_a_tick`)
+
+### 2.94 A listed program's program text, global options and environment are allowed by spec, not denied
+
+**Rule:** awk text is lexed as awk reads it (`torra/gates/awk_program.py`) and runs unticked only with pure builtins,
+`print`/`printf` to stdout and `getline` from main input. git's global options and each subcommand parse under a spec
+(`torra/gates/git_specs.py`); `ip` resolves options in iproute2's order. An assignment a command inherits asks unless
+its name is on `SAFE_ENV`; a shell-only one asks only for a name already in the environment, a bash variable, or
+after `set -a`. A write naming `.git`, or after a `cd` to a run-time path, is DANGEROUS. Else off-list asks.
+**Why:** The 2026-11-23 re-grade (P5.6 to P5.9) found these judges deny-shaped, each running a command unticked:
+`/"/` hiding `system()`, `git ls-remote --upload-pack`, `HOME=/tmp/h git diff`, `ip -b -`. Residual: a repository
+built without naming `.git`, or extracted from an archive.
+**Guarded by:** `tests/test_awk_program.py::test_a_program_that_runs_writes_or_cannot_be_read_one_way_asks`, `tests/test_git_specs.py::test_a_transport_output_or_config_option_asks_on_every_subcommand`, `tests/test_env_and_git_dir.py::test_an_assignment_asks_only_when_a_command_can_inherit_it`, `tests/test_env_and_git_dir.py::test_a_write_that_reaches_a_git_dir_is_dangerous`, `tests/test_known_programs.py::test_a_config_written_by_one_step_cannot_make_a_later_step_run_a_command`
+**Fix:** `996b60a`, `24371a7`, `409cdad` (`docs/plans/P5_6_TO_P5_9_PLAN.md`)

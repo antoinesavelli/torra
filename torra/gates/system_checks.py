@@ -15,11 +15,70 @@ from .program_basics import BOUNDED_WRITE, READ_ONLY
 from .program_checks import _hits, _long, _operands, _rsync, _short
 
 _IP_READ_VERBS = frozenset({"show", "list", "ls", "get", "help"})
+#: iproute2 6.1.0's global options in the order `ip.c` tries them, each `(name, exact, allowed, value)`.
+#: ip takes the first option the word is a prefix of (`-b` is `-batch`, `-br` `-brief`), or only the
+#: exact name where `exact`; probed on this box with `ip WORD link show lo`. Not allowed: `-loops`,
+#: `-M`/`-B` (rarely used), `-resolve` (DNS lookups), `-force` and `-batch` (run a file of ip commands),
+#: `-rcvbuf`, `-netns`, `-all` and `-echo` (P5.9, docs/plans/P5_6_TO_P5_9_PLAN.md O5).
+_IP_OPTIONS: tuple[tuple[str, bool, bool, bool], ...] = (
+    ("-loops", False, False, True),
+    ("-family", False, True, True),
+    ("-4", True, True, False),
+    ("-6", True, True, False),
+    ("-0", True, True, False),
+    ("-M", True, False, False),
+    ("-B", True, False, False),
+    ("-human", False, True, False),
+    ("-human-readable", False, True, False),
+    ("-iec", False, True, False),
+    ("-stats", False, True, False),
+    ("-statistics", False, True, False),
+    ("-details", False, True, False),
+    ("-resolve", False, False, False),
+    ("-oneline", False, True, False),
+    ("-timestamp", False, True, False),
+    ("-tshort", False, True, False),
+    ("-Version", False, True, False),
+    ("-force", False, False, False),
+    ("-batch", False, False, True),
+    ("-rcvbuf", False, False, True),
+    ("-color", False, True, False),
+    ("-colour", False, True, False),
+    ("-help", False, True, False),
+    ("-netns", False, False, True),
+    ("-Numeric", False, True, False),
+    ("-all", False, False, False),
+    ("-json", False, True, False),
+    ("-pretty", False, True, False),
+    ("-brief", False, True, False),
+    ("-echo", True, False, False),
+)
+_IP_COLOR_WHEN = frozenset({"always", "auto", "never"})
+
+
+def _ip_option(word: str) -> tuple[bool, bool]:
+    """`(allowed, takes a value)` for one global option word, resolved as ip resolves it: one extra
+    leading `-` dropped, then the first table entry the word is a prefix of. Only color takes `=WHEN`."""
+    opt = word[1:] if word.startswith("--") else word
+    name, eq, when = opt.partition("=")
+    for full, exact, allowed, value in _IP_OPTIONS:
+        if name == full or (not exact and full.startswith(name)):
+            if eq and not (full in ("-color", "-colour") and when in _IP_COLOR_WHEN):
+                return False, False
+            return allowed, value
+    return False, False
 
 
 def _ip(argv: Sequence[str]) -> str | None:
-    """`ip OBJECT [show|list|ls|get]`: any other verb, abbreviated or not, asks."""
-    words = [a for a in argv[1:] if not a.startswith("-")]
+    """`ip [OPTIONS] OBJECT [show|list|ls|get]`: every option allowed, and any other verb, abbreviated
+    or not, asks."""
+    at = 1
+    while at < len(argv) and argv[at].startswith("-") and argv[at] != "--":
+        allowed, value = _ip_option(argv[at])
+        if not allowed:
+            return None
+        at += 2 if value else 1
+    words = [a for a in argv[at + (argv[at : at + 1] == ["--"]) :] if not a.startswith("-")]
     return READ_ONLY if len(words) < 2 or words[1] in _IP_READ_VERBS else None
 
 

@@ -2,7 +2,7 @@
 
 Depends on: torra.gates.safety_types (RiskLevel, ResolvedCommand), torra.gates.safety_tables
 (risk table, protected prefixes, install and source markers), torra.gates.known_programs (what torra
-can vouch for). `torra.gates.safety.SafetyClassifier` inherits `CommandJudge`.
+can vouch for, and which writes name a `.git` path). `torra.gates.safety.SafetyClassifier` inherits `CommandJudge`.
 """
 
 from __future__ import annotations
@@ -11,7 +11,14 @@ import posixpath
 import re
 from collections.abc import Callable
 
-from .known_programs import BOUNDED_WRITE, PROTECTED_WRITE, READ_ONLY, reads_credentials, trust
+from .known_programs import (
+    BOUNDED_WRITE,
+    PROTECTED_WRITE,
+    READ_ONLY,
+    reads_credentials,
+    trust,
+    writes_with_a_git_path,
+)
 from .safety_tables import (
     BACKSTOP,
     CRITICAL_UNITS,
@@ -32,6 +39,10 @@ from .safety_tables import (
 from .safety_types import ResolvedCommand, RiskLevel
 
 __all__ = ["CommandJudge"]
+
+
+#: Why a write into a repository's `.git` asks (P5.8, plan O4).
+_GIT_DIR_WHY = "its config, hooks and gitfile choose what a later git command runs"
 
 
 class CommandJudge:
@@ -81,7 +92,12 @@ class CommandJudge:
         protected = any(self._protected(o) for o in operands)
         overwrites_a_document = any(self._looks_like_document_container(o) for o in operands)
 
-        if program not in METADATA_ONLY and any(reads_credentials(o) for o in operands):
+        attached = [  # `--file=PATH`; not a pattern (`--include=*.env`), which names no file
+            f.partition("=")[2]
+            for f in flags
+            if f.startswith("--") and not f.startswith(("--include", "--exclude", "--filter"))
+        ]
+        if program not in METADATA_ONLY and any(reads_credentials(o) for o in operands + attached):
             found.append((RiskLevel.DANGEROUS, "touches a file that holds credentials"))
 
         if program in PROGRAM_RISK and not (
@@ -127,7 +143,12 @@ class CommandJudge:
         for matched, call in rules:
             if matched:
                 found += call()
-        return found or self._judge_by_trust(rc)
+        found = found or self._judge_by_trust(rc)
+        if any(level == RiskLevel.CAUTION for level, _ in found) and writes_with_a_git_path(argv):
+            found.append(
+                (RiskLevel.DANGEROUS, f"{program} writes with a .git path: {_GIT_DIR_WHY}")
+            )
+        return found
 
     def _judge_by_trust(self, rc: ResolvedCommand) -> list[tuple[RiskLevel, str]]:
         """No rule objected, so only a program torra can vouch for runs without a tick."""

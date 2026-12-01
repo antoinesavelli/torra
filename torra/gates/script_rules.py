@@ -1,8 +1,7 @@
-"""Recognising the sed and awk programs torra will run without a tick.
+"""Recognising the sed programs torra will run without a tick (awk's are in `awk_program`).
 
 sed is judged by parsing: only a short list of commands is accepted, so a `w`, `e` or `r` command, a
-write or exec flag on `s`, or anything unfamiliar asks. awk is judged by pattern, after string
-literals are blanked so a `>` or `;` inside a string neither hides a redirect nor invents one.
+write or exec flag on `s`, or anything unfamiliar asks.
 
 Depends on: the standard library only (re).
 """
@@ -12,8 +11,6 @@ from __future__ import annotations
 import re
 
 _ADDRESS = re.compile(r"(?:\d+|\$|/(?:[^/\\]|\\.)*/[IM]?)")
-_AWK_STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
-_AWK_UNSAFE = re.compile(r"system\s*\(|\|\s*&?\s*getline|getline\s*<|\bprintf?\b[^;}\n]*(?:>|\|)")
 
 
 def _skip_address(script: str, i: int) -> int:
@@ -73,8 +70,3 @@ def sed_script_is_simple(script: str) -> bool:
             seen = True
         else:
             return False
-
-
-def awk_program_is_safe(program: str) -> bool:
-    """True when the awk program runs no command and writes no file."""
-    return not _AWK_UNSAFE.search(_AWK_STRING.sub('""', program))

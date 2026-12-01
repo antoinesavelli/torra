@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
+from .git_specs import _git
 from .option_specs import (
     DATE,
     DMESG,
@@ -20,6 +21,7 @@ from .option_specs import (
     HOSTNAME,
     JOURNALCTL,
     MOKUTIL,
+    MOUNT,
     RG,
     SDIFF,
     SENSORS,
@@ -42,7 +44,7 @@ from .option_specs import (
 )
 from .options import OptionSpec, allowing
 from .program_basics import BOUNDED_WRITE, READ_ONLY
-from .program_checks import _git, _only_version, _operands, _python, _short
+from .program_checks import _only_version, _operands, _python, _short
 from .program_options import _awk, _curl, _sed, _tar
 from .subcommand_specs import (
     AMIXER,
@@ -177,7 +179,7 @@ PREDICATES: dict[str, Callable[[Sequence[str]], str | None]] = {
     "uniq": lambda argv: READ_ONLY if len(_operands(argv)) <= 1 else None,
     "find": lambda argv: None if _FIND_WRITES & set(argv[1:]) else READ_ONLY,
     "dd": lambda argv: BOUNDED_WRITE if any(a.startswith("of=") for a in argv[1:]) else READ_ONLY,
-    "mount": lambda argv: None if _operands(argv) else READ_ONLY,
+    "mount": allowing(MOUNT, no_operands),  # no operand lists; -a, -L, -U mount (P5.9)
     "ip": lambda argv: _ip(argv),
     "sed": _sed,
     "awk": _awk,

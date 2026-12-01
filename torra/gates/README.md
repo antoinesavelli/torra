@@ -7,23 +7,25 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 
 | File | Holds |
 |---|---|
-| `known_programs.py` | What torra can vouch for: read-only programs, bounded writers, and `trust()`, which looks a program up in the tables and decides which. Anything absent asks (`docs/INVARIANTS.md` §2.60); it re-exports the trust levels, `reads_credentials`, `PREDICATES` and `SUBCOMMANDS` |
+| `known_programs.py` | What torra can vouch for: read-only programs, bounded writers, and `trust()`, which looks a program up in the tables and decides which. Anything absent asks (`docs/INVARIANTS.md` §2.60); it re-exports the trust levels, `reads_credentials`, `PREDICATES` and `SUBCOMMANDS`. `writes_with_a_git_path` finds a writer whose source or destination names a `.git` path (P5.8) |
 | `program_tables.py` | `SUBCOMMANDS` and `PREDICATES`: per-program subcommand sets (read, bounded write, option spec) and the check each program gets |
 | `subcommand_specs.py` | The `OptionSpec` of each `SUBCOMMANDS` program (`systemctl`, `pip`, `apt`, `borg`, `tmux` and the rest): its global options plus those its read subcommands accept, each cited to the `--help` or man page it was written from. `known_programs` calls a subcommand read-only only when the whole command line parses under the spec (`--log`, `--rsh`, `-f`, `-o` and the other writing or running options are left off) |
-| `program_checks.py` | The flag helpers and the per-program checks for `python -c`, `rsync` and `git` |
+| `program_checks.py` | The flag helpers and the per-program checks for `python -c` and `rsync` |
+| `git_specs.py` | `git` on allow lists: the global options (`-C`, `--git-dir`, `--work-tree`, `--no-pager`), then one `OptionSpec` per read or bounded-write subcommand from `git help <sub>` at 2.43.0; `branch`, `tag`, `remote`, `stash` and `config` add their read-or-write shape rule. `--upload-pack`, `--exec`, `--template`, `--output`, `--ext-diff` and every other option off a spec ask (P5.7) |
 | `program_options.py` | The `curl`, `tar`, `sed` and `awk`/`gawk`/`mawk` judges: each an `OptionSpec` of the program's non-writing options (from its own `--help` or man page) on `options.parse`, plus the value checks (`curl -o`, `-w`, `-H`, `-X`; sed and awk program text) |
 | `system_checks.py` | The per-program checks for network, packages, firewall, kernel, disks and the other system tools |
 | `options.py` | `parse` and `OptionSpec`: a command line split into options and operands the way GNU getopt_long splits it (clusters, attached and separate values, full long names only, `--`), and `allowing`, the judge that is READ_ONLY only when every option is in the program's spec |
 | `option_specs.py` | The `OptionSpec` of each listed read-only program (`sort`, `date`, `journalctl`, `ss`, `nvidia-smi`, `ethtool`, `rg`, `ruff` and the rest of the old deny-list set), each cited to the man page or `--help` it was written from, plus the few module-level extra checks (`date` operands, `ethtool` `file`/`data` keywords, `nvidia-smi` operands) |
-| `program_basics.py` | The trust levels, `reads_credentials` (which file names hold secrets) and the subcommand finder |
+| `program_basics.py` | The trust levels, `reads_credentials` (which file names hold secrets) and `names_git_dir` (a path with a `.git` component, globs and brace lists expanded) |
 | `safety.py` | SAFETY_FIRST: `SafetyClassifier` resolves what a command will actually run, then classifies it; it composes the four files below and re-exports `RiskLevel`, `ResolvedCommand` and `Verdict` |
-| `safety_resolve.py` | `CommandResolver`: quotes, `VAR=value`, wrappers, `sh -c`, `$(...)` and base64 resolved to concrete argv lists |
+| `safety_resolve.py` | `CommandResolver`: quotes, `VAR=value`, wrappers, `sh -c`, `$(...)` and base64 resolved to concrete argv lists. An assignment a command inherits asks unless its name is on `SAFE_ENV`; a shell-only one asks for a name already in the injected `environ`, a bash variable, or after `set -a` (P5.8) |
 | `safety_judge.py` | `CommandJudge`: one resolved command's argv judged by the per-program rules, plus the regex backstop |
 | `safety_types.py` | `RiskLevel`, `ResolvedCommand` and `Verdict` |
-| `safety_tables.py` | The tables `SafetyClassifier` reads: risky programs, protected prefixes, wrappers, the backstop rows |
-| `assignments.py` | Which variables a call assigns besides a leading `NAME=value` (`export`/`declare`, `read`, `printf -v`, namerefs, `for`, `${NAME:=x}`), so `safety.py` can note a changed `PATH`; a name built at run time asks (`docs/INVARIANTS.md` §2.83) |
+| `safety_tables.py` | The tables `SafetyClassifier` reads: risky programs, protected prefixes, wrappers, the backstop rows, `SAFE_ENV` and bash's `SHELL_VARIABLES` |
+| `assignments.py` | Which variables a call assigns besides a leading `NAME=value` (`export`/`declare`, `read`, `printf -v`, namerefs, `for`, `${NAME:=x}`), so `safety.py` can note a changed `PATH`; a name built at run time asks (`docs/INVARIANTS.md` §2.83). `exported_names` lists what `export`/`declare -x` hands a child (P5.8) |
 | `state.py` | VERIFY_STATE: `StateVerifier`, preconditions rechecked between steps, TTL cached |
-| `script_rules.py` | Recognising the sed and awk programs torra runs without a tick: a parser that accepts only simple sed commands, and an awk check that blanks string literals first (`docs/INVARIANTS.md` §2.72) |
+| `script_rules.py` | Recognising the sed programs torra runs without a tick: a parser that accepts only simple sed commands (`docs/INVARIANTS.md` §2.72) |
+| `awk_program.py` | Reading an awk program as awk reads it (strings, regex literals, comments, backslash-newline) and allowing only pure builtins, `print` to stdout and `getline` from the main input; anything else, or anything read two ways, asks (P5.6, `docs/plans/P5_6_TO_P5_9_PLAN.md`) |
 | `service_state.py` | Reading and restoring systemd unit state for a step's undo: which units a `systemctl` step names, a unit's scope, active and enabled state, and the verbs that put both back (`docs/INVARIANTS.md` §2.63) |
 | `undo.py` | ROLLBACK_ON_FAIL, half one: `UndoGenerator` derives undo actions from what a step declares -- also `capture_remote_file`, the same real snapshot/restore bar over an optional executor SSH runner, for `remote_push` steps (`docs/INVARIANTS.md` §2.53) |
 | `undo_types.py` | `SnapshotKind`, `Snapshot` and `UndoAction`; `undo.py` re-exports them |

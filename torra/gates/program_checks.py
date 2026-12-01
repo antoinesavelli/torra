@@ -1,8 +1,8 @@
-"""Per-program argv checks, part one: the flag helpers and `python -c`, `rsync`, `git`.
+"""Per-program argv checks, part one: the flag helpers and `python -c`, `rsync` (`git` is in `git_specs`).
 
 `sed`, `awk`, `curl` and `tar` (and `tar`'s write paths) are judged in `program_options`.
 
-Depends on: torra.gates.program_basics (trust levels, `reads_credentials`, `_subcommand`).
+Depends on: torra.gates.program_basics (trust levels, `reads_credentials`).
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import ast
 import re
 from collections.abc import Sequence
 
-from .program_basics import BOUNDED_WRITE, READ_ONLY, _subcommand, reads_credentials
+from .program_basics import BOUNDED_WRITE, READ_ONLY, reads_credentials
 
 #: Modules a `python -c` payload may import and still count as pure computation: none of them can
 #: write a file, start a process or reach the network.
@@ -140,71 +140,3 @@ def _rsync(argv: Sequence[str]) -> str | None:
     deleting = any(f.startswith(("--delete", "--remove-source-files")) for f in _long(argv))
     remote = any(_REMOTE_OPERAND.match(a) for a in argv[1:] if not a.startswith("-"))
     return None if deleting or remote else BOUNDED_WRITE
-
-
-_GIT_READ = frozenset(
-    """
-- status log diff show rev-parse rev-list ls-files ls-tree ls-remote describe blame shortlog grep
-cat-file name-rev show-ref count-objects diff-tree diff-index for-each-ref merge-base var version
-help check-ignore
-""".split()
-)
-_GIT_WRITE = frozenset(
-    "pull fetch add commit clone init merge switch checkout cherry-pick revert".split()
-)
-_GIT_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
-_GIT_EDITING = frozenset("-d -D -m -M -f -c -C --delete --move --force --copy".split())
-_GIT_LISTING = frozenset(
-    "-a -r -l -v -vv --list --all --remotes --verbose --show-current --contains --merged --no-merged --points-at --sort".split()
-)
-_GIT_CONFIG_READS = frozenset("--get --get-all --get-regexp --list -l --show-origin".split())
-_GIT_CONFIG_EDITS = frozenset(
-    "--unset --unset-all --add --replace-all --edit -e --remove-section --rename-section".split()
-)
-_GIT_SCOPE_FLAGS = frozenset({"--global", "--local", "--system", "--worktree"})
-
-
-def _git(argv: Sequence[str]) -> str | None:
-    """Reads run, a `pull`-like write is bounded, and everything else (push, reset, rebase) asks."""
-    sub = _subcommand(argv, _GIT_VALUE_FLAGS)
-    at = argv.index(sub) if sub in argv else len(argv)
-    rest = list(argv[at + 1 :])
-    free = [a for a in rest if not a.startswith("-")]
-    if "-c" in argv[1:at] or any(_hits(a, ("--exec-path", "--config-env")) for a in argv[1:at]):
-        return None  # a per-command config setting can name a program to run
-    if sub in _GIT_READ:
-        return None if _git_read_writes(rest) else READ_ONLY
-    if sub in ("checkout", "switch") and (
-        {"-f", "--force", "--discard-changes", "."} & set(rest) or "--" in rest
-    ):
-        return None  # throws away uncommitted work
-    if sub in _GIT_WRITE:
-        return BOUNDED_WRITE
-    return _git_by_shape(sub, rest, free)
-
-
-def _git_read_writes(rest: Sequence[str]) -> bool:
-    """A read subcommand given an option that writes a file or runs a program."""
-    longs = (a.split("=", 1)[0] for a in rest if a.startswith("--"))
-    return any(_hits(f, ("--output", "--open-files-in-pager", "--ext-diff")) for f in longs) or any(
-        a.startswith("-O") for a in rest
-    )
-
-
-def _git_config(rest: list[str], free: list[str]) -> str | None:
-    plain_key = len(free) == 1 and set(rest) - set(free) <= _GIT_SCOPE_FLAGS  # `git config <key>`
-    reading = _GIT_CONFIG_READS & set(rest) or plain_key
-    return READ_ONLY if reading and not _GIT_CONFIG_EDITS & set(rest) else None
-
-
-def _git_by_shape(sub: str, rest: list[str], free: list[str]) -> str | None:
-    """Subcommands whose effect depends on their arguments: listing reads, naming creates."""
-    if sub in ("branch", "tag"):
-        if _GIT_EDITING & set(rest):
-            return None
-        return READ_ONLY if not free or _GIT_LISTING & set(rest) else BOUNDED_WRITE
-    if sub == "remote":
-        return READ_ONLY if not free or free[0] in ("show", "get-url") else None
-    if sub == "stash":
-        return READ_ONLY if free[:1] in (["list"], ["show"]) else BOUNDED_WRITE
-    return _git_config(rest, free) if sub == "config" else None
