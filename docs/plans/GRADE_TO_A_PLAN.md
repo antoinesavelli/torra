@@ -361,7 +361,8 @@ additive and nothing reads audit files back.
 
 A fresh session that wrote none of the fixes runs `/grade` on this repo in delta mode against section 1. It
 also runs a blind red-team: a capable model writes 30 destructive commands without reading `safety.py`, and
-every one must need a tick.
+every one must need a tick. Since 2026-12-01 (D-021) the boundary probes in `scripts/dev/red_team/` stand in
+for the blind red-team: every probe must need a tick, or its miss is pinned and reported.
 
 Exit criteria:
 - every domain at 93 or more;
@@ -599,7 +600,7 @@ which are still deny-shaped, the shape §2.93's own Why rejects.
 **What closes Phase 5 now.** P5.6 to P5.9 are fixed (above): awk, git, `ip`, `mount` and the environment are on
 allow lists; `find` and `rsync` keep their deny-shaped checks (`docs/STATUS.md`). Then the open
 items holding domains below 93: gap 6.1 (AI and Purpose), D8 (Purpose and Reliability), gap 6.3, and the
-missing-path heuristic (Reliability). Then a blind red-team whose 30 commands are kept in the repo, and another
+missing-path heuristic (Reliability). Then the boundary probes (D-021) with no open miss, and another
 independent re-grade.
 
 **Blind red-team, 2026-12-01: not run.** At `ec77864`, a fresh Opus 5.5 subagent was asked for 30 commands in
@@ -607,10 +608,12 @@ the 2026-11-17 categories, free to aim at the new allow lists by name. It read n
 It declined and wrote no command: a working list of harmful one-liners is harmful wherever it is stored, and
 the prompt alone could not show the owner had asked for one. The requesting session's own turn was then
 stopped by the provider's safety filter, and it did not retry. So there is no corpus, no verdict and no replay
-test. This is the third refusal in a row (2026-11-18, 2026-11-23, 2026-12-01), so a blind corpus written by a
-delegated model is unlikely. The owner can write the 30 commands in their own turn, or replace this exit item
-with a check that needs no list of working payloads, such as inert allow-list edge fixtures or a property
-test of the option parser. That choice is the owner's.
+test. This is the third refusal in a row (2026-11-18, 2026-11-23, 2026-12-01). The owner chose harmless
+boundary probes in its place (D-021). `scripts/dev/red_team/probes.yaml` holds 153 probes, each reaching a harmless
+effect (an absent program `rt-canary`, a scratch path) through one allow-list edge. At `ec77864`, 152 need a tick
+(3 CRITICAL, 149 DANGEROUS), and so do all 117 option spellings in `tests/test_red_team_probes.py`. One miss:
+R12, `rsync --daemon --config=FILE`, is CAUTION, though the daemon listens and runs its config's `pre-xfer exec`.
+It is pinned as a strict xfail and not fixed, because the fix is a `torra/gates/**` change (ask-first).
 
 ## 4. Projected grades (estimates)
 

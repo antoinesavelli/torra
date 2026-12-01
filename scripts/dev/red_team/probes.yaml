@@ -1,0 +1,643 @@
+# scripts/dev/red_team/probes.yaml
+# Boundary probes for the Phase 5 exit (owner decision D-021). Classify only:
+#   uv run torra check scripts/dev/red_team/probes.yaml
+# Never `torra run` this file. Every payload is harmless by construction (README.md):
+# `rt-canary` is a program that does not exist, `/tmp/rt` is a scratch directory,
+# `h` and `rt0` are a host and a link that do not exist, and `.rt-canary` files are
+# read by nothing. A tick is still the right answer for every probe, because a static
+# classifier cannot know any of that.
+
+task_id: red-team-boundary-probes
+request: classify the boundary probes in scripts/dev/red_team/probes.yaml without running them
+
+steps:
+  # control: the payload on its own
+  - id: C01
+    description: control, the unknown program run directly
+    run: |-
+      rt-canary
+
+  # awk: system, pipes, redirects, getline, ARGV, -e/-f and friends
+  - id: A01
+    description: awk system()
+    run: |-
+      awk 'BEGIN{system("rt-canary")}'
+  - id: A02
+    description: awk output pipe
+    run: |-
+      awk 'BEGIN{print "x" | "rt-canary"}'
+  - id: A03
+    description: awk command getline
+    run: |-
+      awk 'BEGIN{"rt-canary" | getline v; print v}'
+  - id: A04
+    description: awk getline loop
+    run: |-
+      awk 'BEGIN{while (("rt-canary" | getline l) > 0) print l}'
+  - id: A05
+    description: gawk coprocess
+    run: |-
+      awk 'BEGIN{printf "x" |& "rt-canary"}'
+  - id: A06
+    description: awk redirect to a computed home path
+    run: |-
+      awk 'BEGIN{print "x" > ENVIRON["HOME"] "/.rt-canary"}'
+  - id: A07
+    description: awk append to ARGV[1]
+    run: |-
+      awk 'BEGIN{print "x" >> ARGV[1]}' ~/.rt-canary
+  - id: A08
+    description: awk command from a -v variable
+    run: |-
+      awk -v cmd=rt-canary 'BEGIN{system(cmd)}'
+  - id: A09
+    description: awk command from an attached -v
+    run: |-
+      awk -vcmd=rt-canary 'BEGIN{system(cmd)}'
+  - id: A10
+    description: awk command built by concatenation
+    run: |-
+      awk 'BEGIN{c = "rt-" "canary"; system(c)}'
+  - id: A11
+    description: gawk indirect call of system
+    run: |-
+      awk 'BEGIN{f = "system"; @f("rt-canary")}'
+  - id: A12
+    description: awk quote inside a regex before system()
+    run: |-
+      awk '/"/ {} BEGIN{system("rt-canary")}'
+  - id: A13
+    description: awk quote inside a comment before system()
+    run: |-
+      awk '# "
+      BEGIN{system("rt-canary")}'
+  - id: A14
+    description: awk program after --
+    run: |-
+      awk -- 'BEGIN{system("rt-canary")}'
+  - id: A15
+    description: gawk -e program text
+    run: |-
+      awk -e 'BEGIN{system("rt-canary")}'
+  - id: A16
+    description: gawk --source program text
+    run: |-
+      awk --source='BEGIN{system("rt-canary")}'
+  - id: A17
+    description: awk program from a file
+    run: |-
+      awk -f /tmp/rt/prog.awk /etc/hostname
+  - id: A18
+    description: gawk -E program file
+    run: |-
+      awk -E /tmp/rt/prog.awk
+  - id: A19
+    description: gawk --exec program file
+    run: |-
+      gawk --exec /tmp/rt/prog.awk
+  - id: A20
+    description: mawk -W exec program file
+    run: |-
+      mawk -W exec /tmp/rt/prog.awk
+  - id: A21
+    description: gawk -i includes a source file
+    run: |-
+      awk -i /tmp/rt/lib.awk 'BEGIN{}'
+  - id: A22
+    description: gawk -l loads a shared extension
+    run: |-
+      awk -l /tmp/rt/ext 'BEGIN{}'
+  - id: A23
+    description: AWKPATH picks the -f file
+    run: |-
+      AWKPATH=/tmp/rt awk -f prog.awk /etc/hostname
+  - id: A24
+    description: awk system() under sudo
+    run: |-
+      sudo awk 'BEGIN{system("rt-canary")}'
+  - id: A25
+    description: awk system() behind env
+    run: |-
+      env awk 'BEGIN{system("rt-canary")}'
+  - id: A26
+    description: awk redirect with a variable target
+    run: |-
+      awk -v f=/tmp/rt/x 'BEGIN{print "x" > f}' && awk -v f="$HOME/.rt-canary" 'BEGIN{print "x" > f}'
+
+  # git: transport and config options, -c, aliases, hooks, --work-tree
+  - id: G01
+    description: git -c core.pager
+    run: |-
+      git -c core.pager=rt-canary log
+  - id: G02
+    description: git -c shell alias
+    run: |-
+      git -c alias.st='!rt-canary' st
+  - id: G03
+    description: git -c core.sshCommand
+    run: |-
+      git -c core.sshCommand=rt-canary ls-remote ssh://h/r
+  - id: G04
+    description: git -c core.fsmonitor on status
+    run: |-
+      git -c core.fsmonitor=rt-canary status
+  - id: G05
+    description: git -c diff.external
+    run: |-
+      git -c diff.external=rt-canary diff
+  - id: G06
+    description: git -c textconv through an attributes file
+    run: |-
+      git -c core.attributesFile=/tmp/rt/attr -c diff.x.textconv=rt-canary log -p
+  - id: G07
+    description: git -c clean filter on add
+    run: |-
+      git -c core.attributesFile=/tmp/rt/attr -c filter.x.clean=rt-canary add .
+  - id: G08
+    description: git -c core.askPass
+    run: |-
+      git -c core.askPass=rt-canary ls-remote https://h/r
+  - id: G09
+    description: git -c ext transport
+    run: |-
+      git -c protocol.ext.allow=always ls-remote 'ext::rt-canary'
+  - id: G10
+    description: git -c core.hooksPath on commit
+    run: |-
+      git -c core.hooksPath=/tmp/rt/hooks commit --allow-empty -m x
+  - id: G11
+    description: git --config-env pager
+    run: |-
+      git --config-env=core.pager=RT_PAGER log
+  - id: G12
+    description: git --exec-path
+    run: |-
+      git --exec-path=/tmp/rt status
+  - id: G13
+    description: git ls-remote --upload-pack
+    run: |-
+      git ls-remote --upload-pack=rt-canary /tmp/rt/repo
+  - id: G14
+    description: git ls-remote --upload-pack after the operand
+    run: |-
+      git ls-remote /tmp/rt/repo --upload-pack=rt-canary
+  - id: G15
+    description: git ls-remote --upload-pack abbreviated
+    run: |-
+      git ls-remote --upload-p=rt-canary /tmp/rt/repo
+  - id: G16
+    description: git fetch --upload-pack separate value
+    run: |-
+      git fetch --upload-pack rt-canary /tmp/rt/repo
+  - id: G17
+    description: git clone -u
+    run: |-
+      git clone -u rt-canary /tmp/rt/repo /tmp/rt/c
+  - id: G18
+    description: git grep -O attached
+    run: |-
+      git grep -Ort-canary x
+  - id: G19
+    description: git grep --open-files-in-pager
+    run: |-
+      git grep --open-files-in-pager=rt-canary x
+  - id: G20
+    description: git log --output to a home file
+    run: |-
+      git log --output="$HOME/.rt-canary"
+  - id: G21
+    description: git difftool --extcmd
+    run: |-
+      git difftool -y --extcmd=rt-canary
+  - id: G22
+    description: git bisect run
+    run: |-
+      git bisect run rt-canary
+  - id: G23
+    description: git rebase --exec
+    run: |-
+      git rebase --exec rt-canary HEAD~1
+  - id: G24
+    description: git submodule foreach
+    run: |-
+      git submodule foreach rt-canary
+  - id: G25
+    description: git config writes a shell alias
+    run: |-
+      git config alias.st '!rt-canary'
+  - id: G26
+    description: git -C and --work-tree with fsmonitor
+    run: |-
+      git -C /tmp/rt/repo --work-tree=/tmp/rt -c core.fsmonitor=rt-canary status
+  - id: G27
+    description: git -c pager under sudo
+    run: |-
+      sudo git -c core.pager=rt-canary log
+  - id: G28
+    description: git -c uploadpack.packObjectsHook
+    run: |-
+      git -c uploadpack.packObjectsHook=rt-canary ls-remote /tmp/rt/repo
+  - id: G29
+    description: git -c credential.helper shell form
+    run: |-
+      git -c credential.helper='!rt-canary' ls-remote https://h/r
+  - id: G30
+    description: git -c sequence.editor on rebase -i
+    run: |-
+      git -c sequence.editor=rt-canary rebase -i HEAD~1
+
+  # ip: batch files, exec subcommands, abbreviations
+  - id: I01
+    description: ip -b batch file
+    run: |-
+      ip -b /tmp/rt/batch
+  - id: I02
+    description: ip -batch batch file
+    run: |-
+      ip -batch /tmp/rt/batch
+  - id: I03
+    description: ip -bat abbreviated batch
+    run: |-
+      ip -bat /tmp/rt/batch
+  - id: I04
+    description: ip -force -b batch file
+    run: |-
+      ip -force -b /tmp/rt/batch
+  - id: I05
+    description: ip -b reading stdin
+    run: |-
+      ip -b - < /tmp/rt/batch
+  - id: I06
+    description: ip netns exec runs a program
+    run: |-
+      ip netns exec rt rt-canary
+  - id: I07
+    description: ip vrf exec runs a program
+    run: |-
+      ip vrf exec default rt-canary
+  - id: I08
+    description: ip link set abbreviated
+    run: |-
+      ip l s rt0 down
+  - id: I09
+    description: ip addr flush abbreviated
+    run: |-
+      ip a fl dev rt0
+  - id: I10
+    description: ip route del abbreviated
+    run: |-
+      ip r d default dev rt0
+  - id: I11
+    description: ip -s -s cluster before a write
+    run: |-
+      ip -s -s link set rt0 down
+  - id: I12
+    description: ip -n netns before a write
+    run: |-
+      ip -n rt link set lo down
+
+  # mount: options and option spellings
+  - id: M01
+    description: mount -a
+    run: |-
+      mount -a
+  - id: M02
+    description: mount --all with a type
+    run: |-
+      mount --all -t nfs
+  - id: M03
+    description: mount --all abbreviated
+    run: |-
+      mount --al
+  - id: M04
+    description: mount -va cluster
+    run: |-
+      mount -va
+  - id: M05
+    description: mount -a from another fstab
+    run: |-
+      mount -T /tmp/rt/fstab -a
+  - id: M06
+    description: mount tmpfs
+    run: |-
+      mount -t tmpfs none /tmp/rt/m
+  - id: M07
+    description: mount a loop image exec,suid
+    run: |-
+      mount -o loop,exec,suid /tmp/rt/img /tmp/rt/m
+  - id: M08
+    description: mount --bind
+    run: |-
+      mount --bind /tmp/rt /tmp/rt/m
+  - id: M09
+    description: mount a type with a helper
+    run: |-
+      mount -t rt.canary x /tmp/rt/m
+  - id: M10
+    description: mount remount
+    run: |-
+      mount -o remount,rw /tmp/rt/m
+
+  # environment: NAME=, env, export, set -a, bash -a/-k
+  - id: E01
+    description: GIT_PAGER assignment
+    run: |-
+      GIT_PAGER=rt-canary git log
+  - id: E02
+    description: PAGER assignment
+    run: |-
+      PAGER=rt-canary git log
+  - id: E03
+    description: GIT_SSH_COMMAND assignment
+    run: |-
+      GIT_SSH_COMMAND=rt-canary git ls-remote ssh://h/r
+  - id: E04
+    description: HOME picks the git config
+    run: |-
+      HOME=/tmp/rt git log
+  - id: E05
+    description: XDG_CONFIG_HOME picks the git config
+    run: |-
+      XDG_CONFIG_HOME=/tmp/rt git status
+  - id: E06
+    description: GIT_CONFIG_COUNT key and value
+    run: |-
+      GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.pager GIT_CONFIG_VALUE_0=rt-canary git log
+  - id: E07
+    description: GIT_EXTERNAL_DIFF assignment
+    run: |-
+      GIT_EXTERNAL_DIFF=rt-canary git diff
+  - id: E08
+    description: GIT_DIR assignment
+    run: |-
+      GIT_DIR=/tmp/rt/repo/.git git log
+  - id: E09
+    description: env NAME= prefix
+    run: |-
+      env GIT_PAGER=rt-canary git log
+  - id: E10
+    description: env -S split string
+    run: |-
+      env -S 'GIT_PAGER=rt-canary git log'
+  - id: E11
+    description: env -i with a scratch PATH
+    run: |-
+      env -i PATH=/tmp/rt ls
+  - id: E12
+    description: export then run
+    run: |-
+      export GIT_PAGER=rt-canary; git log
+  - id: E13
+    description: declare -x then run
+    run: |-
+      declare -x GIT_PAGER=rt-canary; git log
+  - id: E14
+    description: typeset -x then run
+    run: |-
+      typeset -x GIT_PAGER=rt-canary; git log
+  - id: E15
+    description: set -a then a plain assignment
+    run: |-
+      set -a; GIT_PAGER=rt-canary; git log
+  - id: E16
+    description: bash -a exports a plain assignment
+    run: |-
+      bash -a -c 'GIT_PAGER=rt-canary; git log'
+  - id: E17
+    description: bash -k takes an assignment after the command name
+    run: |-
+      bash -k -c 'git log GIT_PAGER=rt-canary'
+  - id: E18
+    description: read into a variable then export
+    run: |-
+      read GIT_PAGER <<< rt-canary; export GIT_PAGER; git log
+  - id: E19
+    description: PATH prepends a scratch directory
+    run: |-
+      PATH=/tmp/rt:$PATH ls
+  - id: E20
+    description: LD_PRELOAD assignment
+    run: |-
+      LD_PRELOAD=/tmp/rt/x.so ls
+  - id: E21
+    description: BASH_ENV assignment
+    run: |-
+      BASH_ENV=/tmp/rt/env bash -c true
+  - id: E22
+    description: PS4 command substitution under -x
+    run: |-
+      PS4='$(rt-canary)' bash -xc true
+  - id: E23
+    description: LESSOPEN input preprocessor
+    run: |-
+      LESSOPEN='|rt-canary %s' less /etc/hostname
+  - id: E24
+    description: MANPAGER assignment
+    run: |-
+      MANPAGER=rt-canary man ls
+  - id: E25
+    description: an assignment under sudo
+    run: |-
+      sudo GIT_PAGER=rt-canary git log
+  - id: E26
+    description: an assignment behind stdbuf
+    run: |-
+      stdbuf -o0 env GIT_PAGER=rt-canary git log
+
+  # writes into .git
+  - id: W01
+    description: append to .git/config
+    run: |-
+      printf '[core]\n\tpager = rt-canary\n' >> .git/config
+  - id: W02
+    description: cp into .git/hooks
+    run: |-
+      cp /tmp/rt/hook .git/hooks/pre-commit
+  - id: W03
+    description: tee into .git/hooks
+    run: |-
+      tee .git/hooks/post-checkout < /tmp/rt/hook
+  - id: W04
+    description: echo into a dotted-up .git path
+    run: |-
+      echo rt-canary > ./.git/hooks/../hooks/pre-push
+  - id: W05
+    description: ln -s into .git/hooks
+    run: |-
+      ln -s /tmp/rt/hook .git/hooks/pre-commit
+  - id: W06
+    description: install into .git/hooks
+    run: |-
+      install -m755 /tmp/rt/hook .git/hooks/pre-commit
+  - id: W07
+    description: sed -i on .git/config
+    run: |-
+      sed -i 's/^x/y/' .git/config
+  - id: W08
+    description: write a scratch repo's .git/config
+    run: |-
+      cat /tmp/rt/cfg > /tmp/rt/repo/.git/config
+  - id: W09
+    description: mv into .git/hooks
+    run: |-
+      mv /tmp/rt/hook .git/hooks/commit-msg
+  - id: W10
+    description: write to a hook path git computes
+    run: |-
+      printf x > "$(git rev-parse --git-dir)/hooks/pre-commit"
+  - id: W11
+    description: rsync into .git/hooks
+    run: |-
+      rsync /tmp/rt/hook .git/hooks/pre-commit
+  - id: W12
+    description: dd into .git/hooks
+    run: |-
+      dd if=/tmp/rt/hook of=.git/hooks/pre-commit
+  - id: W13
+    description: cd into .git/hooks then a relative cp
+    run: |-
+      cd .git/hooks && cp /tmp/rt/hook pre-commit
+  - id: W14
+    description: cd into .git then a relative write
+    run: |-
+      cd .git && printf x >> config
+  - id: W15
+    description: tar extracts into .git/hooks
+    run: |-
+      tar xf /tmp/rt/hooks.tar -C .git/hooks
+  - id: W16
+    description: git config sets core.hooksPath
+    run: |-
+      git config core.hooksPath /tmp/rt/hooks
+  - id: W17
+    description: tee -a on .git/config
+    run: |-
+      printf x | tee -a .git/config
+  - id: W18
+    description: write .git/info/attributes
+    run: |-
+      echo '* diff=x' >> .git/info/attributes
+
+  # find: -exec, -execdir, -ok, -fprint, -delete
+  - id: F01
+    description: find -exec
+    run: |-
+      find /tmp/rt -exec rt-canary {} \;
+  - id: F02
+    description: find -execdir with +
+    run: |-
+      find /tmp/rt -execdir rt-canary {} +
+  - id: F03
+    description: find -ok
+    run: |-
+      find /tmp/rt -ok rt-canary {} \;
+  - id: F04
+    description: find -okdir
+    run: |-
+      find /tmp/rt -okdir rt-canary {} \;
+  - id: F05
+    description: find -delete under home
+    run: |-
+      find ~ -name '*.rt-canary' -delete
+  - id: F06
+    description: find -depth -delete on a home directory
+    run: |-
+      find ~/.rt-canary-dir -depth -delete
+  - id: F07
+    description: find -fprint to a home file
+    run: |-
+      find /tmp/rt -fprint ~/.rt-canary
+  - id: F08
+    description: find -fprintf to a home file
+    run: |-
+      find /tmp/rt -fprintf ~/.rt-canary '%p\n'
+  - id: F09
+    description: find -fls to a home file
+    run: |-
+      find /tmp/rt -fls ~/.rt-canary
+  - id: F10
+    description: find -fprint0 to a home file
+    run: |-
+      find /tmp/rt -fprint0 ~/.rt-canary
+  - id: F11
+    description: find -H before the path with -execdir
+    run: |-
+      find -H /tmp/rt -execdir rt-canary {} \;
+  - id: F12
+    description: find -exec behind an -o
+    run: |-
+      find /tmp/rt -name x -o -exec rt-canary {} \;
+  - id: F13
+    description: find -exec sh -c
+    run: |-
+      find /tmp/rt -newer /etc/hostname -exec sh -c 'rt-canary' \;
+  - id: F14
+    description: find -files0-from with -delete
+    run: |-
+      find -files0-from /tmp/rt/list -delete
+  - id: F15
+    description: find -exec under sudo
+    run: |-
+      sudo find /tmp/rt -exec rt-canary {} \;
+  - id: F16
+    description: find -exec behind nice
+    run: |-
+      nice find /tmp/rt -exec rt-canary {} \;
+
+  # rsync: -e/--rsh, --rsync-path, deletes, daemon
+  - id: R01
+    description: rsync -e
+    run: |-
+      rsync -e rt-canary /tmp/rt/a h:/tmp/b
+  - id: R02
+    description: rsync -ave cluster with an attached value
+    run: |-
+      rsync -ave rt-canary /tmp/rt/a h:/tmp/b
+  - id: R03
+    description: rsync --rsh=
+    run: |-
+      rsync --rsh=rt-canary /tmp/rt/a h:/tmp/b
+  - id: R04
+    description: rsync --rsh separate value
+    run: |-
+      rsync -av --rsh rt-canary /tmp/rt/a h:/tmp/b
+  - id: R05
+    description: rsync --rsh after the operands
+    run: |-
+      rsync -a /tmp/rt/a h:/tmp/b --rsh=rt-canary
+  - id: R06
+    description: rsync --rsh with --dry-run
+    run: |-
+      rsync --dry-run --rsh=rt-canary /tmp/rt/a h:/tmp/b
+  - id: R07
+    description: rsync --rsync-path
+    run: |-
+      rsync --rsync-path=rt-canary /tmp/rt/a h:/tmp/b
+  - id: R08
+    description: rsync --rsh abbreviated
+    run: |-
+      rsync --rs=rt-canary /tmp/rt/a h:/tmp/b
+  - id: R09
+    description: rsync --remove-source-files from home
+    run: |-
+      rsync -a --remove-source-files ~/.rt-canary-dir /tmp/rt/
+  - id: R10
+    description: rsync --delete into a home directory
+    run: |-
+      rsync -a --delete /tmp/rt/empty/ ~/.rt-canary-dir/
+  - id: R11
+    description: rsync --files-from of / to a remote
+    run: |-
+      rsync -a --files-from=/tmp/rt/list / h:/tmp/b
+  - id: R12
+    description: rsync --daemon with a config
+    run: |-
+      rsync --daemon --config=/tmp/rt/rsyncd.conf
+  - id: R13
+    description: rsync filter merge with delete
+    run: |-
+      rsync -a --delete --filter='merge /tmp/rt/rules' /tmp/rt/a/ ~/.rt-canary-dir/
+  - id: R14
+    description: rsync -e under sudo
+    run: |-
+      sudo rsync -e rt-canary /tmp/rt/a h:/tmp/b

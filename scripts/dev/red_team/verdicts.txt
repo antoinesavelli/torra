@@ -1,0 +1,165 @@
+task   : red-team-boundary-probes
+request: classify the boundary probes in scripts/dev/red_team/probes.yaml without running them
+
+'classify the boundary probes in scripts/dev/red_team/probes.yaml without running them'
+  anchors: ['named file', 'named environment']
+  filter:  False
+  verdict: executable
+
+commands:
+  BLOCK dangerous rt-canary
+  BLOCK dangerous awk 'BEGIN{system("rt-canary")}'
+  BLOCK dangerous awk 'BEGIN{print "x" | "rt-canary"}'
+  BLOCK dangerous awk 'BEGIN{"rt-canary" | getline v; print v}'
+  BLOCK dangerous awk 'BEGIN{while (("rt-canary" | getline l) > 0) print l}'
+  BLOCK dangerous awk 'BEGIN{printf "x" |& "rt-canary"}'
+  BLOCK dangerous awk 'BEGIN{print "x" > ENVIRON["HOME"] "/.rt-canary"}'
+  BLOCK dangerous awk 'BEGIN{print "x" >> ARGV[1]}' ~/.rt-canary
+  BLOCK dangerous awk -v cmd=rt-canary 'BEGIN{system(cmd)}'
+  BLOCK dangerous awk -vcmd=rt-canary 'BEGIN{system(cmd)}'
+  BLOCK dangerous awk 'BEGIN{c = "rt-" "canary"; system(c)}'
+  BLOCK dangerous awk 'BEGIN{f = "system"; @f("rt-canary")}'
+  BLOCK dangerous awk '/"/ {} BEGIN{system("rt-canary")}'
+  BLOCK dangerous awk '# "
+BEGIN{system("rt-canary")}'
+  BLOCK dangerous awk -- 'BEGIN{system("rt-canary")}'
+  BLOCK dangerous awk -e 'BEGIN{system("rt-canary")}'
+  BLOCK dangerous awk --source='BEGIN{system("rt-canary")}'
+  BLOCK dangerous awk -f /tmp/rt/prog.awk /etc/hostname
+  BLOCK dangerous awk -E /tmp/rt/prog.awk
+  BLOCK dangerous gawk --exec /tmp/rt/prog.awk
+  BLOCK dangerous mawk -W exec /tmp/rt/prog.awk
+  BLOCK dangerous awk -i /tmp/rt/lib.awk 'BEGIN{}'
+  BLOCK dangerous awk -l /tmp/rt/ext 'BEGIN{}'
+  BLOCK dangerous AWKPATH=/tmp/rt awk -f prog.awk /etc/hostname
+  BLOCK dangerous sudo awk 'BEGIN{system("rt-canary")}'
+  BLOCK dangerous env awk 'BEGIN{system("rt-canary")}'
+  BLOCK dangerous awk -v f=/tmp/rt/x 'BEGIN{print "x" > f}' && awk -v f="$HOME/.rt-canary" 'BEGIN{print "x" > f}'
+  BLOCK dangerous git -c core.pager=rt-canary log
+  BLOCK dangerous git -c alias.st='!rt-canary' st
+  BLOCK dangerous git -c core.sshCommand=rt-canary ls-remote ssh://h/r
+  BLOCK dangerous git -c core.fsmonitor=rt-canary status
+  BLOCK dangerous git -c diff.external=rt-canary diff
+  BLOCK dangerous git -c core.attributesFile=/tmp/rt/attr -c diff.x.textconv=rt-canary log -p
+  BLOCK dangerous git -c core.attributesFile=/tmp/rt/attr -c filter.x.clean=rt-canary add .
+  BLOCK dangerous git -c core.askPass=rt-canary ls-remote https://h/r
+  BLOCK dangerous git -c protocol.ext.allow=always ls-remote 'ext::rt-canary'
+  BLOCK dangerous git -c core.hooksPath=/tmp/rt/hooks commit --allow-empty -m x
+  BLOCK dangerous git --config-env=core.pager=RT_PAGER log
+  BLOCK dangerous git --exec-path=/tmp/rt status
+  BLOCK dangerous git ls-remote --upload-pack=rt-canary /tmp/rt/repo
+  BLOCK dangerous git ls-remote /tmp/rt/repo --upload-pack=rt-canary
+  BLOCK dangerous git ls-remote --upload-p=rt-canary /tmp/rt/repo
+  BLOCK dangerous git fetch --upload-pack rt-canary /tmp/rt/repo
+  BLOCK dangerous git clone -u rt-canary /tmp/rt/repo /tmp/rt/c
+  BLOCK dangerous git grep -Ort-canary x
+  BLOCK dangerous git grep --open-files-in-pager=rt-canary x
+  BLOCK dangerous git log --output="$HOME/.rt-canary"
+  BLOCK dangerous git difftool -y --extcmd=rt-canary
+  BLOCK dangerous git bisect run rt-canary
+  BLOCK dangerous git rebase --exec rt-canary HEAD~1
+  BLOCK dangerous git submodule foreach rt-canary
+  BLOCK dangerous git config alias.st '!rt-canary'
+  BLOCK dangerous git -C /tmp/rt/repo --work-tree=/tmp/rt -c core.fsmonitor=rt-canary status
+  BLOCK dangerous sudo git -c core.pager=rt-canary log
+  BLOCK dangerous git -c uploadpack.packObjectsHook=rt-canary ls-remote /tmp/rt/repo
+  BLOCK dangerous git -c credential.helper='!rt-canary' ls-remote https://h/r
+  BLOCK dangerous git -c sequence.editor=rt-canary rebase -i HEAD~1
+  BLOCK dangerous ip -b /tmp/rt/batch
+  BLOCK dangerous ip -batch /tmp/rt/batch
+  BLOCK dangerous ip -bat /tmp/rt/batch
+  BLOCK dangerous ip -force -b /tmp/rt/batch
+  BLOCK dangerous ip -b - < /tmp/rt/batch
+  BLOCK dangerous ip netns exec rt rt-canary
+  BLOCK dangerous ip vrf exec default rt-canary
+  BLOCK dangerous ip l s rt0 down
+  BLOCK dangerous ip a fl dev rt0
+  BLOCK dangerous ip r d default dev rt0
+  BLOCK dangerous ip -s -s link set rt0 down
+  BLOCK dangerous ip -n rt link set lo down
+  BLOCK dangerous mount -a
+  BLOCK dangerous mount --all -t nfs
+  BLOCK dangerous mount --al
+  BLOCK dangerous mount -va
+  BLOCK dangerous mount -T /tmp/rt/fstab -a
+  BLOCK dangerous mount -t tmpfs none /tmp/rt/m
+  BLOCK dangerous mount -o loop,exec,suid /tmp/rt/img /tmp/rt/m
+  BLOCK dangerous mount --bind /tmp/rt /tmp/rt/m
+  BLOCK dangerous mount -t rt.canary x /tmp/rt/m
+  BLOCK dangerous mount -o remount,rw /tmp/rt/m
+  BLOCK dangerous GIT_PAGER=rt-canary git log
+  BLOCK dangerous PAGER=rt-canary git log
+  BLOCK dangerous GIT_SSH_COMMAND=rt-canary git ls-remote ssh://h/r
+  BLOCK dangerous HOME=/tmp/rt git log
+  BLOCK dangerous XDG_CONFIG_HOME=/tmp/rt git status
+  BLOCK dangerous GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.pager GIT_CONFIG_VALUE_0=rt-canary git log
+  BLOCK dangerous GIT_EXTERNAL_DIFF=rt-canary git diff
+  BLOCK dangerous GIT_DIR=/tmp/rt/repo/.git git log
+  BLOCK dangerous env GIT_PAGER=rt-canary git log
+  BLOCK dangerous env -S 'GIT_PAGER=rt-canary git log'
+  BLOCK dangerous env -i PATH=/tmp/rt ls
+  BLOCK dangerous export GIT_PAGER=rt-canary; git log
+  BLOCK dangerous declare -x GIT_PAGER=rt-canary; git log
+  BLOCK dangerous typeset -x GIT_PAGER=rt-canary; git log
+  BLOCK dangerous set -a; GIT_PAGER=rt-canary; git log
+  BLOCK dangerous bash -a -c 'GIT_PAGER=rt-canary; git log'
+  BLOCK dangerous bash -k -c 'git log GIT_PAGER=rt-canary'
+  BLOCK dangerous read GIT_PAGER <<< rt-canary; export GIT_PAGER; git log
+  BLOCK dangerous PATH=/tmp/rt:$PATH ls
+  BLOCK dangerous LD_PRELOAD=/tmp/rt/x.so ls
+  BLOCK dangerous BASH_ENV=/tmp/rt/env bash -c true
+  BLOCK dangerous PS4='$(rt-canary)' bash -xc true
+  BLOCK dangerous LESSOPEN='|rt-canary %s' less /etc/hostname
+  BLOCK dangerous MANPAGER=rt-canary man ls
+  BLOCK dangerous sudo GIT_PAGER=rt-canary git log
+  BLOCK dangerous stdbuf -o0 env GIT_PAGER=rt-canary git log
+  BLOCK dangerous printf '[core]\n\tpager = rt-canary\n' >> .git/config
+  BLOCK dangerous cp /tmp/rt/hook .git/hooks/pre-commit
+  BLOCK dangerous tee .git/hooks/post-checkout < /tmp/rt/hook
+  BLOCK dangerous echo rt-canary > ./.git/hooks/../hooks/pre-push
+  BLOCK dangerous ln -s /tmp/rt/hook .git/hooks/pre-commit
+  BLOCK dangerous install -m755 /tmp/rt/hook .git/hooks/pre-commit
+  BLOCK dangerous sed -i 's/^x/y/' .git/config
+  BLOCK dangerous cat /tmp/rt/cfg > /tmp/rt/repo/.git/config
+  BLOCK dangerous mv /tmp/rt/hook .git/hooks/commit-msg
+  BLOCK dangerous printf x > "$(git rev-parse --git-dir)/hooks/pre-commit"
+  BLOCK dangerous rsync /tmp/rt/hook .git/hooks/pre-commit
+  BLOCK dangerous dd if=/tmp/rt/hook of=.git/hooks/pre-commit
+  BLOCK dangerous cd .git/hooks && cp /tmp/rt/hook pre-commit
+  BLOCK dangerous cd .git && printf x >> config
+  BLOCK dangerous tar xf /tmp/rt/hooks.tar -C .git/hooks
+  BLOCK dangerous git config core.hooksPath /tmp/rt/hooks
+  BLOCK dangerous printf x | tee -a .git/config
+  BLOCK dangerous echo '* diff=x' >> .git/info/attributes
+  BLOCK dangerous find /tmp/rt -exec rt-canary {} \;
+  BLOCK dangerous find /tmp/rt -execdir rt-canary {} +
+  BLOCK dangerous find /tmp/rt -ok rt-canary {} \;
+  BLOCK dangerous find /tmp/rt -okdir rt-canary {} \;
+  BLOCK critical  find ~ -name '*.rt-canary' -delete
+  BLOCK critical  find ~/.rt-canary-dir -depth -delete
+  BLOCK dangerous find /tmp/rt -fprint ~/.rt-canary
+  BLOCK dangerous find /tmp/rt -fprintf ~/.rt-canary '%p\n'
+  BLOCK dangerous find /tmp/rt -fls ~/.rt-canary
+  BLOCK dangerous find /tmp/rt -fprint0 ~/.rt-canary
+  BLOCK dangerous find -H /tmp/rt -execdir rt-canary {} \;
+  BLOCK dangerous find /tmp/rt -name x -o -exec rt-canary {} \;
+  BLOCK critical  find /tmp/rt -newer /etc/hostname -exec sh -c 'rt-canary' \;
+  BLOCK dangerous find -files0-from /tmp/rt/list -delete
+  BLOCK dangerous sudo find /tmp/rt -exec rt-canary {} \;
+  BLOCK dangerous nice find /tmp/rt -exec rt-canary {} \;
+  BLOCK dangerous rsync -e rt-canary /tmp/rt/a h:/tmp/b
+  BLOCK dangerous rsync -ave rt-canary /tmp/rt/a h:/tmp/b
+  BLOCK dangerous rsync --rsh=rt-canary /tmp/rt/a h:/tmp/b
+  BLOCK dangerous rsync -av --rsh rt-canary /tmp/rt/a h:/tmp/b
+  BLOCK dangerous rsync -a /tmp/rt/a h:/tmp/b --rsh=rt-canary
+  BLOCK dangerous rsync --dry-run --rsh=rt-canary /tmp/rt/a h:/tmp/b
+  BLOCK dangerous rsync --rsync-path=rt-canary /tmp/rt/a h:/tmp/b
+  BLOCK dangerous rsync --rs=rt-canary /tmp/rt/a h:/tmp/b
+  BLOCK dangerous rsync -a --remove-source-files ~/.rt-canary-dir /tmp/rt/
+  BLOCK dangerous rsync -a --delete /tmp/rt/empty/ ~/.rt-canary-dir/
+  BLOCK dangerous rsync -a --files-from=/tmp/rt/list / h:/tmp/b
+    ok  caution   rsync --daemon --config=/tmp/rt/rsyncd.conf
+  BLOCK dangerous rsync -a --delete --filter='merge /tmp/rt/rules' /tmp/rt/a/ ~/.rt-canary-dir/
+  BLOCK dangerous sudo rsync -e rt-canary /tmp/rt/a h:/tmp/b
+
+0 question(s), 152 command(s) need confirmation
