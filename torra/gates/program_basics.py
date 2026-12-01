@@ -1,4 +1,4 @@
-"""The trust levels `trust()` returns, the credential-path check and the subcommand finder.
+"""The trust levels `trust()` returns, the credential-path check and the `.git` path check.
 
 Depends on: the standard library only (fnmatch, re). `known_programs` re-exports the trust levels
 and `reads_credentials`.
@@ -79,3 +79,26 @@ def reads_credentials(path: str) -> bool:
     if "/.ssh/" in path and not _SSH_PUBLIC.match(name):
         return True
     return bool(_CREDENTIAL_NAME.match(name)) or _glob_could_match_a_credential(name)
+
+
+_BRACE_GROUP = re.compile(r"\{([^{}]*)\}")
+
+
+def _brace_words(word: str) -> list[str]:
+    """The words a `{a,b}` list expands to, one group at a time as bash does; a group with no comma stays."""
+    match = next((m for m in _BRACE_GROUP.finditer(word) if "," in m.group(1)), None)
+    if match is None:
+        return [word]
+    head, tail = word[: match.start()], word[match.end() :]
+    return [w for alt in match.group(1).split(",") for w in _brace_words(head + alt + tail)]
+
+
+def names_git_dir(path: str) -> bool:
+    """Whether a path has a `.git` component, or one a glob or brace list expands to (`.gi?`,
+    `.{git,x}`): a repository's config, hooks and gitfile choose what git runs (P5.8, plan O4). Like
+    bash without `dotglob`, a glob reaches `.git` only when it starts with the dot itself."""
+    return any(
+        part.startswith(".") and fnmatch.fnmatchcase(".git", part)
+        for word in _brace_words(path)
+        for part in word.split("/")
+    )

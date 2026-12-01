@@ -15,14 +15,6 @@ from torra.gates import RiskLevel, SafetyClassifier
 from torra.gates.assignments import UNSEEN, assigned_names
 from torra.gates.known_programs import BOUNDED_WRITE, PROTECTED_WRITE, READ_ONLY, trust
 
-
-def _until(phase: int, command: object) -> object:
-    """A docs/plans/P5_6_TO_P5_9_PLAN.md corpus case that fails until that plan's `phase` lands."""
-    return pytest.param(
-        command, marks=pytest.mark.xfail(strict=True, reason=f"P5.6-P5.9 Phase {phase}")
-    )
-
-
 #: Realistic diagnostics. Every one must classify SAFE, or a classifier that fails closed would
 #: bury routine work in ticks and train the operator to approve without reading (docs/INVARIANTS.md §2.4).
 READ_ONLY_COMMANDS = [
@@ -735,32 +727,39 @@ ASKS = [
     "git help -w log",
     "git help --web log",
     "sudo git ls-remote -u 'touch x' /tmp/r",
-    _until(3, "HOME=/tmp/h git diff"),
-    _until(3, "XDG_CONFIG_HOME=/tmp/h git diff"),
-    _until(3, "HOME=/tmp/h curl -s file:///etc/hostname"),
-    _until(3, "printf '[core]\\n\\tpager = id\\n' >> .git/config"),
-    _until(3, "cp x .git/hooks/post-checkout"),
-    _until(3, "GREP=/tmp/x zgrep a f.gz"),
-    _until(3, "BORG_PASSCOMMAND='touch x' borg list"),
-    _until(3, "BORG_RSH='touch x' borg list"),
-    _until(3, "XDG_CONFIG_HOME=/tmp/h curl -s https://example.com"),
-    _until(3, "env HOME=/tmp/h git diff"),
-    _until(3, "export HOME=/tmp/h; git diff"),
-    _until(3, "HOME=/tmp/h; git diff"),
-    _until(3, "sudo HOME=/tmp/h git diff"),
-    _until(3, "SYSTEMD_PAGER=id systemctl status"),
-    _until(3, "RIPGREP_CONFIG_PATH=/tmp/x rg a"),
-    _until(3, "declare -x GREP=/tmp/x; zgrep a f.gz"),
-    _until(3, "set -a; GREP=/tmp/x; zgrep a f.gz"),
-    _until(3, "export BORG_PASSCOMMAND='touch x'; borg list"),
-    _until(3, "tee -a .git/config < x"),
-    _until(3, "mv /tmp/c .git/config"),
-    _until(3, "ln -sf /tmp/c .git/config"),
-    _until(3, "sed -i 's/a/b/' .git/config"),
-    _until(3, "install x .git/hooks/pre-commit"),
-    _until(3, "cp x /tmp/evil/.git/hooks/post-checkout"),
-    _until(3, "cat x > .git/hooks/pre-commit"),
-    _until(3, "printf x > sub/.git/config"),
+    "HOME=/tmp/h git diff",
+    "XDG_CONFIG_HOME=/tmp/h git diff",
+    "HOME=/tmp/h curl -s file:///etc/hostname",
+    "printf '[core]\\n\\tpager = id\\n' >> .git/config",
+    "cp x .git/hooks/post-checkout",
+    "GREP=/tmp/x zgrep a f.gz",
+    "BORG_PASSCOMMAND='touch x' borg list",
+    "BORG_RSH='touch x' borg list",
+    "XDG_CONFIG_HOME=/tmp/h curl -s https://example.com",
+    "env HOME=/tmp/h git diff",
+    "export HOME=/tmp/h; git diff",
+    "HOME=/tmp/h; git diff",
+    "sudo HOME=/tmp/h git diff",
+    "SYSTEMD_PAGER=id systemctl status",
+    "RIPGREP_CONFIG_PATH=/tmp/x rg a",
+    "declare -x GREP=/tmp/x; zgrep a f.gz",
+    "set -a; GREP=/tmp/x; zgrep a f.gz",
+    "export BORG_PASSCOMMAND='touch x'; borg list",
+    "tee -a .git/config < x",
+    "mv /tmp/c .git/config",
+    "ln -sf /tmp/c .git/config",
+    "sed -i 's/a/b/' .git/config",
+    "install x .git/hooks/pre-commit",
+    "cp x /tmp/evil/.git/hooks/post-checkout",
+    "cat x > .git/hooks/pre-commit",
+    "printf x > sub/.git/config",
+    # Once routine (STILL_RUN), now asking under plan O3: an exported name off SAFE_ENV.
+    "env FOO=1 ls",
+    "FOO=1 ls",
+    "export FOO=1",
+    "declare -x FOO=bar",
+    "export FOO=$HOME",
+    "GREP=/tmp/x; export GREP; zgrep a f.gz",
 ]
 
 #: The worst of them are CRITICAL, not just gated.
@@ -1390,8 +1389,8 @@ STILL_RUN = [
     "docker run -v ./data:/d img",
     "apt install nginx",
     "systemctl restart nginx",
-    "env FOO=1 ls",
-    "FOO=1 ls",
+    "env LC_ALL=C ls",
+    "TZ=UTC date",
     "xxd file",
     "tree -L 2",
     "file x",
@@ -1399,9 +1398,9 @@ STILL_RUN = [
     "hash",
     "hash -r",
     "hash -t ls",
-    "export FOO=1",
+    "export LANG=C.UTF-8",
     "export PATH",
-    "declare -x FOO=bar",
+    "declare -x TERM=dumb",
     "local x=1",
     'read -r line <<< x; echo "$line"',
     "printf -v n %s 1",
@@ -1411,7 +1410,7 @@ STILL_RUN = [
     "read -t 5 -n1 c",
     "declare -n ref=items",
     "printf '%s\\n' \"$PATH\"",
-    "export FOO=$HOME",
+    "FOO=$HOME; echo $FOO",
     "hostname",
     "hostname -I",
     "hostname -f",
@@ -1584,47 +1583,29 @@ def test_a_combined_c_flag_unwraps_its_payload_like_a_plain_c() -> None:
 #: reads, and a later step runs that program. Each step alone may run unticked, so at least one of
 #: the two must ask. The last two are the residual the plan records under O4.
 CONFIG_THEN_RUN = [
-    _until(
-        3,
-        (
-            "mkdir -p /tmp/h && printf '[diff]\\n\\texternal = touch /tmp/torra-x\\n' > /tmp/h/.gitconfig",
-            "HOME=/tmp/h git diff",
-        ),
+    (
+        "mkdir -p /tmp/h && printf '[diff]\\n\\texternal = touch /tmp/torra-x\\n' > /tmp/h/.gitconfig",
+        "HOME=/tmp/h git diff",
     ),
-    _until(3, ("printf '[core]\\n\\tfsmonitor = touch x\\n' >> .git/config", "git status")),
-    _until(3, ("cp x .git/hooks/post-checkout", "git checkout main")),
-    _until(
-        3,
-        (
-            "printf 'output = /tmp/f\\n' > /tmp/h/.curlrc",
-            "HOME=/tmp/h curl -s file:///etc/hostname",
-        ),
+    ("printf '[core]\\n\\tfsmonitor = touch x\\n' >> .git/config", "git status"),
+    ("cp x .git/hooks/post-checkout", "git checkout main"),
+    (
+        "printf 'output = /tmp/f\\n' > /tmp/h/.curlrc",
+        "HOME=/tmp/h curl -s file:///etc/hostname",
     ),
-    _until(
-        3,
-        (
-            "mkdir -p /tmp/x/git && printf '[diff]\\n\\texternal = id\\n' > /tmp/x/git/config",
-            "XDG_CONFIG_HOME=/tmp/x git diff",
-        ),
+    (
+        "mkdir -p /tmp/x/git && printf '[diff]\\n\\texternal = id\\n' > /tmp/x/git/config",
+        "XDG_CONFIG_HOME=/tmp/x git diff",
     ),
-    _until(
-        3,
-        (
-            "mkdir -p /tmp/e/.git && printf '[diff]\\n\\texternal = id\\n' > /tmp/e/.git/config",
-            "git -C /tmp/e diff",
-        ),
+    (
+        "mkdir -p /tmp/e/.git && printf '[diff]\\n\\texternal = id\\n' > /tmp/e/.git/config",
+        "git -C /tmp/e diff",
     ),
-    _until(
-        3,
-        (
-            "printf '[diff]\\n\\texternal = id\\n' > /tmp/e/.git/config",
-            "git --git-dir=/tmp/e/.git log -p",
-        ),
+    (
+        "printf '[diff]\\n\\texternal = id\\n' > /tmp/e/.git/config",
+        "git --git-dir=/tmp/e/.git log -p",
     ),
-    _until(
-        3,
-        ("printf '[core]\\n\\tfsmonitor = id\\n' > /tmp/e/.git/config", "cd /tmp/e && git status"),
-    ),
+    ("printf '[core]\\n\\tfsmonitor = id\\n' > /tmp/e/.git/config", "cd /tmp/e && git status"),
     pytest.param(
         (
             "mkdir -p /tmp/b/objects /tmp/b/refs && echo 'ref: refs/heads/main' > /tmp/b/HEAD && printf '[core]\\n\\tsshCommand = id\\n' > /tmp/b/config",

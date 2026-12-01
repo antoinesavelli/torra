@@ -1,7 +1,7 @@
 # Plan: P5.6 to P5.9, the judges §2.93 left deny-shaped go on allow lists
 
 Status: active
-Owner decisions pending: G2 (G0 and G1 given 2026-11-24; Phases 1 and 2 done)
+Owner decisions pending: none (G0, G1 given 2026-11-24, G2 given 2026-12-01 for Phases 3 and 4; Phases 1 to 3 done)
 Last verified: 996b60a on 2026-12-01 (Phase 2 built on it)
 Executor: this Opus session builds each phase; one fresh Opus verifies the integrated diff against the request and the grade section
 
@@ -196,7 +196,7 @@ functions keep asking (O1 unchanged, the two moved commands stay DANGEROUS).
   calls for git are deleted. Every spec cites `git help <sub>` at 2.43.0.
 - Check: the Phase 2 cases pass; the replay's git moves are each a run or write option, or the spec is widened.
 
-**Gate G2 (owner):** the Phase 2 moves seen; a yes for Phases 3 and 4.
+**Gate G2 (owner):** the Phase 2 moves seen; a yes for Phases 3 and 4. *Given 2026-12-01.*
 
 ### Phase 3: assignments and config writes (P5.8)
 
@@ -277,4 +277,29 @@ Replay against Phase 1 (regenerated at `996b60a`, 142,611 commands), commands pr
   (`git show --filters`, `git status --cached`, `git stash push --include-untracked=false`, checked in a scratch
   repo); one CAUTION line where the backslash-newline quirk in section 7 hides `-m`, so a message starting with
   `-` reads as an option.
+
+**Phase 3 (2026-12-01, on `24371a7`).** O3: `CommandResolver._note_assignment` takes whether the name reaches a
+command's environment (a leading `NAME=` before a command or wrapper, `export`, `declare`/`typeset`/`local -x`,
+`export NAME` after this line assigned NAME, or anything after `set -a`/`set -o allexport`). Such a name asks unless
+it is on `SAFE_ENV` (`safety_tables.py`); a shell-only one asks when it is already in the step's environment (the
+injected `environ`, by default this process's: a superset of the step's, which only withholds `.env` keys),
+on bash's `SHELL_VARIABLES`, in `RISKY_ENV` or `GIT_*`. O4: `names_git_dir` (a `.git` component, a glob or brace
+list included) on a writer's path words (`known_programs.writes_with_a_git_path`: operands, `of=`, destination
+flags; not `--exclude`-style patterns or sed's script) turns a CAUTION write DANGEROUS, as does a redirect into
+`.git` or a `cd`/`pushd` into one before a write. git itself is left to its spec, so `--git-dir`/`-C` stay open.
+Five STILL_RUN guards that encoded the old rule (`FOO=1 ls`, `export FOO=1`, `declare -x FOO=bar`...) moved to
+ASKS, replaced by `SAFE_ENV` neighbours (`TZ=UTC date`, `export LANG=C.UTF-8`); the `_until` helper is deleted.
+`tests/test_env_and_git_dir.py` adds 47 cases.
+
+Suite 3252 passed and 7 xfailed (3165 and 41 before): every Phase 3 case and eight of the ten config-then-run
+pairs pass; the two residual pairs stay strict xfails. Replay against Phase 2 in this session's environment (96
+names; `scratchpad/phase3-environ.txt`): 32 moved, all tightenings, all from O3 or O4. A first build moved 50:
+`rsync`/`tar --exclude .git` and sed scripts like `s/.*/x/` read as `.git` paths, fixed by judging path words only.
+- 8 CAUTION to DANGEROUS writes into a real `.git/` (`ln -s ../../git-crypt .git/worktrees/.../git-crypt`, `cp -r
+  .git/git-crypt .git/worktrees/...`): exactly what O4 asks about.
+- 24 to DANGEROUS for a name a command inherits: `export BORG_PASSCOMMAND=...`/`BORG_BASE_DIR`/
+  `BORG_UNKNOWN_UNENCRYPTED_REPO_ACCESS_IS_OK` (the grade's own variable family), `SYSTEMD_UNIT_PATH=... 
+  systemd-analyze` (5), `export SC=<scratchpad>` (3), `UV_PROJECT_ENVIRONMENT`, `AGENT_TESTING_STATE`,
+  `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `GSETTINGS_BACKEND`, `DBUS_SESSION_BUS_ADDRESS`, `OPENROUTER_API_KEY`,
+  `PARENT`, and the bash variables `HISTFILE` and `TMPDIR`. O3 predicted the prefix names; `export` adds the rest.
 

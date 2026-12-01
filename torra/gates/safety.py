@@ -12,7 +12,8 @@ import re
 import shlex
 
 from .known_programs import reads_credentials
-from .safety_judge import CommandJudge
+from .program_basics import names_git_dir
+from .safety_judge import _GIT_DIR_WHY, CommandJudge
 from .safety_resolve import CommandResolver
 from .safety_tables import ANSI_C_QUOTED, EXPANSION, SAFE_REDIRECT_TARGETS, WORD_ENDS
 from .safety_types import ORDER, ResolvedCommand, RiskLevel, Verdict
@@ -120,6 +121,8 @@ class SafetyClassifier(CommandResolver, CommandJudge):
             )
         if EXPANSION.search(target) and target.startswith(("$", "`", "/")):
             return RiskLevel.DANGEROUS, f"redirect target {target} is only known at run time"
+        if names_git_dir(target):
+            return RiskLevel.DANGEROUS, f"redirect writes {target}: {_GIT_DIR_WHY}"
         return None
 
     def classify(self, command: str) -> Verdict:
@@ -136,6 +139,8 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         self.parse_failures = []
         self.shell_texts = []
         self.env_risks = []
+        self.allexport = False
+        self.assigned = set()
         self.unwrap_limit_hit = False
         reasons: list[str] = []
         levels: list[RiskLevel] = []
@@ -191,6 +196,17 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         )
         if entered and any(lv in (RiskLevel.CAUTION, RiskLevel.DANGEROUS) for lv in levels):
             found.append((RiskLevel.DANGEROUS, "changes into a system directory and then writes"))
+        into_git = any(
+            rc.program in ("cd", "pushd") and any(names_git_dir(o) for o in rc.argv[1:])
+            for rc in resolved
+        )
+        if into_git and RiskLevel.CAUTION in levels:
+            found.append(
+                (
+                    RiskLevel.DANGEROUS,
+                    f"changes into a .git directory and then writes: {_GIT_DIR_WHY}",
+                )
+            )
         fed = re.findall(r"(?<![<\d&])<\s*(?![<(])([^\s;|&<>()]+)", self._mask_quoted(text))
         if any(reads_credentials(f) for f in fed):
             found.append((RiskLevel.DANGEROUS, "feeds a file that holds credentials to a command"))

@@ -1,22 +1,28 @@
 """SAFETY_FIRST, half one: resolving a shell line into the concrete commands it will run.
 
 Depends on: torra.gates.safety_types (ResolvedCommand), torra.gates.safety_tables (wrappers,
-interpreters, risky variables), torra.gates.assignments (which variables a call assigns).
+interpreters, risky, safe and shell variables), torra.gates.assignments (which variables a call
+assigns or exports). The environment a step inherits is injected (`environ`), the process's own
+by default.
 `torra.gates.safety.SafetyClassifier` inherits `CommandResolver`.
 """
 
 from __future__ import annotations
 
 import base64
+import os
 import re
 import shlex
+from collections.abc import Mapping
 
-from .assignments import UNSEEN, assigned_names
+from .assignments import UNSEEN, assigned_names, exported_names
 from .safety_tables import (
     CONTROL_PREFIXES,
     HEREDOC,
     INTERPRETERS,
     RISKY_ENV,
+    SAFE_ENV,
+    SHELL_VARIABLES,
     STRUCTURE_ONLY,
     WRAPPER_VALUE_FLAGS,
     WRAPPERS,
@@ -35,11 +41,15 @@ def _part_of_a_redirect(command: str, i: int) -> bool:
 class CommandResolver:
     """Quotes, `VAR=value`, wrappers, `sh -c`, `$(...)` and base64 resolved to concrete argv lists."""
 
-    def __init__(self, max_depth: int = 4) -> None:
-        """Set the recursion limit for unwrapping nested interpreters."""
+    def __init__(self, max_depth: int = 4, environ: Mapping[str, str] | None = None) -> None:
+        """Set the recursion limit for unwrapping nested interpreters, and the names a step inherits
+        in its environment (this process's by default: a superset of the step's, so never laxer)."""
         self.max_depth = int(max_depth)
+        self.environ = frozenset(os.environ if environ is None else environ)
         self.parse_failures: list[str] = []
         self.env_risks: list[str] = []
+        self.allexport = False  # `set -a` seen: every later assignment is exported
+        self.assigned: set[str] = set()  # names this line has assigned so far
         self.unwrap_limit_hit = False
         #: Every shell text resolve() parsed (the line, each `sh -c`/`eval`/`$(...)`/base64 payload) with
         #: its own `NAME=value` assignments, so classify() checks the redirects of each (docs/INVARIANTS.md §2.89).
@@ -171,31 +181,56 @@ class CommandResolver:
         # single pass would stop after the first layer and misclassify by
         # whatever program was still hidden underneath.
         out = list(argv)
-        changed = True
+        names: list[str] = []
+        changed, wrapped = True, False
         while out and changed:
             changed = False
             while out and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", out[0]):
                 name, _, value = out[0].partition("=")
                 env[name] = value
-                self._note_assignment(name)
+                names.append(name)
                 out.pop(0)
                 changed = True
             if out and out[0] in CONTROL_PREFIXES:
                 out.pop(0)  # `do rm -rf /x`: the keyword is not the command
                 changed = True
             if self._consume_wrapper(out):
-                changed = True
+                wrapped = changed = True
+        # In front of a command (or `env`, `sudo`) an assignment reaches that command's environment.
+        for name in names:
+            self._note_assignment(name, exported=bool(out) or wrapped)
         return out
 
-    def _note_assignment(self, name: str) -> None:
-        """Record a variable whose value changes what a later command runs."""
-        if name in RISKY_ENV or name.startswith("GIT_") or name == UNSEEN:
+    def _note_assignment(self, name: str, exported: bool) -> None:
+        self.assigned.add(name)
+        self._judge_assignment(name, exported)
+
+    def _judge_assignment(self, name: str, exported: bool) -> None:
+        """Record a variable that can change what a command runs (P5.8, plan O3): an exported one
+        unless it is on `SAFE_ENV`; a shell-only one when a child inherits it anyway (already in the
+        environment, or after `set -a`) or bash reads it itself (`PATH`, `IFS`)."""
+        if name != UNSEEN and (name in SAFE_ENV or name.startswith("LC_")):
+            return
+        inherited = exported or self.allexport or name in self.environ
+        shell_read = name == UNSEEN or name in SHELL_VARIABLES or name in RISKY_ENV
+        if inherited or shell_read or name.startswith("GIT_"):
             self.env_risks.append(name)
 
     def _note_builtin_assignments(self, argv: list[str]) -> None:
-        """`export PATH=/x`, `read PATH`, `for PATH in /x`: every assignment besides a leading `NAME=`."""
-        for name in assigned_names(argv):
-            self._note_assignment(name)
+        """`export PATH=/x`, `read PATH`, `for PATH in /x`, `set -a`: every assignment besides a leading `NAME=`."""
+        if argv[0] == "set" and any(
+            (a.startswith("-") and not a.startswith("--") and "a" in a) or a == "allexport"
+            for a in argv[1:]
+        ):
+            self.allexport = True
+        exported, assigning = exported_names(argv), assigned_names(argv)
+        for name in assigning:
+            self._note_assignment(name, exported=name in exported)
+        # `export NAME` with no value hands a child only what this line assigned NAME (`export PATH`
+        # alone re-exports what the step already inherits).
+        for name in exported:
+            if name not in assigning and name in self.assigned:
+                self._note_assignment(name, exported=True)
 
     @staticmethod
     def _unparen(segment: str) -> str:

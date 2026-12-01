@@ -21,10 +21,11 @@ from .program_basics import (
     BOUNDED_WRITE,
     PROTECTED_WRITE,
     READ_ONLY,
+    names_git_dir,
     reads_credentials,
 )
 from .program_checks import _operands
-from .program_options import _tar_paths
+from .program_options import _SED, _tar_paths
 from .program_tables import PREDICATES, SUBCOMMANDS
 from .subcommand_specs import LEAD_ANY, LEAD_NONE
 
@@ -40,6 +41,7 @@ __all__ = [
     "WRITER_PROGRAMS",
     "reads_credentials",
     "trust",
+    "writes_with_a_git_path",
 ]
 
 
@@ -219,3 +221,34 @@ def trust(argv: Sequence[str], protected: Callable[[str], bool]) -> str | None:
     ):
         return PROTECTED_WRITE
     return verdict
+
+
+#: Options whose value is a pattern to match, never a path to write (`rsync --exclude .git`).
+_PATTERN_OPTIONS = ("--exclude", "--include", "--filter")
+
+
+def _path_words(program: str, argv: Sequence[str]) -> list[str]:
+    """The words a writer can take as a path, source or destination: its operands (`of=` values
+    included) and destination-flag values; not a pattern option's value, nor sed's script."""
+    if program == "sed":
+        parsed = parse(argv, _SED)
+        if parsed is not None:
+            scripted = parsed.values("-e", "--expression", "-f", "--file")
+            return list(parsed.operands[0 if scripted else 1 :])
+    words = [
+        word.rpartition("=")[2]
+        for before, word in zip(argv, argv[1:], strict=False)
+        if not word.startswith("-")
+        and not (before.startswith(_PATTERN_OPTIONS) and "=" not in before)
+    ]
+    return words + _flag_destinations(argv)
+
+
+def writes_with_a_git_path(argv: Sequence[str]) -> bool:
+    """A command other than git naming a `.git` path as a source or destination (`cp -r evil/.git .`,
+    `ln -s .git g`, `tar -C .git`): whatever it writes can reach a repository's config, hooks or
+    gitfile (P5.8, docs/plans/P5_6_TO_P5_9_PLAN.md O4). git itself is judged by its own spec."""
+    program = _program(argv[0]) if argv else None
+    return program not in (None, "git") and any(
+        names_git_dir(word) for word in _path_words(str(program), argv)
+    )
