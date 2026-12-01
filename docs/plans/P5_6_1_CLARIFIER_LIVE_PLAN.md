@@ -1,7 +1,7 @@
 # Plan: gap 6.1, does the model still miss ambiguous requests after the routing fix
 
-Status: active
-Owner decisions pending: whether to reword rule 6 again, keep it, or accept B2's false-positive cost (§8.1)
+Status: done
+Owner decisions pending: none (the owner chose to keep the prompt and leave gap 6.1 open, §8.1; parked as P-6)
 Last verified: 8071065 on 2026-11-30 (B2 A/B run from this pre-registration, independently recomputed, §8.1)
 Executor: an Opus orchestrator session; Sonnet builds each unit, a fresh Opus verifies it
 
@@ -472,3 +472,6 @@ when the rule was frozen, and loosening it now would be choosing the rule after 
 **Next step (owner's call; nothing shipped).** Rule 6 stays unchanged. The options are those of §7.4 again: keep
 the prompt and leave 6.1 open; reword again and rerun on a third blind held-out set (held-out set 2 is now seen);
 or accept B2's FP cost, which loosens a pre-registered condition after seeing the result.
+
+**Owner decision, 2026-11-30:** "Keep prompt, leave open". Rule 6 stays as it is, gap 6.1 stays open, and a further
+rewording is parked as P-6 in `docs/DECISIONS.md`. This plan is done: it answered its question.

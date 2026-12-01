@@ -124,9 +124,9 @@ owner chose to reword and rerun. The reworded edit (B2) adds that a thing named 
 look up, and ran on 2026-11-30 against a second blind held-out set of 46 items, 1104 turns (plan §8-8.1). The
 current prompt missed 52/87 = 59.8% of that set's ambiguous turns; B2 missed 15/87 = 17.2%, and on v2 overall 14.7%
 against 20.5%. B2 lost again on the same limit: it asked on 3 of 51 specific held-out turns where A asked on none,
-all of them N21 "how many archives are in the backup repo". Rule 6 is unchanged. The next step is the owner's:
-keep the prompt, reword again on a third blind held-out set, or accept B2's false-positive cost. Either way the
-fix is prompt and model-judgment work, not more gates and not new clarifier anchors (R-2, R-3, R-9 in
+all of them N21 "how many archives are in the backup repo". Rule 6 is unchanged. On 2026-11-30 the owner chose to
+keep the prompt and leave 6.1 open; another rewording is parked (P-6 in `docs/DECISIONS.md`). Whenever it resumes,
+the fix is prompt and model-judgment work, not more gates and not new clarifier anchors (R-2, R-3, R-9 in
 `docs/DECISIONS.md`; `docs/INVARIANTS.md §2.40`).
 
 The first corpus run (2026-11-19, mostly action commands: 7/93 false negatives) wrote 174 turns and 58 labels into
