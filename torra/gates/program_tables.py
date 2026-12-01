@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
+from .git_specs import _git
 from .option_specs import (
     DATE,
     DMESG,
@@ -43,7 +44,7 @@ from .option_specs import (
 )
 from .options import OptionSpec, allowing
 from .program_basics import BOUNDED_WRITE, READ_ONLY
-from .program_checks import _git, _only_version, _operands, _python, _short
+from .program_checks import _only_version, _operands, _python, _short
 from .program_options import _awk, _curl, _sed, _tar
 from .subcommand_specs import (
     AMIXER,

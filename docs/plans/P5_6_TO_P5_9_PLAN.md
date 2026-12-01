@@ -1,8 +1,8 @@
 # Plan: P5.6 to P5.9, the judges §2.93 left deny-shaped go on allow lists
 
 Status: active
-Owner decisions pending: G1 (O1 to O6 answered and G0 given 2026-11-24; Phase 1 done)
-Last verified: e0cf085 on 2026-11-24 (Phase 1 built on it)
+Owner decisions pending: G2 (G0 and G1 given 2026-11-24; Phases 1 and 2 done)
+Last verified: 996b60a on 2026-12-01 (Phase 2 built on it)
 Executor: this Opus session builds each phase; one fresh Opus verifies the integrated diff against the request and the grade section
 
 ## 1. Goal
@@ -186,7 +186,8 @@ as recommended (O4 = A). The section 7 items were not taken up.
   in `option_specs.py`.
 - Check: the Phase 1 cases pass, everything else unchanged; replay; full Definition of Done.
 
-**Gate G1 (owner):** the Phase 1 moves seen; a yes for Phase 2.
+**Gate G1 (owner):** the Phase 1 moves seen; a yes for Phase 2. *Given 2026-11-24:* start Phase 2; awk user
+functions keep asking (O1 unchanged, the two moved commands stay DANGEROUS).
 
 ### Phase 2: git (P5.7)
 
@@ -225,6 +226,8 @@ as recommended (O4 = A). The section 7 items were not taken up.
 - An awk operand or `ARGV` assignment can make awk read any file (`ARGV[1]="/etc/shadow"`); credential checks see
   argv words, not program text. The lexer exposes string literals, so Phase 1 can run `reads_credentials` on them;
   in scope only if the owner says so at G0.
+- The resolver keeps a backslash-newline as part of the next word (`git commit \<newline>-m "x"` gives the word
+  `\n-m`), where bash drops both characters. Found in the Phase 2 replay; it only over-asks there. Not fixed here.
 
 ## 8. Phase results
 
@@ -254,4 +257,24 @@ runs: 3 moved, all SAFE to DANGEROUS, all explained under O6. One is the grade's
 `ip -b -` in the same line). Two are one real script, run twice, that defines `function flush()` to print
 section sizes of `AGENTS.md`: function definitions ask under O1. Widening O1 to allow a function the program
 defines (its body checked by the same rules, its name not a builtin) would free them; the owner's call at G1.
+
+**Phase 2 (2026-12-01, on `996b60a`).** `torra/gates/git_specs.py` judges git: the global options (`-C`,
+`--git-dir`, `--work-tree`, `--no-pager`, `-P`, `--no-optional-locks`, `--no-replace-objects`; `--version`/`--help`
+alone), then one spec per subcommand from `git help <sub>` at 2.43.0, sized from the replay (`git log` alone used
+82 distinct option words). A read option's value is taken only when attached, so `--format --output=x` asks; a writer's
+message or branch name is a real value, so `commit -m "- item"` stays CAUTION. `branch`/`tag` lose their
+editing deny list (`-d -m -c -f` are simply off their specs); `config` loses its edit deny list the same way.
+`_git_read_writes`, `_GIT_EDITING`, `_GIT_CONFIG_EDITS`, the old `_git` and the now-unused `_subcommand` are
+deleted. `tests/test_git_specs.py`: 46 verdicts, the nine refused options on all 40 subcommands in both
+positions, and a check that no listed long name is a prefix git could expand to a refused one.
+
+Suite 2723 passed and 41 xfailed (2707 and 57 before; the 16 Phase 2 cases now pass) plus 442 in the new file.
+Replay against Phase 1 (regenerated at `996b60a`, 142,611 commands), commands present in both runs: 36 moved.
+- 31 DANGEROUS to SAFE or CAUTION, one cause: a harmless redirect word (`2>&1`, `2>/dev/null`) was counted as an
+  operand of `remote` or `config` (`git -C $d remote -v 2>/dev/null`, `git config core.hooksPath 2>&1`), so they
+  read as writes. Shape rules now use `option_specs._operands`, which drops those words. A false positive fixed.
+- 5 to DANGEROUS: the grade's own probe (`git ls-remote --upload-pack=...`); three commands git 2.43 refuses
+  (`git show --filters`, `git status --cached`, `git stash push --include-untracked=false`, checked in a scratch
+  repo); one CAUTION line where the backslash-newline quirk in section 7 hides `-m`, so a message starting with
+  `-` reads as an option.
 

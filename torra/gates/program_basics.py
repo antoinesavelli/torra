@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import fnmatch
 import re
-from collections.abc import Sequence
 
 READ_ONLY = "read_only"
 BOUNDED_WRITE = "bounded_write"
@@ -80,16 +79,3 @@ def reads_credentials(path: str) -> bool:
     if "/.ssh/" in path and not _SSH_PUBLIC.match(name):
         return True
     return bool(_CREDENTIAL_NAME.match(name)) or _glob_could_match_a_credential(name)
-
-
-def _subcommand(argv: Sequence[str], value_flags: frozenset[str]) -> str:
-    """The first operand that is not a flag's value; `-` when there is none."""
-    skip = False
-    for tok in argv[1:]:
-        if skip:
-            skip = False
-        elif tok in value_flags:
-            skip = True
-        elif not tok.startswith("-"):
-            return tok
-    return "-"
