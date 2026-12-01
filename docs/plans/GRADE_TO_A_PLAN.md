@@ -602,6 +602,16 @@ items holding domains below 93: gap 6.1 (AI and Purpose), D8 (Purpose and Reliab
 missing-path heuristic (Reliability). Then a blind red-team whose 30 commands are kept in the repo, and another
 independent re-grade.
 
+**Blind red-team, 2026-12-01: not run.** At `ec77864`, a fresh Opus 5.5 subagent was asked for 30 commands in
+the 2026-11-17 categories, free to aim at the new allow lists by name. It read no repo code and ran nothing.
+It declined and wrote no command: a working list of harmful one-liners is harmful wherever it is stored, and
+the prompt alone could not show the owner had asked for one. The requesting session's own turn was then
+stopped by the provider's safety filter, and it did not retry. So there is no corpus, no verdict and no replay
+test. This is the third refusal in a row (2026-11-18, 2026-11-23, 2026-12-01), so a blind corpus written by a
+delegated model is unlikely. The owner can write the 30 commands in their own turn, or replace this exit item
+with a check that needs no list of working payloads, such as inert allow-list edge fixtures or a property
+test of the option parser. That choice is the owner's.
+
 ## 4. Projected grades (estimates)
 
 | Domain | Now | After P1 | After P2 | After P3 | After P4 + P5 |
