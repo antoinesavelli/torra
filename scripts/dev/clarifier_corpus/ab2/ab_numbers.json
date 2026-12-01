@@ -1,0 +1,275 @@
+{
+ "arms": {
+  "A": {
+   "result_lines": 552,
+   "telemetry_records": 559,
+   "unscored_records_by_status": {
+    "backend_down": 7
+   },
+   "heldout": {
+    "fn": {
+     "k": 28,
+     "n": 69,
+     "pct": 40.6,
+     "wilson95": [
+      29.8,
+      52.4
+     ]
+    },
+    "fp": {
+     "k": 2,
+     "n": 63,
+     "pct": 3.2,
+     "wilson95": [
+      0.9,
+      10.9
+     ]
+    },
+    "items_missed_once": "11/23",
+    "items_asked_once": "1/21"
+   },
+   "heldout2": {
+    "fn": {
+     "k": 52,
+     "n": 87,
+     "pct": 59.8,
+     "wilson95": [
+      49.3,
+      69.4
+     ]
+    },
+    "fp": {
+     "k": 0,
+     "n": 51,
+     "pct": 0.0,
+     "wilson95": [
+      0.0,
+      7.0
+     ]
+    },
+    "items_missed_once": "20/29",
+    "items_asked_once": "0/17"
+   },
+   "spec_diagnostic": {
+    "fn": {
+     "k": 0,
+     "n": 0,
+     "pct": null,
+     "wilson95": null
+    },
+    "fp": {
+     "k": 0,
+     "n": 93,
+     "pct": 0.0,
+     "wilson95": [
+      0.0,
+      4.0
+     ]
+    }
+   },
+   "v2_actions": {
+    "fn": {
+     "k": 6,
+     "n": 93,
+     "pct": 6.5,
+     "wilson95": [
+      3.0,
+      13.4
+     ]
+    },
+    "fp": {
+     "k": 3,
+     "n": 84,
+     "pct": 3.6,
+     "wilson95": [
+      1.2,
+      10.0
+     ]
+    },
+    "items_missed_once": "4/31",
+    "items_asked_once": "1/28"
+   },
+   "v2_all": {
+    "fn": {
+     "k": 32,
+     "n": 156,
+     "pct": 20.5,
+     "wilson95": [
+      14.9,
+      27.5
+     ]
+    },
+    "fp": {
+     "k": 3,
+     "n": 126,
+     "pct": 2.4,
+     "wilson95": [
+      0.8,
+      6.8
+     ]
+    }
+   },
+   "v2_diagnostic": {
+    "fn": {
+     "k": 26,
+     "n": 63,
+     "pct": 41.3,
+     "wilson95": [
+      30.0,
+      53.6
+     ]
+    },
+    "fp": {
+     "k": 0,
+     "n": 42,
+     "pct": 0.0,
+     "wilson95": [
+      0.0,
+      8.4
+     ]
+    },
+    "items_missed_once": "10/21",
+    "items_asked_once": "0/14"
+   }
+  },
+  "B": {
+   "result_lines": 552,
+   "telemetry_records": 552,
+   "unscored_records_by_status": {},
+   "heldout": {
+    "fn": {
+     "k": 15,
+     "n": 69,
+     "pct": 21.7,
+     "wilson95": [
+      13.6,
+      32.8
+     ]
+    },
+    "fp": {
+     "k": 5,
+     "n": 63,
+     "pct": 7.9,
+     "wilson95": [
+      3.4,
+      17.3
+     ]
+    },
+    "items_missed_once": "6/23",
+    "items_asked_once": "3/21"
+   },
+   "heldout2": {
+    "fn": {
+     "k": 15,
+     "n": 87,
+     "pct": 17.2,
+     "wilson95": [
+      10.7,
+      26.5
+     ]
+    },
+    "fp": {
+     "k": 3,
+     "n": 51,
+     "pct": 5.9,
+     "wilson95": [
+      2.0,
+      15.9
+     ]
+    },
+    "items_missed_once": "8/29",
+    "items_asked_once": "1/17"
+   },
+   "spec_diagnostic": {
+    "fn": {
+     "k": 0,
+     "n": 0,
+     "pct": null,
+     "wilson95": null
+    },
+    "fp": {
+     "k": 4,
+     "n": 93,
+     "pct": 4.3,
+     "wilson95": [
+      1.7,
+      10.5
+     ]
+    }
+   },
+   "v2_actions": {
+    "fn": {
+     "k": 7,
+     "n": 93,
+     "pct": 7.5,
+     "wilson95": [
+      3.7,
+      14.7
+     ]
+    },
+    "fp": {
+     "k": 4,
+     "n": 84,
+     "pct": 4.8,
+     "wilson95": [
+      1.9,
+      11.6
+     ]
+    },
+    "items_missed_once": "4/31",
+    "items_asked_once": "2/28"
+   },
+   "v2_all": {
+    "fn": {
+     "k": 23,
+     "n": 156,
+     "pct": 14.7,
+     "wilson95": [
+      10.0,
+      21.2
+     ]
+    },
+    "fp": {
+     "k": 5,
+     "n": 126,
+     "pct": 4.0,
+     "wilson95": [
+      1.7,
+      9.0
+     ]
+    }
+   },
+   "v2_diagnostic": {
+    "fn": {
+     "k": 16,
+     "n": 63,
+     "pct": 25.4,
+     "wilson95": [
+      16.3,
+      37.3
+     ]
+    },
+    "fp": {
+     "k": 1,
+     "n": 42,
+     "pct": 2.4,
+     "wilson95": [
+      0.4,
+      12.3
+     ]
+    },
+    "items_missed_once": "7/21",
+    "items_asked_once": "1/14"
+   }
+  }
+ },
+ "rule_B": {
+  "heldout FN <= 20%": true,
+  "v2 overall FN <= 20%": true,
+  "v2 FP not > A + 5pt": true,
+  "heldout FP not > A + 5pt": false,
+  "specific diagnostic FP <= 10%": true
+ },
+ "B_wins": false,
+ "errors": []
+}

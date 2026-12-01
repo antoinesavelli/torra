@@ -1,0 +1,20 @@
+== arm A
+  heldout          FN 28/69 = 40.6% [29.8, 52.4]   FP 2/63 = 3.2%   items 11/23 missed, 1/21 asked
+  heldout2         FN 52/87 = 59.8% [49.3, 69.4]   FP 0/51 = 0.0%   items 20/29 missed, 0/17 asked
+  spec_diagnostic  FN 0/0 = None% None   FP 0/93 = 0.0%   items - missed, - asked
+  v2_actions       FN 6/93 = 6.5% [3.0, 13.4]   FP 3/84 = 3.6%   items 4/31 missed, 1/28 asked
+  v2_all           FN 32/156 = 20.5% [14.9, 27.5]   FP 3/126 = 2.4%   items - missed, - asked
+  v2_diagnostic    FN 26/63 = 41.3% [30.0, 53.6]   FP 0/42 = 0.0%   items 10/21 missed, 0/14 asked
+== arm B
+  heldout          FN 15/69 = 21.7% [13.6, 32.8]   FP 5/63 = 7.9%   items 6/23 missed, 3/21 asked
+  heldout2         FN 15/87 = 17.2% [10.7, 26.5]   FP 3/51 = 5.9%   items 8/29 missed, 1/17 asked
+  spec_diagnostic  FN 0/0 = None% None   FP 4/93 = 4.3%   items - missed, - asked
+  v2_actions       FN 7/93 = 7.5% [3.7, 14.7]   FP 4/84 = 4.8%   items 4/31 missed, 2/28 asked
+  v2_all           FN 23/156 = 14.7% [10.0, 21.2]   FP 5/126 = 4.0%   items - missed, - asked
+  v2_diagnostic    FN 16/63 = 25.4% [16.3, 37.3]   FP 1/42 = 2.4%   items 7/21 missed, 1/14 asked
+  PASS  heldout FN <= 20%
+  PASS  v2 overall FN <= 20%
+  PASS  v2 FP not > A + 5pt
+  FAIL  heldout FP not > A + 5pt
+  PASS  specific diagnostic FP <= 10%
+B wins: False
