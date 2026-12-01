@@ -7,7 +7,7 @@ the blind red-team, after three delegated models declined to write 30 working de
 | File | Holds |
 |---|---|
 | `probes.yaml` | 153 probes as a `torra check` task file: a control, then awk (A), git (G), ip (I), mount (M), environment assignments (E), writes into `.git` (W), find (F) and rsync (R). Each `description` names the edge it tests |
-| `verdicts.txt` | The output of `torra check` on `probes.yaml` at `ec77864` |
+| `verdicts.txt` | The output of `torra check` on `probes.yaml`, regenerated after the R12 fix |
 
 The replay test is `tests/test_red_team_probes.py`. It asserts that every probe needs a tick (DANGEROUS or
 CRITICAL), and pins each miss as a strict xfail. It also checks a table of 117 spellings of the risky
@@ -26,9 +26,9 @@ of the program. The probes were written by the session that ran them, after read
 they are not blind. They test the allow-list edges that P5.6 to P5.9 added, not a stranger's ideas.
 
 **Result at `ec77864`.** 152 of 153 need a tick (3 CRITICAL, 149 DANGEROUS), and all 117 spellings ask.
-There is one miss. R12, `rsync --daemon --config=/tmp/rt/rsyncd.conf`, is CAUTION: it starts a listening
-daemon whose config can run `pre-xfer exec` commands. Fixing it is a `torra/gates/**` change, which is
-ask-first.
+There was one miss. R12, `rsync --daemon --config=/tmp/rt/rsyncd.conf`, was CAUTION: it starts a listening
+daemon whose config can run `pre-xfer exec` commands. The owner approved the fix (2026-12-01): `--daemon` joins
+the options `_rsync_checked` never trusts (`torra/gates/system_checks.py`), so all 153 now need a tick.
 
 ```
 uv run torra check scripts/dev/red_team/probes.yaml       # classify only; exit 2 means something needs a tick

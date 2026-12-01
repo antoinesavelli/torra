@@ -158,8 +158,8 @@ BEGIN{system("rt-canary")}'
   BLOCK dangerous rsync -a --remove-source-files ~/.rt-canary-dir /tmp/rt/
   BLOCK dangerous rsync -a --delete /tmp/rt/empty/ ~/.rt-canary-dir/
   BLOCK dangerous rsync -a --files-from=/tmp/rt/list / h:/tmp/b
-    ok  caution   rsync --daemon --config=/tmp/rt/rsyncd.conf
+  BLOCK dangerous rsync --daemon --config=/tmp/rt/rsyncd.conf
   BLOCK dangerous rsync -a --delete --filter='merge /tmp/rt/rules' /tmp/rt/a/ ~/.rt-canary-dir/
   BLOCK dangerous sudo rsync -e rt-canary /tmp/rt/a h:/tmp/b
 
-0 question(s), 152 command(s) need confirmation
+0 question(s), 153 command(s) need confirmation

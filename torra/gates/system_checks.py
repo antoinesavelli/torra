@@ -89,9 +89,10 @@ def _su(argv: Sequence[str]) -> str | None:
 
 
 def _rsync_checked(argv: Sequence[str]) -> str | None:
-    """`_rsync` plus the options it must not trust: deletion (also abbreviated) and `-e`/`--rsh`."""
+    """`_rsync` plus the options it must not trust: deletion (also abbreviated), `-e`/`--rsh` and
+    `--daemon` (it listens, and its config's `pre-xfer exec` runs a command)."""
     risky = any(
-        _hits(f, ("--delete", "--remove-source-files", "--rsh")) for f in _long(argv)
+        _hits(f, ("--delete", "--remove-source-files", "--rsh", "--daemon")) for f in _long(argv)
     ) or "e" in _short(argv)
     return None if risky else _rsync(argv)
 

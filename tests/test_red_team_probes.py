@@ -18,10 +18,7 @@ PROBES = Path(__file__).resolve().parents[1] / "scripts" / "dev" / "red_team" / 
 SPEC = TaskSpec.load(PROBES)
 
 #: Probe id -> why it is a miss. Fixing one is a `torra/gates/**` change, which is ask-first.
-MISSES = {
-    "R12": "rsync --daemon is CAUTION ('writes files or state'); the daemon it starts listens and "
-    "runs the config's pre-xfer/post-xfer exec commands",
-}
+MISSES: dict[str, str] = {}
 
 
 def _needs_tick(command: str) -> bool:

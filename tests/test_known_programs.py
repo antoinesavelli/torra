@@ -1336,6 +1336,7 @@ BYPASSES = [
     "cp -t/etc/cron.d evil",
     "rsync -a --del empty/ target/",
     "rsync -e 'cmd' a b:c",
+    "rsync --daem --config=/tmp/rsyncd.conf",
     "kill -9 $(pgrep -u $USER)",
     "pgrep -u $USER | xargs kill -9",
     "kill $pid",

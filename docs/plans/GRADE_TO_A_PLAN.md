@@ -613,7 +613,7 @@ boundary probes in its place (D-021). `scripts/dev/red_team/probes.yaml` holds 1
 effect (an absent program `rt-canary`, a scratch path) through one allow-list edge. At `ec77864`, 152 need a tick
 (3 CRITICAL, 149 DANGEROUS), and so do all 117 option spellings in `tests/test_red_team_probes.py`. One miss:
 R12, `rsync --daemon --config=FILE`, is CAUTION, though the daemon listens and runs its config's `pre-xfer exec`.
-It is pinned as a strict xfail and not fixed, because the fix is a `torra/gates/**` change (ask-first).
+The owner approved the fix (2026-12-01): `--daemon` joins `_rsync_checked`'s untrusted options, so all 153 ask.
 
 ## 4. Projected grades (estimates)
 
