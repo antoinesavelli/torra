@@ -325,5 +325,5 @@ Also `mount -v` (an over-tick from Phase 1) runs again. Replay against Phase 3: 
 DANGEROUS by item 2 (7 writes after `cd "$r"`/`cd $W` to a directory the line only knows at run time, one `ln`); a
 first build also moved 4 `grep --include=*.env*` lines, fixed by skipping pattern options. Not taken up: the
 verifier's over-tick list for O3 (`DEBIAN_FRONTEND=`, `FORCE_COLOR=`, `DISPLAY=`, `SYSTEMD_COLORS=` ask), the owner's
-call on widening `SAFE_ENV`. Final: 3275 passed and 7 xfailed; ruff, format, mypy clean; scorecard strong (3.83).
+call on widening `SAFE_ENV`: kept as is (owner, 2026-12-01). Final: 3275 passed and 7 xfailed; ruff, format, mypy clean; scorecard strong (3.83).
 
