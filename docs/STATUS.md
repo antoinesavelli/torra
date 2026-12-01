@@ -1,6 +1,6 @@
 # torra: status
 
-Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-11-23.
+Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-11-30.
 
 **Phase: built, in use on the owner's workstation, in progress.** 209 commits on `main` since 2026-07-28.
 Moved to the corsu layout and standard on 2026-10-25 (`docs/DECISIONS.md` D-008 to D-013); those commits are
@@ -70,7 +70,7 @@ blind-corpus claim as historical.
 
 ## Open gaps
 
-1. **Model judgement on real traffic:** gap 6.1 (open; the current prompt misses 33-45% of ambiguous diagnostic questions; a rule-6 edit cut that to 6% but lost its A/B on false positives).
+1. **Model judgement on real traffic:** gap 6.1 (open; the current prompt misses 33-60% of ambiguous diagnostic questions; two rule-6 edits cut held-out misses to 6% and 17% but each lost its A/B on false positives).
 2. **Real traffic and the label-and-measure loop:** gap 6.2.
 3. **Undo coverage ceiling:** gap 6.3.
 4. **Tree watching misses a same-size same-mtime edit.** The declared-path
@@ -120,7 +120,12 @@ diagnostic questions from 31/69 = 44.9% to 4/69 = 5.8%, and on v2 overall from 2
 of 63 held-out specific turns where A asked on none, all of them H12 "which ollama models are loaded in memory
 right now" and H37 "when did the borg timer last fire…". That breaks the pre-registered limit of 5 points over A,
 so rule 6 is unchanged. Arm A re-measured the current prompt at 44% false negatives on diagnostic questions. The
-next step is the owner's: keep the prompt, or revise the wording and rerun on a fresh held-out set. Either way the
+owner chose to reword and rerun. The reworded edit (B2) adds that a thing named by its everyday name is a target to
+look up, and ran on 2026-11-30 against a second blind held-out set of 46 items, 1104 turns (plan §8-8.1). The
+current prompt missed 52/87 = 59.8% of that set's ambiguous turns; B2 missed 15/87 = 17.2%, and on v2 overall 14.7%
+against 20.5%. B2 lost again on the same limit: it asked on 3 of 51 specific held-out turns where A asked on none,
+all of them N21 "how many archives are in the backup repo". Rule 6 is unchanged. The next step is the owner's:
+keep the prompt, reword again on a third blind held-out set, or accept B2's false-positive cost. Either way the
 fix is prompt and model-judgment work, not more gates and not new clarifier anchors (R-2, R-3, R-9 in
 `docs/DECISIONS.md`; `docs/INVARIANTS.md §2.40`).
 

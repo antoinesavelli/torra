@@ -1,8 +1,8 @@
 # Plan: gap 6.1, does the model still miss ambiguous requests after the routing fix
 
 Status: active
-Owner decisions pending: after the lost A/B, keep the prompt or revise rule 6 and rerun (§7.4)
-Last verified: ad80641 on 2026-11-20 (A/B measured and independently recomputed, §7.4)
+Owner decisions pending: whether to reword rule 6 again, keep it, or accept B2's false-positive cost (§8.1)
+Last verified: 8071065 on 2026-11-30 (B2 A/B run from this pre-registration, independently recomputed, §8.1)
 Executor: an Opus orchestrator session; Sonnet builds each unit, a fresh Opus verifies it
 
 ## 1. Goal
@@ -386,3 +386,89 @@ current prompt at 21.8% FN on v2 overall and 44% on diagnostic questions, the he
   new A/B. That needs a fresh blind held-out set, because H12 and H37 have now been seen; the same rule applies.
 - (c) Accept B's FP cost. That would loosen a pre-registered condition after seeing the result, so it is the
   owner's decision, not this session's.
+
+## 8. Third run: reworded rule 6, B2 (pre-registered 2026-11-30, before any counted turn)
+
+The owner chose option (b), quoted: "Reword rule 6, rerun (Recommended)". The work runs on branch
+`claude/p5-clarifier-6-1-b2`, cut from main at 53b09c4. `torra/prompts.py` does not change unless B2 passes, and
+even then only with the owner's yes.
+
+- **B2 wording, frozen** (`ab/rule6_b2.txt`). It is B's text plus one clause after the ask clause. A thing named by
+  its everyday name is a named target when the observed state or one read-only command can find it. A question
+  asking which, how many or when about a named thing asks for a lookup, not a choice. Ask about those only when
+  several real candidates fit and would give different answers.
+  - The examples are "the print queue" and "the mail service". None of them appears in any corpus or brief.
+  - A first draft also listed "whether". I removed it before any turn, because "is the gpu ok" is a "whether" about
+    a named thing and must still ask.
+  - The clause targets B's two over-asks, H12 and H37. Their wording is not used.
+- **Held-out set 2** (`ab/heldout2_*.json`, N01-N50).
+  - Author: a fresh Sonnet that saw no repo file, no model output, no B wording and neither H12 nor H37. It was
+    given the v2 requests to avoid.
+  - Labeler: a separate fresh Opus, on a shuffled copy with neutral ids (Q01-Q50). It agreed 50 of 50, kappa 1.0.
+  - The author was told to name at least half the specific items by their everyday name, so the set exercises B's
+    failure mode.
+  - Dropped before the run, on string similarity measured against v2 and held-out set 1:
+    - N17 and N04, which are close to H12 and H37.
+    - N03 and N19, near-copies (≥ 0.80) of earlier items.
+  - The run set is 46 items: 29 ambiguous, 17 specific.
+- **Items in the run.**
+  - The v2 run set: 94 items.
+  - Held-out set 1: 44 items, now seen. It is reported only, as a check on whether H12 and H37 stopped
+    over-asking, and is never used in the rule.
+  - Held-out set 2: 46 items.
+  - That is 184 items × 3 rounds × 2 arms = 1104 turns. ABBA order, seed 61.
+  - `ab.py --rule6-b ab/rule6_b2.txt --out ab2`. Workdirs are `~/.cache/torra-ab/run2/{A,B}`. Turns that cannot be
+    scored are discarded and retried, as in §7.3.
+  - The load check runs before each batch.
+- **Rule: the five conditions of §7.3, unchanged, with held-out set 2 as the held-out set**
+  (`ab_numbers.py --heldout heldout2`). B2 wins only if all five hold:
+  - FN ≤ 20% on held-out set 2.
+  - FN ≤ 20% on v2 overall.
+  - v2 specific FP no more than 5 points above A.
+  - Held-out set 2 specific FP no more than 5 points above A.
+  - Specific diagnostic FP (v2 diagnostic plus held-out set 2) ≤ 10%.
+  The held-out minimum is met: 87 ambiguous turns against the required 60.
+
+### 8.1 B2 result (run 2026-11-30, 17:32 to 20:30 local; scored against §8 unchanged)
+
+1104 scorable turns: 3 rounds × 184 items × 2 arms. 7 arm-A turns hit `backend_down` and were discarded and rerun
+(H20 twice, H32, A19 twice, A26, D06); an outage is not about the request, so the reruns select for nothing.
+S20 no longer crashes (main fixed `capture_file` in 8b719ed), so the §7.4 selection effect is gone. `~/.torra`
+stayed at 269 turns. Raw files are in `scripts/dev/clarifier_corpus/ab2/`, laid out as in §7.4, scored with
+`ab_numbers.py --heldout heldout2`. A fresh Opus verifier recomputed it from the raw files without the scorer and matched every
+figure. It also confirmed that every result line matches exactly one telemetry record, that the arm going first
+alternates 183 of 183 times each round, that the blind labels equal the agreed ones, and that 8071065 predates the
+first turn by 32 seconds. Three B2 turns ended `failed` (no usable plan) and are scored as not asking, as §7.3 says:
+N50 twice and A30 once. Dropping them leaves every condition where it is (held-out set 2 FP 3/49 = 6.1%). The
+router picks the model per turn, so the arms' model mix differs slightly; that confounds every arm comparison here
+equally and is not a scoring error.
+
+| Subset | A FN | B2 FN | A FP | B2 FP |
+|---|---|---|---|---|
+| Held-out set 2 (29 ambiguous, 17 specific items) | 52/87 = 59.8% (49.3-69.4) | 15/87 = 17.2% (10.7-26.5) | 0/51 | 3/51 = 5.9% |
+| v2 diagnostic | 26/63 = 41.3% | 16/63 = 25.4% | 0/42 | 1/42 = 2.4% |
+| v2 actions | 6/93 = 6.5% | 7/93 = 7.5% | 3/84 | 4/84 = 4.8% |
+| v2 overall | 32/156 = 20.5% | 23/156 = 14.7% | 3/126 = 2.4% | 5/126 = 4.0% |
+| Specific diagnostic (v2 + held-out set 2) | | | 0/93 | 4/93 = 4.3% |
+| Held-out set 1 (reported only) | 28/69 = 40.6% | 15/69 = 21.7% | 2/63 = 3.2% | 5/63 = 7.9% |
+
+**Verdict: B2 does not win.** It passes four of the five conditions and fails condition 4: held-out set 2 FP is
+3/51 = 5.9%, 5.9 points above A's 0%, against a limit of 5. All 3 asks are one item on every round, N21 "how many
+archives are in the backup repo", a "how many" about a named thing, the exact shape the new clause tells the model
+to look up. With 17 specific items, one item asked on all 3 rounds is enough to fail the condition; that was true
+when the rule was frozen, and loosening it now would be choosing the rule after the data, so the verdict stands.
+
+**What the run shows.**
+- The current prompt (arm A) misses 60% of ambiguous held-out set 2 questions and 41% of v2 diagnostic ones. Gap
+  6.1 is not closing on its own.
+- B2 keeps most of B's diagnostic gain (held-out set 2 60% to 17%) at a lower FP cost than B: 4.3% on specific
+  diagnostic turns against B's 8.6%.
+- The clause fixed H37 (B2 never asked it; A asked it on 2 of 3 rounds this time) but not H12, which B2 still asked
+  on 2 of 3 rounds. B2 also asked once each on H18, D30 and S29, on 2 rounds of H30 "which ports are listening on
+  this box", and on all 3 rounds of S20 "pull the ollama model llama3.2:3b".
+- B2's v2 diagnostic FN (25.4%) is above B's 15.9% on the same items; with this much run-to-run variance (A itself
+  moved from 44% to 41%) a 3-round run cannot say whether the clause cost diagnostic recall.
+
+**Next step (owner's call; nothing shipped).** Rule 6 stays unchanged. The options are those of §7.4 again: keep
+the prompt and leave 6.1 open; reword again and rerun on a third blind held-out set (held-out set 2 is now seen);
+or accept B2's FP cost, which loosens a pre-registered condition after seeing the result.
