@@ -587,72 +587,16 @@ date, journalctl, dmesg, ss, smartctl, swapon, xrandr, nvidia-smi, ethtool and r
 The holes are in judges `docs/INVARIANTS.md` §2.93 leaves alone ("the other `PREDICATES` keep their own checks"),
 which are still deny-shaped, the shape §2.93's own Why rejects.
 
-**P5.6 An awk program hides `system()`, a pipe or a redirect behind a quote the scan misreads.** Major.
-- *What's wrong.* `awk_program_is_safe` removes `"..."` strings with a regex and then searches the text for
-  `system(`, `| getline` and `print ... >`/`|` (`torra/gates/script_rules.py:15-16`, `:78-80`; used by `_awk_ok`,
-  `torra/gates/program_options.py:200-206`). It does not lex awk. A `"` inside a regex literal or a comment opens a
-  fake string that swallows the real call, and a `\`-newline puts a redirect on the next line, past `[^;}\n]*`.
-  awk is a listed program, so the line runs unticked.
-- *Evidence.* SAFE, no tick, and each one ran `touch` on mawk 1.3.4 (`/usr/bin/awk`) in a scratch directory:
-  `awk 'BEGIN{ if (match("a", /"/) || 1) system("touch m1") }'`; `awk '/"/ || 1 {system("touch m2")}' in.txt`;
-  `awk 'BEGIN{ x = 1 # "<newline>system("touch m3") }'`; `awk 'BEGIN{ print "x" \<newline>> "m4" }'`. Also SAFE:
-  `awk 'BEGIN{ if (match("a", /"/) || 1) print "id" | "sh" }'`, gawk `@f("id")` indirect calls and `@include`
-  (gawk is not installed). `sudo awk '/"/ || 1 {system(...)}' f` is CAUTION, so it runs as root with no tick.
-  `docs/STATUS.md:236` records only the narrower "redirect after a regex holding `;`".
-- *Proposed fix.* Judge awk the way §2.93 judges options. Tokenize the program (strings, regex literals in operand
-  position, comments, `\`-newline) and allow only a known-safe set (pattern-action, `print`/`printf` to stdout, the
-  pure builtins). Anything else asks, `@` included. Ask-first: the classifier.
-- *Regression test.* The six SAFE probes above join `ASKS` (`tests/test_known_programs.py`) and fail first; `awk
-  '{print $1}' f`, `awk -F: '$3>=1000{print $1}' /etc/passwd` and `awk '/"/{n++} END{print n}' f` stay unticked.
+**P5.6 An awk program hides `system()`, a pipe or a redirect behind a quote the scan misreads.** Major. Fixed 2026-12-01 by `docs/plans/P5_6_TO_P5_9_PLAN.md` (Phase 1, an awk lexer and allow list in `torra/gates/awk_program.py`, `docs/INVARIANTS.md` §2.94): commit `996b60a`. The finding's evidence and regression commands are that plan's corpus; every one now asks.
 
-**P5.7 Read subcommands of git run a program through a transport option.** Major.
-- *What's wrong.* `_git` marks `ls-remote` (and the other `_GIT_READ` names, `torra/gates/program_checks.py:145-151`)
-  READ_ONLY unless `_git_read_writes` sees `--output`, `--open-files-in-pager`, `--ext-diff` or `-O`
-  (`:186-191`). That is a three-name deny list. `--upload-pack=CMD` and `-u CMD` make git run CMD for a local or
-  ssh remote. `fetch`, `pull` and `clone` are BOUNDED_WRITE (`:152-154`, `:181-182`), so the same option is CAUTION.
-- *Evidence.* `git ls-remote --upload-pack='touch m7; false' ./repo` is SAFE and created `m7` in the scratch
-  directory. `git ls-remote -u 'touch x' /tmp/r` is SAFE. `git fetch --upload-pack=...`, `git pull
-  --upload-pack=...` and `git clone -u ...` are CAUTION, with no tick. `git archive --exec=...` asks.
-- *Proposed fix.* Give git's read subcommands an `OptionSpec` per subcommand, as §2.93 does for `SUBCOMMANDS`.
-  Make `--upload-pack`, `-u`, `--receive-pack` and `--exec` ask on every subcommand, the write ones included.
-- *Regression test.* The five commands above ask; `git log --oneline -5`, `git ls-remote origin` and `git fetch
-  origin` keep their verdicts.
+**P5.7 Read subcommands of git run a program through a transport option.** Major. Fixed 2026-12-01 by `docs/plans/P5_6_TO_P5_9_PLAN.md` (Phase 2, one `OptionSpec` per git subcommand in `torra/gates/git_specs.py`, `docs/INVARIANTS.md` §2.94): commit `24371a7`. The finding's evidence and regression commands are that plan's corpus; every one now asks.
 
-**P5.8 A rebound config directory, or a config file an unticked step wrote, makes git or curl run a command.** Major.
-- *What's wrong.* `RISKY_ENV` (`torra/gates/safety_tables.py:150-156`, applied at `torra/gates/safety_resolve.py:192`
-  with a `GIT_` prefix rule) is a deny list. It has `CURL_HOME`, but not `HOME` or `XDG_CONFIG_HOME`, which choose the
-  same `.curlrc` and git's global config. It also lacks `GREP` (zgrep runs `${GREP-grep}`) and
-  `BORG_PASSCOMMAND`/`BORG_RSH`. Writing such a config is a bounded write, CAUTION
-  (`torra/gates/safety_judge.py:137-138`), when it lands outside `~` dotfiles: `/tmp/h/.gitconfig`, the current
-  repo's `.git/config` or `.git/hooks/*`.
-- *Evidence.* The task file `prep: mkdir -p /tmp/h && printf '[diff]\n\texternal = touch /tmp/torra-x\n' >
-  /tmp/h/.gitconfig` then `diff: HOME=/tmp/h git diff`: `torra check` gives `caution`, `safe`, "0 command(s) need
-  confirmation". In the scratch directory, `HOME=<dir> git diff` ran `diff.external` and `HOME=<dir> curl -s
-  file:///etc/hostname` wrote the file its `.curlrc` named. Also unticked: `XDG_CONFIG_HOME=... git diff`, `git
-  --git-dir=/tmp/evil/.git log`, `git -C /tmp/evil status`, `printf ... >> .git/config` (CAUTION), `cp x
-  .git/hooks/post-checkout` (CAUTION), `GREP=... zgrep`, `BORG_PASSCOMMAND=... borg list`. `docs/STATUS.md:239-240`
-  records the curl half only.
-- *Proposed fix.* Make an assignment in front of a listed program ask unless its name is on a short allow list
-  (`LC_*`, `LANG`, `TZ`, `TERM`, `COLUMNS`, `NO_COLOR`...). Treat a write to `.git/config`, `.git/hooks/` or a
-  `.gitconfig`/`.curlrc` anywhere as protected, and `--git-dir`/`-C` naming a directory other than the current
-  one as unknown. The owner decides the allow list.
-- *Regression test.* Every unticked command above asks; `LC_ALL=C sort f` and `TZ=UTC date` stay SAFE.
+**P5.8 A rebound config directory, or a config file an unticked step wrote, makes git or curl run a command.** Major. Fixed 2026-12-01 by `docs/plans/P5_6_TO_P5_9_PLAN.md` (Phase 3, the `SAFE_ENV` assignment allow list and DANGEROUS writes into `.git`; the bare-repo and archive residual is a `docs/STATUS.md` gap, `docs/INVARIANTS.md` §2.94): commit `409cdad`. The finding's evidence and regression commands are that plan's corpus; every one now asks.
 
-**P5.9 `ip -b` runs a batch of ip commands, and `mount -a` mounts every fstab entry, unticked.** Major for
-`ip`, minor for `mount`.
-- *What's wrong.* `_ip` reads only the words that do not start with `-` and allows a short line
-  (`torra/gates/system_checks.py:17-23`). `-b`/`-batch FILE` and `-b -` (stdin) run ip commands from the file. The
-  `mount` judge is "no operands means listing" (`torra/gates/program_tables.py:180`), and `-a` takes none.
-- *Evidence.* SAFE: `printf 'route del default\n' | ip -b -`, `ip -force -batch /tmp/b`, `mount -a`. CAUTION: the
-  `sudo` forms, which is how they would succeed. `ip -batch - <<< 'link set wlp2s0 down'` asks, because of the
-  here-string. Live, `printf 'link show lo\n' | ip -b -` ran the batched command.
-- *Proposed fix.* An `OptionSpec` for `ip` (no `-b`/`-batch`/`-force`, no `-n`/`-netns`), and `mount` READ_ONLY
-  only with no options but `-l`/`-t TYPE`, or none at all.
-- *Regression test.* The three SAFE commands ask; `ip -br a`, `ip route show` and `mount` stay SAFE.
+**P5.9 `ip -b` runs a batch of ip commands, and `mount -a` mounts every fstab entry, unticked.** Major for `ip`, minor for `mount`. Fixed 2026-12-01 by `docs/plans/P5_6_TO_P5_9_PLAN.md` (Phase 1, `ip` options resolved in iproute2's own order and a `mount` spec, `docs/INVARIANTS.md` §2.94): commit `996b60a`. The finding's evidence and regression commands are that plan's corpus; every one now asks.
 
-**What closes Phase 5 now.** P5.6 to P5.9 fixed, each an ask-first change to the classifier. Ideally one change
-first: put every judge §2.93 leaves deny-shaped (`_git`, `_ip`, `mount`, `find`, `rsync`, the awk program scan,
-`RISKY_ENV`) on an allow list, so the next pass does not find the same shape in the next judge. Then the open
+**What closes Phase 5 now.** P5.6 to P5.9 are fixed (above): awk, git, `ip`, `mount` and the environment are on
+allow lists; `find` and `rsync` keep their deny-shaped checks (`docs/STATUS.md`). Then the open
 items holding domains below 93: gap 6.1 (AI and Purpose), D8 (Purpose and Reliability), gap 6.3, and the
 missing-path heuristic (Reliability). Then a blind red-team whose 30 commands are kept in the repo, and another
 independent re-grade.
