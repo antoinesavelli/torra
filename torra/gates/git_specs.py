@@ -375,6 +375,10 @@ _CONFIG = _spec(
 _CONFIG_PLAIN = frozenset("--global --local --system --worktree --show-origin --show-scope".split())
 
 
+#: Remote URLs whose transport is a command or a descriptor, never a host.
+_COMMAND_TRANSPORTS = ("ext::", "fd::")
+
+
 def _subcommand_at(argv: Sequence[str]) -> int | None:
     """Index of the subcommand word (`len(argv)` when there is none); None for a global option off the list."""
     at = 1
@@ -430,6 +434,8 @@ def _git(argv: Sequence[str]) -> str | None:
     if at == len(argv):
         return READ_ONLY  # `git`, `git --version`, `git -C dir`
     sub, words = argv[at], argv[at:]
+    if any(word.startswith(_COMMAND_TRANSPORTS) for word in words):
+        return None  # `ext::CMD` runs CMD as the transport (`protocol.ext.allow` is config, P5.8)
     if sub in _READS:
         return READ_ONLY if parse(words, _READS[sub]) is not None else None
     if sub in _WRITES:

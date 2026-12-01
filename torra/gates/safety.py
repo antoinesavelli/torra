@@ -141,6 +141,7 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         self.env_risks = []
         self.allexport = False
         self.assigned = set()
+        self.exported = set()
         self.unwrap_limit_hit = False
         reasons: list[str] = []
         levels: list[RiskLevel] = []
@@ -196,15 +197,16 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         )
         if entered and any(lv in (RiskLevel.CAUTION, RiskLevel.DANGEROUS) for lv in levels):
             found.append((RiskLevel.DANGEROUS, "changes into a system directory and then writes"))
-        into_git = any(
-            rc.program in ("cd", "pushd") and any(names_git_dir(o) for o in rc.argv[1:])
+        into_git = any(  # a `.git` directory, or one only known at run time (`"$(git rev-parse --git-dir)"`)
+            rc.program in ("cd", "pushd")
+            and any(names_git_dir(o) or EXPANSION.search(o) for o in rc.argv[1:])
             for rc in resolved
         )
         if into_git and RiskLevel.CAUTION in levels:
             found.append(
                 (
                     RiskLevel.DANGEROUS,
-                    f"changes into a .git directory and then writes: {_GIT_DIR_WHY}",
+                    f"changes into a .git directory, or one known only at run time, and then writes: {_GIT_DIR_WHY}",
                 )
             )
         fed = re.findall(r"(?<![<\d&])<\s*(?![<(])([^\s;|&<>()]+)", self._mask_quoted(text))

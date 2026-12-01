@@ -13,7 +13,7 @@ import base64
 import os
 import re
 import shlex
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from .assignments import UNSEEN, assigned_names, exported_names
 from .safety_tables import (
@@ -30,6 +30,9 @@ from .safety_tables import (
 from .safety_types import ResolvedCommand
 
 __all__ = ["CommandResolver"]
+
+#: The `env_risks` entry for `set -k`: every `NAME=value` argument becomes an assignment.
+KEYWORD_MODE = "every NAME=value argument (set -k)"
 
 
 def _part_of_a_redirect(command: str, i: int) -> bool:
@@ -50,6 +53,9 @@ class CommandResolver:
         self.env_risks: list[str] = []
         self.allexport = False  # `set -a` seen: every later assignment is exported
         self.assigned: set[str] = set()  # names this line has assigned so far
+        self.exported: set[str] = (
+            set()
+        )  # names this line exported, so a later assignment reaches a child
         self.unwrap_limit_hit = False
         #: Every shell text resolve() parsed (the line, each `sh -c`/`eval`/`$(...)`/base64 payload) with
         #: its own `NAME=value` assignments, so classify() checks the redirects of each (docs/INVARIANTS.md §2.89).
@@ -203,7 +209,9 @@ class CommandResolver:
 
     def _note_assignment(self, name: str, exported: bool) -> None:
         self.assigned.add(name)
-        self._judge_assignment(name, exported)
+        if exported:
+            self.exported.add(name)
+        self._judge_assignment(name, exported or name in self.exported)
 
     def _judge_assignment(self, name: str, exported: bool) -> None:
         """Record a variable that can change what a command runs (P5.8, plan O3): an exported one
@@ -218,19 +226,28 @@ class CommandResolver:
 
     def _note_builtin_assignments(self, argv: list[str]) -> None:
         """`export PATH=/x`, `read PATH`, `for PATH in /x`, `set -a`: every assignment besides a leading `NAME=`."""
-        if argv[0] == "set" and any(
-            (a.startswith("-") and not a.startswith("--") and "a" in a) or a == "allexport"
-            for a in argv[1:]
-        ):
-            self.allexport = True
+        if argv[0] == "set":
+            self._note_shell_options(argv[1:])
         exported, assigning = exported_names(argv), assigned_names(argv)
         for name in assigning:
             self._note_assignment(name, exported=name in exported)
-        # `export NAME` with no value hands a child only what this line assigned NAME (`export PATH`
-        # alone re-exports what the step already inherits).
+        # `export NAME` with no value hands a child what this line assigned NAME before or after it
+        # (`export PATH` alone re-exports what the step already inherits).
         for name in exported:
-            if name not in assigning and name in self.assigned:
-                self._note_assignment(name, exported=True)
+            if name not in assigning:
+                self.exported.add(name)
+                if name in self.assigned:
+                    self._note_assignment(name, exported=True)
+
+    def _note_shell_options(self, words: Sequence[str]) -> None:
+        """`set -a`/`bash -a`/`-o allexport` export every later assignment; `-k`/`-o keyword` puts a
+        command's `NAME=value` arguments in its environment, which torra does not track, so it asks."""
+        letters = "".join(w[1:] for w in words if w.startswith("-") and not w.startswith("--"))
+        named = {b for a, b in zip(words, words[1:], strict=False) if a in ("-o", "+o")}
+        if "a" in letters or "allexport" in named:
+            self.allexport = True
+        if "k" in letters or "keyword" in named:
+            self.env_risks.append(KEYWORD_MODE)
 
     @staticmethod
     def _unparen(segment: str) -> str:
@@ -418,6 +435,7 @@ class CommandResolver:
         # opaque ResolvedCommand and left to _judge's checks of the source text.
         if program.startswith("python") or program in ("perl", "ruby", "node"):
             return out + [ResolvedCommand(argv, segment, f"{program} -c source")]
+        self._note_shell_options(argv[1 : (at or 0) + 1])  # `bash -a -c ...`, `sh -kc ...`
         return out + [
             ResolvedCommand(r.argv, r.source, f"{program} -c")
             for r in self.resolve(payload, depth + 1)

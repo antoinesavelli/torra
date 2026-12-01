@@ -1,8 +1,8 @@
 # Plan: P5.6 to P5.9, the judges §2.93 left deny-shaped go on allow lists
 
-Status: active
-Owner decisions pending: none (G0, G1 given 2026-11-24, G2 given 2026-12-01 for Phases 3 and 4; Phases 1 to 3 done)
-Last verified: 996b60a on 2026-12-01 (Phase 2 built on it)
+Status: done
+Owner decisions pending: none (G0, G1 given 2026-11-24, G2 given 2026-12-01; Phases 1 to 4 done)
+Last verified: f317c1a on 2026-12-01 (independent verification ran on it; its findings fixed after)
 Executor: this Opus session builds each phase; one fresh Opus verifies the integrated diff against the request and the grade section
 
 ## 1. Goal
@@ -302,4 +302,28 @@ names; `scratchpad/phase3-environ.txt`): 32 moved, all tightenings, all from O3 
   systemd-analyze` (5), `export SC=<scratchpad>` (3), `UV_PROJECT_ENVIRONMENT`, `AGENT_TESTING_STATE`,
   `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `GSETTINGS_BACKEND`, `DBUS_SESSION_BUS_ADDRESS`, `OPENROUTER_API_KEY`,
   `PARENT`, and the bash variables `HISTFILE` and `TMPDIR`. O3 predicted the prefix names; `export` adds the rest.
+
+**Phase 4 (2026-12-01).** Records: `docs/INVARIANTS.md` §2.94 (and §2.93 narrowed), D-020, `docs/STATUS.md`, the
+grade plan's P5.6 to P5.9 entries shrunk to pointers (`f317c1a`). A fresh Opus, handed the original request and
+the grade section at `53b09c4`, red-teamed `53b09c4..f317c1a`. Every grade evidence and regression command held;
+it found eight more, all fixed in the closing commit and kept in `tests/test_env_and_git_dir.py::VERIFIER_FOUND`
+and `tests/test_awk_program.py`:
+1. critical: mawk reads a regex after a bare `length`, so `x = length /#/; system(...)` hid the call (confirmed
+   live). The lexer now asks on a `/` after `length`.
+2. major: a write after `cd "$(git rev-parse --git-dir)"`, or through `ln -s "$(...)" g`, stayed CAUTION (live).
+   A `cd`/`pushd` to a run-time path before a write, and `ln` of a run-time path, are now DANGEROUS.
+3. major: `export X; X=/tmp/h; git diff` (export first) was SAFE (live). Exported names are remembered for the line.
+4. major: `bash -a -c`, `-o allexport`, `set -k`/`-o keyword`, `sh -kc` exported assignments unseen (live). Shell
+   options from `set` and from a shell's own flags are read; keyword mode asks.
+5. major, pre-existing: `git --work-tree=/etc checkout HEAD passwd` was CAUTION. `--work-tree`/`--git-dir` are
+   destination flags now, judged like `-C`.
+6. minor: `git clone URL x/.git` and `git init .git` were CAUTION; git clone/init destinations get the `.git` rule.
+7. minor: `git ls-remote 'ext::...'` was SAFE (blocked by git's default config); `ext::`/`fd::` words now ask.
+8. minor: awk `ARGV`/`ARGC` assignment read any file; `git commit --file=~/.ssh/id_rsa` (attached form) was CAUTION.
+   `ARGV`/`ARGC` now ask; the credential check reads `--opt=PATH` values (not `--include`/`--exclude` patterns).
+Also `mount -v` (an over-tick from Phase 1) runs again. Replay against Phase 3: 8 moved, all CAUTION to
+DANGEROUS by item 2 (7 writes after `cd "$r"`/`cd $W` to a directory the line only knows at run time, one `ln`); a
+first build also moved 4 `grep --include=*.env*` lines, fixed by skipping pattern options. Not taken up: the
+verifier's over-tick list for O3 (`DEBIAN_FRONTEND=`, `FORCE_COLOR=`, `DISPLAY=`, `SYSTEMD_COLORS=` ask), the owner's
+call on widening `SAFE_ENV`. Final: 3275 passed and 7 xfailed; ruff, format, mypy clean; scorecard strong (3.83).
 

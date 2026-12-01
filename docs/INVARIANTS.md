@@ -1516,7 +1516,7 @@ prefix rule read `curl --output F` as the allowed `--output-dir`.
 `print`/`printf` to stdout and `getline` from main input. git's global options and each subcommand parse under a spec
 (`torra/gates/git_specs.py`); `ip` resolves options in iproute2's order. An assignment a command inherits asks unless
 its name is on `SAFE_ENV`; a shell-only one asks only for a name already in the environment, a bash variable, or
-after `set -a`. A write whose path names `.git` is DANGEROUS. Anything off these lists, or read two ways, asks.
+after `set -a`. A write naming `.git`, or after a `cd` to a run-time path, is DANGEROUS. Else off-list asks.
 **Why:** The 2026-11-23 re-grade (P5.6 to P5.9) found these judges deny-shaped, each running a command unticked:
 `/"/` hiding `system()`, `git ls-remote --upload-pack`, `HOME=/tmp/h git diff`, `ip -b -`. Residual: a repository
 built without naming `.git`, or extracted from an archive.

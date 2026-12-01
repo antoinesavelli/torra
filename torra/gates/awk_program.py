@@ -52,7 +52,8 @@ toupper gensub strftime systime mktime asort asorti patsplit strtonum and or xor
 isarray typeof close fflush
 """.split()
 )
-_REFUSED_NAMES = frozenset({"function", "func"})
+#: `ARGV`/`ARGC` choose the files awk reads, so assigning them reads any file by name.
+_REFUSED_NAMES = frozenset({"function", "func", "ARGV", "ARGC"})
 #: After these tokens an operand is not expected, so a `/` divides (`$1/2`, `a[i]/2`, `x++/2`).
 _OPERAND_ENDS = frozenset({")", "]", "$", "++", "--"})
 _STATEMENT_ENDS = frozenset({";", "}"})
@@ -141,6 +142,8 @@ def _operand_expected(prev: Token | None) -> bool | None:
         return True if prev[1] in _REGEX_AFTER else None
     if prev == ("op", "$"):
         return None  # `$/x/`: no awk reads this one way
+    if prev == ("name", "length"):
+        return None  # a bare `length`: mawk reads a regex after it, gawk a division
     return prev[0] == "op" and prev[1] not in _OPERAND_ENDS
 
 

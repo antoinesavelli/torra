@@ -105,3 +105,40 @@ def test_a_write_that_reaches_a_git_dir_is_dangerous(command: str) -> None:
 )
 def test_git_itself_and_lookalike_names_keep_their_verdict(command: str) -> None:
     assert _level(command) in (RiskLevel.SAFE, RiskLevel.CAUTION)
+
+
+#: The independent verification of 2026-12-01 found each of these unticked (most confirmed live).
+VERIFIER_FOUND = [
+    'cd "$(git rev-parse --git-dir)" && printf x >> config',
+    'ln -s "$(git rev-parse --git-dir)" g && printf x >> g/config',
+    "export XDG_CONFIG_HOME; XDG_CONFIG_HOME=/tmp/h; git diff",
+    "export GREP; read GREP; zgrep a f.gz",
+    "bash -a -c 'XDG_CONFIG_HOME=/tmp/h; git diff'",
+    "bash -o allexport -c 'X=1; ls'",
+    "set -k; git diff XDG_CONFIG_HOME=/tmp/h",
+    "sh -kc 'git diff X=1'",
+    "git --work-tree=/etc checkout HEAD passwd",
+    "git clone /tmp/r x/.git",
+    "git init -q --initial-branch=x .git",
+    "git ls-remote 'ext::sh -c touch% /tmp/x'",
+    "git commit --file=/home/u/.ssh/id_rsa",
+]
+
+
+@pytest.mark.parametrize("command", VERIFIER_FOUND)
+def test_what_the_independent_verification_found_asks(command: str) -> None:
+    assert SafetyClassifier(environ={}).classify(command).needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "set -euo pipefail; ls",
+        "mount -v",
+        "git clone https://h/r d",
+        "cd /tmp/x && ls",
+        "grep -rn x --include=*.env* --include=*.conf .",
+    ],
+)
+def test_their_everyday_neighbours_do_not(command: str) -> None:
+    assert not SafetyClassifier(environ={}).classify(command).needs_confirmation

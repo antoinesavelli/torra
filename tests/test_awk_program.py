@@ -44,6 +44,8 @@ SAFE = [
     '{ printf("%s\\n", toupper($1)) }',
     "{ for (k in a) delete a[k] }",
     "{ print strftime() }",
+    "{ n = length } END { print n }",
+    "{ print length($0) / 2 }",
 ]
 
 #: Each runs a command, writes a file, reads one by name, or cannot be read one way.
@@ -89,6 +91,10 @@ ASKS = [
     '{ print $1,\n $2 > "/tmp/x" }',
     '{ print $1, # note\n $2 > "/tmp/x" }',
     '{ print $1 &&\n $2 > "/tmp/x" }',
+    # Found by the independent verification: mawk reads a regex after a bare `length`, and ARGV names files.
+    'BEGIN { x = length /#/; system("touch m13") }',
+    'BEGIN { c = "id"; x = length /"/; system(c) } # "',
+    'BEGIN { ARGV[1] = "/etc/shadow"; ARGC = 2 } { print }',
 ]
 
 

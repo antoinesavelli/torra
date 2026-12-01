@@ -92,7 +92,12 @@ class CommandJudge:
         protected = any(self._protected(o) for o in operands)
         overwrites_a_document = any(self._looks_like_document_container(o) for o in operands)
 
-        if program not in METADATA_ONLY and any(reads_credentials(o) for o in operands):
+        attached = [  # `--file=PATH`; not a pattern (`--include=*.env`), which names no file
+            f.partition("=")[2]
+            for f in flags
+            if f.startswith("--") and not f.startswith(("--include", "--exclude", "--filter"))
+        ]
+        if program not in METADATA_ONLY and any(reads_credentials(o) for o in operands + attached):
             found.append((RiskLevel.DANGEROUS, "touches a file that holds credentials"))
 
         if program in PROGRAM_RISK and not (

@@ -36,9 +36,9 @@ def _n(words: str) -> frozenset[str]:
 # mount (util-linux 2.39.3) `mount --help`: with no operand it lists, filtered by -t. Off: -a (mounts
 # every fstab entry), -L/-U (mount by label or UUID), and every other option (P5.9).
 MOUNT = OptionSpec(
-    short="lhV",
+    short="lhVv",
     short_value="t",
-    long=_n("--show-labels --help --version"),
+    long=_n("--show-labels --help --version --verbose"),
     long_value=_n("--types"),
 )
 

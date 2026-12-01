@@ -241,6 +241,9 @@ Open, each small.
     dir ls-remote` runs its `core.sshCommand`). Strict xfails in `tests/test_known_programs.py` `CONFIG_THEN_RUN`.
     A `.*` glob reaches `.git` only when it starts with the dot (`shopt -s dotglob` is not modelled).
   - `find` and `rsync` keep deny-shaped checks (the re-grade's "one change first" list; not in P5.6 to P5.9).
+  - Over-ticks of the `SAFE_ENV` allow list (D-020), the owner's call: `DEBIAN_FRONTEND=`, `FORCE_COLOR=`, `CLICOLOR=`,
+    `DISPLAY=`, `SYSTEMD_COLORS=` and `export S=<scratchpad>` ask; a write after `cd "$r"` to a loop or run-time
+    directory is DANGEROUS.
   - Found in passing (`docs/plans/P5_6_TO_P5_9_PLAN.md` section 7): `python -m pytest` runs `conftest.py` an earlier
     unticked step can write; an awk `ARGV` assignment can read any file; the resolver keeps a backslash-newline in
     the next word (`\n-m`), which only over-asks.
