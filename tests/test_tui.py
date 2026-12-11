@@ -1685,9 +1685,9 @@ async def test_the_sidebar_model_tab_renders_models_on_activation(tmp_path: Path
         await app.workers.wait_for_complete()
 
         option_list = app._model_pane(app.active_session_id).query_one(OptionList)
-        assert option_list.option_count == 8, (
+        assert option_list.option_count == 6 + len(VERIFIED_OPENROUTER_MODELS), (
             "automatic routing + a disabled 'local' header + 3 scripted local "
-            "models + a disabled 'remote (paid)' header + 2 verified openrouter "
+            "models + a disabled 'remote (paid)' header + the verified openrouter "
             "models"
         )
         assert option_list.get_option_at_index(0).id == ""
@@ -2279,9 +2279,9 @@ async def test_f2_lists_chat_capable_models_and_selecting_one_sets_the_override(
 
         assert isinstance(app.screen, ModelPicker)
         option_list = app.screen.query_one(OptionList)
-        assert option_list.option_count == 8, (
+        assert option_list.option_count == 6 + len(VERIFIED_OPENROUTER_MODELS), (
             "automatic routing + a disabled 'local' header + 3 scripted local "
-            "models + a disabled 'remote (paid)' header + 2 verified openrouter "
+            "models + a disabled 'remote (paid)' header + the verified openrouter "
             "models"
         )
         assert option_list.get_option_at_index(0).id == ""

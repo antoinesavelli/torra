@@ -83,6 +83,7 @@ STEP_OUTPUT_DISPLAY_CAP = 8000
 VERIFIED_OPENROUTER_MODELS: list[str] = [
     "openrouter/x-ai/grok-4.6",
     "openrouter/openai/gpt-5.6-sol",
+    "openrouter/google/gemini-4-neon",
 ]
 
 #: One-line "what is this actually good for" per model, shown at the
@@ -109,6 +110,8 @@ MODEL_DESCRIPTIONS: dict[str, str] = {
     "openrouter/x-ai/grok-4.6": "remote frontier model -- paid per call, "
     "manual /model override only, not auto-routed",
     "openrouter/openai/gpt-5.6-sol": "remote frontier model -- paid per call, "
+    "manual /model override only, not auto-routed",
+    "openrouter/google/gemini-4-neon": "remote frontier model -- paid per call, "
     "manual /model override only, not auto-routed",
 }
 
