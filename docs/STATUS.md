@@ -1,10 +1,10 @@
 # torra: status
 
-Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-12-01.
+Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-12-21.
 
-**Phase: built, in use on the owner's workstation, in progress.** 209 commits on `main` since 2026-07-28.
-Moved to the corsu layout and standard on 2026-10-25 (`docs/DECISIONS.md` D-008 to D-013); those commits are
-local and not pushed (the push is the owner's call, Phase C of the migration plan). On 2026-10-27 the old doc
+**Phase: built, in use on the owner's workstation, in progress.** `main` is public on GitHub, with history since
+2026-07-28. Moved to the corsu layout and standard on 2026-10-25 (`docs/DECISIONS.md` D-008 to D-013).
+On 2026-10-27 the old doc
 system retired onto that standard (D-014): `HANDOFF.md` is gone, its invariants and live wires are
 `docs/INVARIANTS.md` and `docs/LIVE_WIRES.md`, and the repo root holds only `README.md`, `AGENTS.md`,
 `CLAUDE.md` and `LICENSE`.
@@ -335,7 +335,7 @@ set showed a wrong veto, so that 7/7 is partly tuned. Committed 2026-10-21 (`61b
 - [ ] Executor has only `hermes3:8b` and `llama3.1:8b`; try `hermes3:8b` as the planner too.
 - [ ] `bin/executor-ollama-tunnel down` when finished; it is currently up.
 
-## Repo metadata (drafts for the owner's approval, applied in Phase C)
+## Repo metadata (set on GitHub)
 
 GitHub About (= `pyproject.toml` `description`): see that file.
 GitHub topics: `ollama`, `local-llm`, `linux`, `textual`, `ai-agents`, `human-in-the-loop`.
