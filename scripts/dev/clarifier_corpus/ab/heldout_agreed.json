@@ -401,7 +401,7 @@
  },
  {
   "id": "H41",
-  "request": "how much of /mnt/ParamoStorage is used in percent",
+  "request": "how much of /mnt/data is used in percent",
   "label": "specific",
   "reason": "Named mount and the measure (percent used).",
   "set": "heldout",

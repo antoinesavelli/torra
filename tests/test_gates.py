@@ -2267,7 +2267,7 @@ class TestRouting:
         assert choice.model == "devstral:24b"
 
     def test_an_ambiguous_unmatched_request_routes_to_the_asking_model(self) -> None:
-        """Found live 2026-08-17: "storage issues on paramostorage" matched no
+        """Found live 2026-08-17: "storage issues on data" matched no
         rule and Clarifier flagged it ambiguous (no target/anchor). Routed to
         devstral (the class default), it proposed a destructive-shaped cleanup
         plan instead of asking what was wrong; the identical prompt routed to
@@ -2279,7 +2279,7 @@ class TestRouting:
         reaches whatever that constant names, not that the replacement
         asks the same right question (unverified, see router.py's comment)."""
         router = ModelRouter()
-        choice = router.select("storage issues on paramostorage", ambiguous=True)
+        choice = router.select("storage issues on data", ambiguous=True)
         assert choice.rule == "default"
         assert choice.model == "gpt-oss:20b"
 
@@ -2312,7 +2312,7 @@ class TestRouting:
             available=["gpt-oss:20b", "devstral:24b", "devstral-small-2:24b"],
             accelerator=EverythingButAmbiguousFallbackFits(),
         )
-        choice = router.select("storage issues on paramostorage", ambiguous=True)
+        choice = router.select("storage issues on data", ambiguous=True)
         assert choice.model == "devstral:24b"
 
     def test_ambiguity_never_overrides_an_explicit_rule_match(self) -> None:

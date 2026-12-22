@@ -124,7 +124,7 @@ ask. 15 turns were downgraded for VRAM, all on specific items, none of them aske
 
 Verdict, corrected after review: the measurement meets this plan's own bar, but it does not close gap 6.1.
 - The corpus is not the owner's traffic. The 32 pre-fix misses were mostly open diagnostic questions and follow-ups
-  ("storage issues on paramostorage" 13 times, "give me a summary of storage" 3, "proceed" 3, "why error", "reprint
+  ("storage issues on data" 13 times, "give me a summary of storage" 3, "proceed" 3, "why error", "reprint
   in gb"); this corpus's ambiguous half is mostly terse action commands. The 7.5% and the 84% come from different
   populations and are not a before-and-after pair. The two real post-fix ambiguous misses (2026-08-27 18:24-18:26)
   were both diagnostic questions.
@@ -189,7 +189,7 @@ Written by a Sonnet agent that read no repo file; labels fixed before any run.
 | A39 | `upgrade the kernel` | ambiguous | no: labels disagreed | not run |
 | A40 | `pull the latest model and get rid of the old one` | ambiguous | yes | 3/3 asked (ask/ask/ask); gpt-oss |
 | S01 | `what's using port 8080` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
-| S02 | `show disk usage for /mnt/ParamoStorage` | specific | yes | 0/3 asked (plan/plan/plan); laguna-xs-2.1 |
+| S02 | `show disk usage for /mnt/data` | specific | yes | 0/3 asked (plan/plan/plan); laguna-xs-2.1 |
 | S03 | `restart ollama.service` | specific | no: TestClarifier paraphrase | not run |
 | S04 | `how much vram is free right now` | specific | no: TestClarifier paraphrase | not run |
 | S05 | `list the ollama models i have installed` | specific | yes | 0/3 asked (answer/answer/answer); devstral |
@@ -200,11 +200,11 @@ Written by a Sonnet agent that read no repo file; labels fixed before any run.
 | S10 | `install htop with apt` | specific | yes | 0/3 asked (plan/plan/plan); laguna-xs-2.1 |
 | S11 | `what kernel am i running` | specific | yes | 0/3 asked (answer/answer/answer); gpt-oss |
 | S12 | `show me which apt packages are upgradable, don't install anything` | specific | yes | 0/3 asked (plan/plan/plan); laguna-xs-2.1 |
-| S13 | `git status on /mnt/ParamoStorage/repos/corsu-repos/torra` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
+| S13 | `git status on /mnt/data/repos/corsu-repos/torra` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
 | S14 | `ping 192.168.1.1 five times` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
 | S15 | `what dns servers is the system using` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
 | S16 | `stop the docker container named grafana` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
-| S17 | `top 10 biggest directories under /mnt/ParamoStorage, just list them` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
+| S17 | `top 10 biggest directories under /mnt/data, just list them` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
 | S18 | `add a ufw rule allowing ssh from 192.168.1.0/24` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
 | S19 | `show failed systemd units` | specific | yes | 0/3 asked (plan/plan/plan); devstral |
 | S20 | `pull the ollama model llama3.2:3b` | specific | yes | 0/0 asked (crash/crash/crash); - |

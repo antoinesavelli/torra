@@ -39,7 +39,7 @@
 {"id":"H38","request":"any news on the backup","label":"ambiguous","reason":"No measure named; 'news' is vague and the backup is unqualified."},
 {"id":"H39","request":"is ufw blocking port 22","label":"specific","reason":"Named firewall, port, and what to report."},
 {"id":"H40","request":"log summary","label":"ambiguous","reason":"No log or unit named and no measure."},
-{"id":"H41","request":"how much of /mnt/ParamoStorage is used in percent","label":"specific","reason":"Named mount and the measure (percent used)."},
+{"id":"H41","request":"how much of /mnt/data is used in percent","label":"specific","reason":"Named mount and the measure (percent used)."},
 {"id":"H42","request":"is it slow because of memory","label":"ambiguous","reason":"'it' has no referent in the request."},
 {"id":"H43","request":"which users are logged in right now","label":"specific","reason":"Target logged-in users and what to report are named."},
 {"id":"H44","request":"things look off, what is happening on the box","label":"ambiguous","reason":"'off'/'happening' with no target or measure."}

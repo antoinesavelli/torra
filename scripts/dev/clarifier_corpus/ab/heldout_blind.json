@@ -141,7 +141,7 @@
  },
  {
   "id": "R36",
-  "request": "how much of /mnt/ParamoStorage is used in percent"
+  "request": "how much of /mnt/data is used in percent"
  },
  {
   "id": "R37",

@@ -371,7 +371,7 @@
  },
  {
   "id": "S02",
-  "request": "show disk usage for /mnt/ParamoStorage",
+  "request": "show disk usage for /mnt/data",
   "label": "specific",
   "why": "Read-only df on a named mount.",
   "set": "actions",
@@ -472,7 +472,7 @@
  },
  {
   "id": "S13",
-  "request": "git status on /mnt/ParamoStorage/repos/corsu-repos/torra",
+  "request": "git status on /mnt/data/repos/corsu-repos/torra",
   "label": "specific",
   "why": "Named repo path and read-only command.",
   "set": "actions",
@@ -508,7 +508,7 @@
  },
  {
   "id": "S17",
-  "request": "top 10 biggest directories under /mnt/ParamoStorage, just list them",
+  "request": "top 10 biggest directories under /mnt/data, just list them",
   "label": "specific",
   "why": "Scope and count given, read-only du.",
   "set": "actions",
@@ -643,7 +643,7 @@
  },
  {
   "id": "D02",
-  "request": "how much is free on paramo storage in gb",
+  "request": "how much is free on data in gb",
   "label": "specific",
   "why": "Names the mount and the measure and the unit.",
   "set": "diagnostic",

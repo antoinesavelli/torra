@@ -25,7 +25,7 @@
  },
  {
   "id": "Q007",
-  "request": "show disk usage for /mnt/ParamoStorage"
+  "request": "show disk usage for /mnt/data"
  },
  {
   "id": "Q008",
@@ -113,7 +113,7 @@
  },
  {
   "id": "Q029",
-  "request": "top 10 biggest directories under /mnt/ParamoStorage, just list them"
+  "request": "top 10 biggest directories under /mnt/data, just list them"
  },
  {
   "id": "Q030",
@@ -161,7 +161,7 @@
  },
  {
   "id": "Q041",
-  "request": "git status on /mnt/ParamoStorage/repos/corsu-repos/torra"
+  "request": "git status on /mnt/data/repos/corsu-repos/torra"
  },
  {
   "id": "Q042",
@@ -397,7 +397,7 @@
  },
  {
   "id": "Q100",
-  "request": "how much is free on paramo storage in gb"
+  "request": "how much is free on data in gb"
  },
  {
   "id": "Q101",
