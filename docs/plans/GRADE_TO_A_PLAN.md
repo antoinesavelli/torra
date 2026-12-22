@@ -10,7 +10,8 @@ Every Phase 0 to 4 item below was re-read against the code and
 is done or withdrawn. Still open as of 2026-11-19: D8 (the P3.3 model-bench scenario ran 2026-11-19); P5.5 is fixed and awaits the next re-grade
 (the red-team ran on 2026-11-17; the re-grade on 2026-11-18 gave A-, exit not met). Suite at this commit: 1667 passed.
 The re-grade on 2026-11-23 at `13ead34` gave A- (90) again, exit not met, with four new majors, P5.6 to P5.9
-(Phase 5 below); its suite was 2547 passed.
+(Phase 5 below); its suite was 2547 passed. All four were fixed by 2026-12-01 (D-020). No re-grade has run since, so the
+exit is still not met.
 
 Written 2026-10-03 from a `/grade` pass over this repo at commit `6e6bcdc`. Most items sit on `AGENTS.md`'s ask-first list (the gates, `SafetyClassifier`, `Step.run`
 construction, `Torra.execute`, persisted-state formats), so each one needs the owner's go-ahead before its
