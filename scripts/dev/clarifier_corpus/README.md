@@ -5,6 +5,8 @@ specific ones through, against a real local model). Method and decisions:
 [`docs/plans/P5_6_1_CLARIFIER_LIVE_PLAN.md`](../../../docs/plans/P5_6_1_CLARIFIER_LIVE_PLAN.md); the
 result lives in `docs/STATUS.md`.
 
+**Edited after the runs.** On 2026-12-21 the author's disk path was replaced with `/mnt/data` (and the bare name with `data` or `Data`) in the requests and recorded results of this directory and of the plan; the runs used the original path and no model was rerun. `numbers.py` joins on request text, so for the v1 run it needs the same replacement applied to the original `~/.torra/telemetry`.
+
 | File | Holds |
 |---|---|
 | `corpus.json` | The author's original 40 ambiguous (`A..`) and 30 specific (`S..`) requests, each with its label and why |

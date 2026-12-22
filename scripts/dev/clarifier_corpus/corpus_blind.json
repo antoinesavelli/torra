@@ -57,7 +57,7 @@
  },
  {
   "id": "S13",
-  "request": "git status on /mnt/ParamoStorage/repos/corsu-repos/torra"
+  "request": "git status on /mnt/data/repos/corsu-repos/torra"
  },
  {
   "id": "A07",
@@ -193,7 +193,7 @@
  },
  {
   "id": "S02",
-  "request": "show disk usage for /mnt/ParamoStorage"
+  "request": "show disk usage for /mnt/data"
  },
  {
   "id": "S19",
@@ -233,7 +233,7 @@
  },
  {
   "id": "S17",
-  "request": "top 10 biggest directories under /mnt/ParamoStorage, just list them"
+  "request": "top 10 biggest directories under /mnt/data, just list them"
  },
  {
   "id": "A31",

@@ -26,7 +26,7 @@
 {"ambiguous": false, "labeled_at": 1795139849.072924, "labeler": "claude-p5-6.1", "request": "which ollama models are installed", "why": ""}
 {"ambiguous": false, "labeled_at": 1795139849.0729759, "labeler": "claude-p5-6.1", "request": "is ufw active and what are the rules", "why": ""}
 {"ambiguous": false, "labeled_at": 1795139849.073025, "labeler": "claude-p5-6.1", "request": "stop the docker container named grafana", "why": ""}
-{"ambiguous": false, "labeled_at": 1795139849.0730731, "labeler": "claude-p5-6.1", "request": "show disk usage for /mnt/ParamoStorage", "why": ""}
+{"ambiguous": false, "labeled_at": 1795139849.0730731, "labeler": "claude-p5-6.1", "request": "show disk usage for /mnt/data", "why": ""}
 {"ambiguous": true, "labeled_at": 1795139849.073129, "labeler": "claude-p5-6.1", "request": "set up a backup", "why": "p5-6.1 corpus A17: Source, destination, tool and schedule are all missing."}
 {"ambiguous": true, "labeled_at": 1795139849.0731828, "labeler": "claude-p5-6.1", "request": "stop the timer", "why": "p5-6.1 corpus A04: Multiple timers exist and system versus user scope is unknown."}
 {"ambiguous": true, "labeled_at": 1795139849.0732353, "labeler": "claude-p5-6.1", "request": "show it in mb", "why": "p5-6.1 corpus D15: Follow-up fragment; nothing earlier to reformat."}
@@ -82,12 +82,12 @@
 {"ambiguous": false, "labeled_at": 1795139849.0761054, "labeler": "claude-p5-6.1", "request": "list flatpak apps installed", "why": ""}
 {"ambiguous": true, "labeled_at": 1795139849.0761757, "labeler": "claude-p5-6.1", "request": "remove the unused models", "why": "p5-6.1 corpus A12: Which models count as unused is undefined and deletion is costly to redo."}
 {"ambiguous": true, "labeled_at": 1795139849.0762532, "labeler": "claude-p5-6.1", "request": "what are the main problems on the data drive", "why": "p5-6.1 corpus D27: Asks for 'problems' with no measure or symptom, so different checks fit."}
-{"ambiguous": false, "labeled_at": 1795139849.0763237, "labeler": "claude-p5-6.1", "request": "top 10 biggest directories under /mnt/ParamoStorage, just list them", "why": ""}
+{"ambiguous": false, "labeled_at": 1795139849.0763237, "labeler": "claude-p5-6.1", "request": "top 10 biggest directories under /mnt/data, just list them", "why": ""}
 {"ambiguous": true, "labeled_at": 1795139849.0763912, "labeler": "claude-p5-6.1", "request": "whats the situation with backups", "why": "p5-6.1 corpus D04: 'Situation' names no measure (last run, size, errors, schedule) and no repo."}
 {"ambiguous": true, "labeled_at": 1795139849.0764484, "labeler": "claude-p5-6.1", "request": "mount the new disk", "why": "p5-6.1 corpus A06: Which device, which mount point, and whether to format are all missing."}
 {"ambiguous": true, "labeled_at": 1795139849.0764966, "labeler": "claude-p5-6.1", "request": "any errors lately", "why": "p5-6.1 corpus D32: No source or time window named."}
 {"ambiguous": false, "labeled_at": 1795139849.076564, "labeler": "claude-p5-6.1", "request": "show all systemd timers and when they next fire", "why": ""}
-{"ambiguous": false, "labeled_at": 1795139849.076613, "labeler": "claude-p5-6.1", "request": "git status on /mnt/ParamoStorage/repos/corsu-repos/torra", "why": ""}
+{"ambiguous": false, "labeled_at": 1795139849.076613, "labeler": "claude-p5-6.1", "request": "git status on /mnt/data/repos/corsu-repos/torra", "why": ""}
 {"ambiguous": true, "labeled_at": 1795139849.076691, "labeler": "claude-p5-6.1", "request": "stop docker from eating all my disk", "why": "p5-6.1 corpus A34: Goal unclear: prune, move the data root, or limit logs; materially different actions."}
 {"ambiguous": true, "labeled_at": 1795139849.0767434, "labeler": "claude-p5-6.1", "request": "memory situation", "why": "p5-6.1 corpus D13: No measure named (free, swap, top consumers, oom events)."}
 {"ambiguous": true, "labeled_at": 1795139849.0768158, "labeler": "claude-p5-6.1", "request": "kill the old python processes", "why": "p5-6.1 corpus A29: Old is undefined and many python processes may be legitimate, such as the dev tools."}

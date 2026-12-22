@@ -34,7 +34,7 @@
  {"id": "R33", "label": "ambiguous", "reason": "Follow-up with no referent for the second one."},
  {"id": "R34", "label": "specific", "reason": "Names the running kernel version."},
  {"id": "R35", "label": "ambiguous", "reason": "Fragment naming no reading."},
- {"id": "R36", "label": "specific", "reason": "Names /mnt/ParamoStorage and percent used."},
+ {"id": "R36", "label": "specific", "reason": "Names /mnt/data and percent used."},
  {"id": "R37", "label": "specific", "reason": "Names apt upgrade and the time of its last run."},
  {"id": "R38", "label": "ambiguous", "reason": "No target named; needs an earlier turn."},
  {"id": "R39", "label": "ambiguous", "reason": "Problems with the GPU names no measure."},
