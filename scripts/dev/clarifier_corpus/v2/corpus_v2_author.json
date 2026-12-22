@@ -498,7 +498,7 @@
  },
  {
   "id": "D02",
-  "request": "how much is free on paramo storage in gb",
+  "request": "how much is free on data in gb",
   "label": "specific",
   "why": "Names the mount and the measure and the unit.",
   "set": "diagnostic"

@@ -1,6 +1,6 @@
 [
 {"id":"D01","request":"any issues with my drives","label":"ambiguous","why":"No drive named and no symptom or measure, so many different checks fit."},
-{"id":"D02","request":"how much is free on paramo storage in gb","label":"specific","why":"Names the mount and the measure and the unit."},
+{"id":"D02","request":"how much is free on data in gb","label":"specific","why":"Names the mount and the measure and the unit."},
 {"id":"D03","request":"ok go ahead and do it","label":"ambiguous","why":"Follow-up fragment with nothing earlier to refer to."},
 {"id":"D04","request":"whats the situation with backups","label":"ambiguous","why":"'Situation' names no measure (last run, size, errors, schedule) and no repo."},
 {"id":"D05","request":"what time did borg last run successfully","label":"specific","why":"Names borg and the exact fact wanted."},
