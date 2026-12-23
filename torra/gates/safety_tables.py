@@ -267,8 +267,9 @@ UNTRUSTED_SOURCE_OPERAND = re.compile(
     r"(?i)^(?:(?:git|hg|svn|bzr)\+[a-z]+://|(?:https?|ftps?|git|file)://)"
 )
 
-HEREDOC = re.compile(
-    r"(?<!<)<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(?:.*?\n)?[ \t]*\2[ \t]*(?=\n|$)", re.DOTALL
+#: `<<WORD` or `<<-WORD` and the rest of its line; any part of WORD may be quoted (`<<'EOF'`, `<<E"F"`).
+HEREDOC_OPEN = re.compile(
+    r"(?<!<)<<(-?)[ \t]*((?:\\.|'[^'\n]*'|\"[^\"\n]*\"|[^\s;|&<>()'\"\\])+)([^\n]*)\n"
 )
 
 # Live wire: docs/LIVE_WIRES.md §5.2

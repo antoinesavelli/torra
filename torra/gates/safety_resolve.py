@@ -14,11 +14,12 @@ import os
 import re
 import shlex
 from collections.abc import Mapping, Sequence
+from typing import NamedTuple
 
 from .assignments import UNSEEN, assigned_names, exported_names
 from .safety_tables import (
     CONTROL_PREFIXES,
-    HEREDOC,
+    HEREDOC_OPEN,
     INTERPRETERS,
     RISKY_ENV,
     SAFE_ENV,
@@ -41,19 +42,42 @@ def _part_of_a_redirect(command: str, i: int) -> bool:
     return (ch == "&" and (before in (">", "<") or after == ">")) or (ch == "|" and before == ">")
 
 
-def _quote_states(text: str) -> list[tuple[bool, bool]]:
-    """For each character, (inside a quote, plain), as bash reads it: plain is neither quoted nor escaped.
+class _Char(NamedTuple):
+    """How bash reads one character: plain is neither quoted nor escaped."""
+
+    quoted: bool
+    plain: bool
+    comment: bool
+    literal: bool  # single-quoted, escaped or in a comment: a `$(` or backtick here runs nothing
+
+
+def _quote_states(text: str) -> list[_Char]:
+    """Each character of `text` as bash reads it (docs/INVARIANTS.md §2.95).
 
     A backslash escapes the next character outside quotes, in `"..."` and in `$'...'`, but it is an ordinary
-    character in `'...'`: `echo '\\' > /etc/passwd` closes its quote and writes (docs/INVARIANTS.md §2.95)."""
-    states: list[tuple[bool, bool]] = []
+    character in `'...'`: `echo '\\' > /etc/passwd` closes its quote and writes. In a comment neither quotes nor
+    backslashes count, so `# don't` cannot hide the next line. Its text stays plain: it is still judged."""
+    states: list[_Char] = []
     quote = ""
-    escaped = False
+    escaped = comment = in_backticks = False
     dollar = False  # an unpaired plain `$` just before: `$'` opens an ANSI-C quote, `$$'` does not
+    word_start = True  # a `#` here opens a comment
     for ch in text:
-        states.append((bool(quote), not (quote or escaped or ch in "\\'\"")))
+        if comment and (ch == "\n" or (ch == "`" and in_backticks)):
+            comment = False
+        comment = comment or (ch == "#" and word_start and not (quote or escaped))
+        if comment:
+            states.append(_Char(False, True, True, True))
+            continue
+        plain = not (quote or escaped or ch in "\\'\"")
+        states.append(_Char(bool(quote), plain, False, escaped or quote[-1:] == "'"))
         opens_ansi_c = dollar and ch == "'"
-        dollar = ch == "$" and not (quote or escaped or dollar)
+        dollar = ch == "$" and plain and not dollar
+        if plain:
+            word_start = ch in " \t\n;|&()<>`"
+            in_backticks ^= ch == "`"
+        elif not (ch == "\\" and not quote and not escaped) and not (escaped and ch == "\n"):
+            word_start = False  # an escaped newline joins the lines, so it leaves this unchanged
         if escaped:
             escaped = False
         elif ch == "\\" and quote != "'":
@@ -101,7 +125,7 @@ class CommandResolver:
 
         while i < n:
             ch = command[i]
-            if not states[i][1]:  # quoted or escaped: never an operator or a separator
+            if not states[i].plain:  # quoted or escaped: never an operator or a separator
                 buf.append(ch)
             elif command[i : i + 2] in ("&&", "||"):
                 segments.append("".join(buf))
@@ -130,13 +154,16 @@ class CommandResolver:
         inside a `-c` payload -- read as an output redirect and escalated to
         CAUTION."""
         return "".join(
-            " " if quoted else ch for ch, (quoted, _) in zip(text, _quote_states(text), strict=True)
+            " " if state.quoted else ch for ch, state in zip(text, _quote_states(text), strict=True)
         )
 
     def _tokenize(self, segment: str) -> list[str]:
         """Tokenize one segment, recording rather than swallowing failures."""
+        # shlex's own `comments=True` starts one at any `#`: `mv a#b /etc/passwd` lost its target.
+        states = _quote_states(segment)
+        code = "".join(ch for ch, state in zip(segment, states, strict=True) if not state.comment)
         try:
-            return shlex.split(segment, comments=True)
+            return shlex.split(code)
         except ValueError as exc:
             self.parse_failures.append(f"{segment!r}: {exc}")
             return segment.split()
@@ -326,25 +353,55 @@ class CommandResolver:
         """Swap each `$(...)`/backtick span for a placeholder word. The span is judged on its own
         (`_resolve_substitutions`); its inner spaces and `|` must not split or garble the outer
         command, as in `VERSION=$(git rev-parse HEAD)`."""
-        for span in self._find_command_substitutions(command):
-            for opener in ("$(", "<(", ">(", "`"):
-                closer = "`" if opener == "`" else ")"
-                command = command.replace(f"{opener}{span}{closer}", "SUBST", 1)
-        return command
+        out: list[str] = []
+        states = _quote_states(command)
+        i, n = 0, len(command)
+        while i < n:
+            end: int | None = None
+            if not states[i].literal:  # swapping a literal one could take a quote mark with it
+                if command[i : i + 2] in ("$(", "<(", ">("):
+                    end = self._matching_paren(command, i + 2)
+                elif command[i] == "`":
+                    end = command.find("`", i + 1) + 1 or None
+            out.append(command[i] if end is None else "SUBST")
+            i = i + 1 if end is None else end
+        return "".join(out)
 
-    @staticmethod
-    def _strip_heredocs(command: str) -> str:
+    def _strip_heredocs(self, command: str) -> str:
         """Drop a heredoc body fed to a program that only reads it (`cat <<EOF`): it is data. One
-        fed to an interpreter stays, because the interpreter runs it."""
-
-        def keep_or_drop(m: re.Match[str]) -> str:
+        fed to an interpreter stays, because the interpreter runs it. So does the text after a `<<`
+        that is quoted or in a comment: it opens no heredoc."""
+        at = 0
+        while m := HEREDOC_OPEN.search(command, at):
+            at = m.start() + 2
+            if not self._opens_a_heredoc(command, m.start()):
+                continue
+            tabs = r"\t*" if m.group(1) else ""
+            word = re.sub(r"[\\'\"]", "", m.group(2))
+            end = re.compile(rf"^{tabs}{re.escape(word)}$", re.MULTILINE).search(command, m.end())
+            if end is None:
+                continue
             lead = command[command.rfind("\n", 0, m.start()) + 1 : m.start()].split()[:1]
             runner = lead[0].rsplit("/", 1)[-1] if lead else ""
             if runner in INTERPRETERS or runner in WRAPPERS:
-                return m.group(0)
-            return f"<<{m.group(2)}{m.group(3)}"
+                at = end.end()
+            else:
+                kept = f"{command[: m.start()]}<<{word}{m.group(3)}"
+                command = kept + command[end.end() :]
+                at = len(kept)
+        return command
 
-        return HEREDOC.sub(keep_or_drop, command)
+    def _opens_a_heredoc(self, command: str, at: int) -> bool:
+        """Whether the `<<` at `at` is shell syntax: unquoted, or in a `"$(...)"` still open there."""
+        states = _quote_states(command[: at + 1])
+        if states[at].plain:
+            return not states[at].comment
+        sub = command.rfind("$(", 0, at)
+        return (
+            sub >= 0
+            and not (states[at].literal or states[sub].literal)
+            and self._matching_paren(command[:at], sub + 2) is None
+        )
 
     def _resolve_substitutions(self, command: str, depth: int) -> list[ResolvedCommand]:
         """Recurse into every command-substitution span -- captured stdout is what runs next."""
@@ -395,8 +452,11 @@ class CommandResolver:
 
         env: dict[str, str] = {}
         # env is filled below. A payload's data-only heredoc bodies are dropped first, so the message
-        # in `git commit -m "$(cat <<'EOF' ... EOF)"` is not read as shell; the line itself is kept whole.
-        self.shell_texts.append((command if depth == 0 else self._strip_heredocs(command), env))
+        # in `git commit -m "$(cat <<'EOF' ... EOF)"` is not read as shell. The line itself is checked whole
+        # too, but not only whole: an apostrophe in a body would hide the redirects after it.
+        self.shell_texts.append((self._strip_heredocs(command), env))
+        if depth == 0:
+            self.shell_texts.append((command, env))
         for segment in self.split_segments(
             self._blank_substitutions(self._strip_heredocs(command))
         ):

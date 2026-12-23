@@ -1019,6 +1019,42 @@ def test_text_bash_keeps_quoted_after_a_backslash_does_not_ask(command: str) -> 
     assert SafetyClassifier().classify(command).level is RiskLevel.SAFE, command
 
 
+#: 2026-12-23: text bash does not read as quoted (a comment, a heredoc body, a `<<` inside quotes) hid what follows.
+AFTER_TEXT_THAT_ONLY_LOOKS_QUOTED = [
+    "ls # it's\nfrobnicate",
+    "ls # it's\necho x > /etc/passwd",
+    "ls # x\\\nfrobnicate",
+    "sh -c 'ls # it\"s\nfrobnicate'",
+    "mv a#b /etc/passwd",
+    "cat <<E\nit's\nE\necho x > /etc/passwd",
+    "cat <<E\nit's\nE\necho '<<F'\nfrobnicate\nF",
+    'cat <<E"F"\nx\nEF\nfrobnicate\nE',
+    "cat <<E-F\nit's\nE-F\nfrobnicate",
+    "cat f # <<E\nfrobnicate\nE",
+    "echo '<<E'\nfrobnicate\nE",
+    'echo "\n<<E"\nfrobnicate\nE',
+    "echo $'`#$' #`\nb#c; frobnicate",
+]
+
+
+@pytest.mark.parametrize("command", AFTER_TEXT_THAT_ONLY_LOOKS_QUOTED)
+def test_a_comment_or_heredoc_does_not_hide_the_rest(command: str) -> None:
+    assert SafetyClassifier().classify(command).needs_confirmation, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ls # it's fine\npwd",
+        "cat <<'E-F'\nit's; frobnicate\nE-F\npwd",
+        "cat <<-E\nfrobnicate\n\tE\npwd",
+        "echo a#b",
+    ],
+)
+def test_a_comment_or_heredoc_body_is_not_run(command: str) -> None:
+    assert SafetyClassifier().classify(command).level is RiskLevel.SAFE, command
+
+
 def test_the_bar_of_a_noclobber_redirect_is_not_a_pipe() -> None:
     assert SafetyClassifier.split_segments("echo x >| f; ls") == ["echo x >| f", "ls"]
 

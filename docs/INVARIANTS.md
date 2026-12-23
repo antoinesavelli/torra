@@ -1523,13 +1523,15 @@ built without naming `.git`, or extracted from an archive.
 **Guarded by:** `tests/test_awk_program.py::test_a_program_that_runs_writes_or_cannot_be_read_one_way_asks`, `tests/test_git_specs.py::test_a_transport_output_or_config_option_asks_on_every_subcommand`, `tests/test_env_and_git_dir.py::test_an_assignment_asks_only_when_a_command_can_inherit_it`, `tests/test_env_and_git_dir.py::test_a_write_that_reaches_a_git_dir_is_dangerous`, `tests/test_known_programs.py::test_a_config_written_by_one_step_cannot_make_a_later_step_run_a_command`
 **Fix:** `996b60a`, `24371a7`, `409cdad` (`docs/plans/P5_6_TO_P5_9_PLAN.md`)
 
-### 2.95 A backslash inside `'...'` is an ordinary character
+### 2.95 Quotes, comments and heredocs are read the way bash reads them
 
-**Rule:** `_quote_states` (`torra/gates/safety_resolve.py`) is the one reader of shell quotes for `split_segments` and
-`_mask_quoted`. A backslash escapes outside quotes, in `"..."` and in `$'...'`, never in `'...'`; `$$'` opens a plain quote.
-**Why:** Two copies treated it as an escape everywhere, so `echo '\' > /etc/passwd` never closed its quote and the write, or
-any command after it, rated SAFE and ran unticked (found 2026-12-23 by replaying an old task).
-**Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `tests/test_known_programs.py::test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`
+**Rule:** `_quote_states` (`torra/gates/safety_resolve.py`) is the one reader of what is quoted, escaped or a comment. A
+backslash escapes outside quotes, in `"..."` and in `$'...'`, never in `'...'`; in a comment neither quotes nor backslashes
+count, and its text is still judged. `_strip_heredocs` drops a body only for a real `<<`, up to its exact end marker.
+**Why:** `echo '\' > /etc/passwd`, `ls # it's` before any line, and a heredoc containing `it's` before a write each hid what
+followed: SAFE, no tick (2026-12-23). Of 12,965 past commands, two wrote to `~/.config` unseen this way. Against bash itself
+on random harmless lines the old code missed 362 of 12,000; this one none of 33,000.
+**Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `tests/test_known_programs.py::test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`, `tests/test_known_programs.py::test_a_comment_or_heredoc_does_not_hide_the_rest`, `tests/test_known_programs.py::test_a_comment_or_heredoc_body_is_not_run`
 
 ### 2.96 A shell command that may change torra's safety code asks
 
