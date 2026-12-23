@@ -29,6 +29,8 @@ session) → MODEL blast radius (reversible? safety-, P&L- or boot-critical? ask
 (one-sentence plan) → ACT (smallest change) → VERIFY (run the checks; re-confirm against the real
 state, never a tool's own printed summary) → CLOSE (what changed, what's next).
 
+**Concurrent by default:** serialize only for a named reason.
+
 **Parsimonious code.** Prefer deleting to adding: if removing dead, deprecated, stale or duplicate
 code meets the goal, do that. Else write the fewest lines that do: reuse first, no speculative flags
 or abstractions. Delete only what you've proven unused, tests green before and after (doctrine
@@ -65,7 +67,7 @@ commits everything staged. Found a hunk you didn't write? Stop and find out whos
 **Guidance placement.** Rules go in `AGENTS.md` (or a `docs/agents/<TOPIC>.md` / nested
 `<dir>/AGENTS.md`), never in `CLAUDE.md`, which only imports `AGENTS.md`.
 
-**Context is spend.** Every turn re-reads the whole conversation: batch independent calls in one turn, grep before reading and read only the lines needed, cap command output (`head`, `grep -m`, `--stat`). **Don't grow a window past its task:** separable work (a follow-up, an unrelated finding, the next phase, a heavy read or search) starts in a fresh context, not here: a new session (its prompt stands alone) or a subagent; where neither exists, offer a handoff prompt.
+**Context is spend.** Every turn re-reads the whole conversation: grep before reading and read only the lines needed, cap command output (`head`, `grep -m`, `--stat`). **Don't grow a window past its task:** separable work (a follow-up, an unrelated finding, the next phase, a heavy read or search) starts in a fresh context, not here: a new session (its prompt stands alone) or a subagent; where neither exists, offer a handoff prompt.
 
 Full doctrine, read the section on demand (`AGENT_DOCTRINE.md` in system-library):
 *Code conventions* and *Testing* before code, *Writing* before a doc · *Concurrent sessions* before
