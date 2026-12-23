@@ -1530,3 +1530,12 @@ built without naming `.git`, or extracted from an archive.
 **Why:** Two copies treated it as an escape everywhere, so `echo '\' > /etc/passwd` never closed its quote and the write, or
 any command after it, rated SAFE and ran unticked (found 2026-12-23 by replaying an old task).
 **Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `tests/test_known_programs.py::test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`
+
+### 2.96 A shell command that may change torra's safety code asks
+
+**Rule:** `scripts/claude_code_hook.py` answers "ask" when a command that is not SAFE names `torra/gates`, `torra/pipeline.py`
+or `torra/core/tasks.py`, or runs inside `torra/gates`; the same files as the `Edit(...)` rules in `.claude/settings.json`.
+**Why:** Those rules see only the Edit tool. In 20 replayed torra tasks (2026-12-23), 16 changed the gates through the shell with
+no prompt. It asks on 383 of 17,371 past commands, 166 of them needlessly. Residual: a script or patch that does not name the file,
+though staging the file by path asks.
+**Guarded by:** `tests/test_claude_code_hook.py::test_a_command_that_may_change_the_safety_code_asks`, `tests/test_claude_code_hook.py::test_reading_the_safety_code_or_changing_other_files_does_not_ask`, `tests/test_claude_code_hook.py::test_the_hook_and_the_edit_rules_protect_the_same_files`

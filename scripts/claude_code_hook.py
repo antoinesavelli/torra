@@ -3,8 +3,10 @@
 CRITICAL answers "ask", so the operator ticks it in Claude Code's own prompt. A DANGEROUS verdict that names
 a concrete rule (a changed PATH, a system path, a credentials file) reaches Claude as context; one that only
 says torra cannot vouch for the program is too common to show (41.6% of 84,078 commands measured 2026-10-23).
-The hook never answers "allow", so Claude Code's own permission rules still decide everything else. Each
-verdict that needs a tick is appended, scrubbed, to ~/.torra/claude_code/verdicts.jsonl for tuning.
+A command that names torra's own safety code and is not read-only asks too: the `Edit(...)` rules in
+.claude/settings.json cover only the Edit tool, not `sed -i` or a script. The hook never answers "allow",
+so Claude Code's own permission rules still decide everything else. Each verdict that needs a tick is
+appended, scrubbed, to ~/.torra/claude_code/verdicts.jsonl for tuning.
 
 If torra cannot load or the event is unreadable, the command goes through with a warning: torra is a
 second gate here, and a broken one must not stop every session. A command the classifier chokes on asks.
@@ -16,6 +18,7 @@ Depends on: torra.gates.safety (SafetyClassifier, RiskLevel, Verdict), torra.tel
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +31,8 @@ from torra.telemetry.records import redact_secrets
 LOG = DEFAULT_WORKDIR / "claude_code" / "verdicts.jsonl"
 MAX_LOG_BYTES = 20_000_000
 UNVOUCHED = "DANGEROUS: unrecognised program"
+#: The files .claude/settings.json asks about, as a command names them from the repo root or from torra/.
+SAFETY_CODE = re.compile(r"(?<![\w-])(?:torra/gates\b|gates/|pipeline\.py\b|core/tasks\.py\b)")
 
 
 def _ask(reason: str) -> dict[str, Any]:
@@ -40,10 +45,21 @@ def _ask(reason: str) -> dict[str, Any]:
     }
 
 
-def decide(verdict: Verdict) -> dict[str, Any]:
+def names_safety_code(command: str, cwd: str) -> bool:
+    """Whether a command run in `cwd` names torra's safety code, or runs inside torra/gates."""
+    if "torra" not in cwd + command:
+        return False  # `pipeline.py` in another project
+    return bool(SAFETY_CODE.search(command)) or "torra/gates" in cwd
+
+
+def decide(verdict: Verdict, cwd: str = "") -> dict[str, Any]:
     """The hook's answer for one verdict; empty leaves the call to Claude Code's own rules."""
     if verdict.level is RiskLevel.CRITICAL:
         return _ask("torra: " + "; ".join(verdict.reasons))
+    if verdict.level is not RiskLevel.SAFE and names_safety_code(verdict.command, cwd):
+        return _ask(
+            "torra: this names torra's own safety code and may change it; the owner approves that"
+        )
     specific = [
         r for r in verdict.reasons if r.startswith("DANGEROUS") and not r.startswith(UNVOUCHED)
     ]
@@ -100,7 +116,7 @@ def main(stdin: IO[str] = sys.stdin, stdout: IO[str] = sys.stdout, log: Path = L
             )
         )
         return 0
-    answer = decide(verdict)
+    answer = decide(verdict, str(event.get("cwd") or ""))
     if verdict.needs_confirmation:
         try:
             record(event, verdict, log)

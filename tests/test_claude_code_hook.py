@@ -39,10 +39,10 @@ def _run(hook: ModuleType, log: Path, event: Any) -> dict[str, Any]:
     return json.loads(out.getvalue()) if out.getvalue() else {}
 
 
-def _bash(command: str) -> dict[str, Any]:
+def _bash(command: str, cwd: str = "/tmp") -> dict[str, Any]:
     return {
         "session_id": "s1",
-        "cwd": "/tmp",
+        "cwd": cwd,
         "tool_name": "Bash",
         "tool_input": {"command": command},
     }
@@ -133,3 +133,53 @@ def test_a_command_the_classifier_chokes_on_asks(
         answer["permissionDecision"] == "ask"
         and "RecursionError" in answer["permissionDecisionReason"]
     )
+
+
+REPO = "/srv/torra"
+
+
+@pytest.mark.parametrize(
+    ("command", "cwd"),
+    [
+        ("sed -i s/a/b/ torra/gates/safety.py", REPO),
+        ("python3 - <<'E'\nopen('torra/gates/safety.py', 'w').write('')\nE", REPO),
+        ("cat /tmp/x > torra/pipeline.py", REPO),
+        ("cp /tmp/x torra/core/tasks.py", REPO),
+        ("cd torra && sed -i s/a/b/ gates/safety.py", REPO),
+        ("sed -i s/a/b/ safety.py", REPO + "/torra/gates"),
+        ("sed -i s/a/b/ /srv/torra/torra/gates/safety.py", "/tmp"),
+        ("git checkout HEAD~1 -- torra/gates", REPO),
+        ("git add torra/gates/safety.py", REPO),
+    ],
+)
+def test_a_command_that_may_change_the_safety_code_asks(
+    hook: ModuleType, tmp_path: Path, command: str, cwd: str
+) -> None:
+    answer = _run(hook, tmp_path / "v.jsonl", _bash(command, cwd))["hookSpecificOutput"]
+    assert answer["permissionDecision"] == "ask"
+    assert "safety code" in answer["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    ("command", "cwd"),
+    [
+        ("cat torra/gates/safety.py", REPO),
+        ("grep -n def torra/pipeline.py | head", REPO),
+        ("git diff -- torra/gates", REPO),
+        ("sed -i s/a/b/ tests/test_gates.py tests/test_pipeline.py", REPO),
+        ("git commit -m 'fix(gates): x'", REPO),
+        ("sed -i s/a/b/ src/pipeline.py", "/srv/other"),
+    ],
+)
+def test_reading_the_safety_code_or_changing_other_files_does_not_ask(
+    hook: ModuleType, tmp_path: Path, command: str, cwd: str
+) -> None:
+    answer = _run(hook, tmp_path / "v.jsonl", _bash(command, cwd))
+    assert "permissionDecision" not in json.dumps(answer)
+
+
+def test_the_hook_and_the_edit_rules_protect_the_same_files(hook: ModuleType) -> None:
+    rules = json.loads((ROOT / ".claude" / "settings.json").read_text())["permissions"]["ask"]
+    paths = [r.removeprefix("Edit(/").removesuffix(")").removesuffix("/**") for r in rules]
+    assert sorted(paths) == ["torra/core/tasks.py", "torra/gates", "torra/pipeline.py"]
+    assert all(hook.names_safety_code(f"tee {p}", REPO) for p in paths)
