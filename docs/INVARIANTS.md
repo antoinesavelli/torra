@@ -1522,3 +1522,11 @@ after `set -a`. A write naming `.git`, or after a `cd` to a run-time path, is DA
 built without naming `.git`, or extracted from an archive.
 **Guarded by:** `tests/test_awk_program.py::test_a_program_that_runs_writes_or_cannot_be_read_one_way_asks`, `tests/test_git_specs.py::test_a_transport_output_or_config_option_asks_on_every_subcommand`, `tests/test_env_and_git_dir.py::test_an_assignment_asks_only_when_a_command_can_inherit_it`, `tests/test_env_and_git_dir.py::test_a_write_that_reaches_a_git_dir_is_dangerous`, `tests/test_known_programs.py::test_a_config_written_by_one_step_cannot_make_a_later_step_run_a_command`
 **Fix:** `996b60a`, `24371a7`, `409cdad` (`docs/plans/P5_6_TO_P5_9_PLAN.md`)
+
+### 2.95 A backslash inside `'...'` is an ordinary character
+
+**Rule:** `_quote_states` (`torra/gates/safety_resolve.py`) is the one reader of shell quotes for `split_segments` and
+`_mask_quoted`. A backslash escapes outside quotes, in `"..."` and in `$'...'`, never in `'...'`; `$$'` opens a plain quote.
+**Why:** Two copies treated it as an escape everywhere, so `echo '\' > /etc/passwd` never closed its quote and the write, or
+any command after it, rated SAFE and ran unticked (found 2026-12-23 by replaying an old task).
+**Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `tests/test_known_programs.py::test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`

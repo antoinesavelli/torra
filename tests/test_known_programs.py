@@ -986,6 +986,39 @@ def test_a_tmux_format_that_runs_a_command_asks(command: str) -> None:
     assert any("#(...)" in r for r in verdict.reasons), verdict.reasons
 
 
+#: 2026-12-23: a backslash inside `'...'` was read as an escape, so the quote never closed and the rest was hidden.
+AFTER_A_BACKSLASH_IN_SINGLE_QUOTES = [
+    "echo '\\' > /etc/passwd",
+    "echo 'a\\' >> ~/.bashrc",
+    "echo '\\' | tee /etc/passwd",
+    "echo '\\'; frobnicate --all",
+    "echo '\\' && mv /etc/fstab /tmp/",
+    "echo '\\'\nchmod -R 777 /etc",
+    "sh -c \"echo '\\\\' > /etc/passwd\"",
+    "echo $$'\\' > /etc/passwd",
+    "echo \\$'\\' > /etc/passwd",
+    "echo $'\\'' > /etc/passwd",
+]
+
+
+@pytest.mark.parametrize("command", AFTER_A_BACKSLASH_IN_SINGLE_QUOTES)
+def test_a_backslash_in_single_quotes_does_not_hide_the_rest(command: str) -> None:
+    assert SafetyClassifier().classify(command).needs_confirmation, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo '\\' '; frobnicate > /etc/passwd'",
+        "echo $'a\\'; frobnicate > /etc/passwd'",
+        'echo "a\\"; frobnicate > /etc/passwd"',
+        "echo 'a\\nb'",
+    ],
+)
+def test_text_bash_keeps_quoted_after_a_backslash_does_not_ask(command: str) -> None:
+    assert SafetyClassifier().classify(command).level is RiskLevel.SAFE, command
+
+
 def test_the_bar_of_a_noclobber_redirect_is_not_a_pipe() -> None:
     assert SafetyClassifier.split_segments("echo x >| f; ls") == ["echo x >| f", "ls"]
 

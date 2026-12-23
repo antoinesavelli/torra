@@ -41,6 +41,31 @@ def _part_of_a_redirect(command: str, i: int) -> bool:
     return (ch == "&" and (before in (">", "<") or after == ">")) or (ch == "|" and before == ">")
 
 
+def _quote_states(text: str) -> list[tuple[bool, bool]]:
+    """For each character, (inside a quote, plain), as bash reads it: plain is neither quoted nor escaped.
+
+    A backslash escapes the next character outside quotes, in `"..."` and in `$'...'`, but it is an ordinary
+    character in `'...'`: `echo '\\' > /etc/passwd` closes its quote and writes (docs/INVARIANTS.md §2.95)."""
+    states: list[tuple[bool, bool]] = []
+    quote = ""
+    escaped = False
+    dollar = False  # an unpaired plain `$` just before: `$'` opens an ANSI-C quote, `$$'` does not
+    for ch in text:
+        states.append((bool(quote), not (quote or escaped or ch in "\\'\"")))
+        opens_ansi_c = dollar and ch == "'"
+        dollar = ch == "$" and not (quote or escaped or dollar)
+        if escaped:
+            escaped = False
+        elif ch == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            if ch == quote[-1]:
+                quote = ""
+        elif ch in ("'", '"'):
+            quote = "$'" if opens_ansi_c else ch
+    return states
+
+
 class CommandResolver:
     """Quotes, `VAR=value`, wrappers, `sh -c`, `$(...)` and base64 resolved to concrete argv lists."""
 
@@ -71,29 +96,12 @@ class CommandResolver:
         # how a destructive command escapes classification.
         segments: list[str] = []
         buf: list[str] = []
-        quote: str | None = None
-        escaped = False
+        states = _quote_states(command)
         i, n = 0, len(command)
 
-        # Character-by-character state machine; the branch order below is
-        # the precedence it depends on: a backslash-escaped char is never a
-        # separator even inside a quote, a quoted char is never a separator
-        # even if it's a quote of the other kind, and only once neither of
-        # those applies does an operator or separator actually split.
         while i < n:
             ch = command[i]
-            if escaped:
-                buf.append(ch)
-                escaped = False
-            elif ch == "\\":
-                buf.append(ch)
-                escaped = True
-            elif quote:
-                buf.append(ch)
-                if ch == quote:
-                    quote = None
-            elif ch in ("'", '"'):
-                quote = ch
+            if not states[i][1]:  # quoted or escaped: never an operator or a separator
                 buf.append(ch)
             elif command[i : i + 2] in ("&&", "||"):
                 segments.append("".join(buf))
@@ -120,25 +128,10 @@ class CommandResolver:
         no meaning inside quotes. Found testing real xlsx-editing scripts:
         `print(wb.active.max_row > 2)` -- an ordinary Python comparison
         inside a `-c` payload -- read as an output redirect and escalated to
-        CAUTION. Same quote/escape state machine as split_segments above,
-        repurposed to mask instead of split, rather than a second,
-        potentially-diverging implementation of the same quoting rules."""
-        out: list[str] = []
-        quote: str | None = None
-        escaped = False
-        for ch in text:
-            in_quote = quote is not None
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif quote:
-                if ch == quote:
-                    quote = None
-            elif ch in ("'", '"'):
-                quote = ch
-            out.append(" " if in_quote else ch)
-        return "".join(out)
+        CAUTION."""
+        return "".join(
+            " " if quoted else ch for ch, (quoted, _) in zip(text, _quote_states(text), strict=True)
+        )
 
     def _tokenize(self, segment: str) -> list[str]:
         """Tokenize one segment, recording rather than swallowing failures."""
