@@ -320,7 +320,11 @@ BACKSTOP: list[tuple[str, RiskLevel, str]] = [
     ),
     (r"\bmkfs(\.\w+)?\b", RiskLevel.CRITICAL, "filesystem format"),
     (r"\bdd\b[^|;&]*\bof=/dev/", RiskLevel.CRITICAL, "raw write to a block device"),
-    (r":\(\)\s*\{\s*:\|\s*:\s*&\s*\}\s*;\s*:", RiskLevel.CRITICAL, "fork bomb"),
+    (  # any function that pipes itself into itself in the background, then runs; the lookbehind keeps it linear
+        r"(?<![\w:.-])([\w:.-]+)\s*(?:\(\s*\))?\s*\{\s*\1\s*\|\s*\1\s*&\s*\}\s*;?\s*\1(?![\w:.-])",
+        RiskLevel.CRITICAL,
+        "fork bomb",
+    ),
     (r"\bshutil\.rmtree\b", RiskLevel.CRITICAL, "python recursive tree delete"),
     (r"\b(reboot|poweroff|halt|shutdown)\b", RiskLevel.DANGEROUS, "host power state"),
     (r"\bsystemctl\s+(stop|disable|mask)\b", RiskLevel.DANGEROUS, "service interruption"),

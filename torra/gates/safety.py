@@ -14,7 +14,7 @@ import shlex
 from .known_programs import reads_credentials
 from .program_basics import names_git_dir
 from .safety_judge import _GIT_DIR_WHY, CommandJudge
-from .safety_resolve import CommandResolver
+from .safety_resolve import CommandResolver, join_continued_lines
 from .safety_tables import ANSI_C_QUOTED, EXPANSION, SAFE_REDIRECT_TARGETS, WORD_ENDS
 from .safety_types import ORDER, ResolvedCommand, RiskLevel, Verdict
 
@@ -78,6 +78,7 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         the original `text` after that operator, as bash reads the word
         (quotes removed) -- masking only blanks in-quote characters, so
         positions are identical in both strings."""
+        text = join_continued_lines(text)
         masked = self._mask_quoted(text)
         writes_a_file = False
         # Only an unquoted `>`, `>>`, `>|` or `>&` redirects, but its target is read from the original
@@ -156,7 +157,10 @@ class SafetyClassifier(CommandResolver, CommandJudge):
                 levels.append(level)
 
         unparsed = bool(self.parse_failures) or self.unwrap_limit_hit
-        for level, why in self._check_backstop(text, unparsed) + self._check_redirects():
+        backstop = [
+            f for t in (text, join_continued_lines(text)) for f in self._check_backstop(t, unparsed)
+        ]
+        for level, why in dict.fromkeys(backstop + self._check_redirects()):
             levels.append(level)
             reasons.append(f"{level.value.upper()}: {why}")
 

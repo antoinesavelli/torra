@@ -30,7 +30,7 @@ from .safety_tables import (
 )
 from .safety_types import ResolvedCommand
 
-__all__ = ["CommandResolver"]
+__all__ = ["CommandResolver", "join_continued_lines"]
 
 #: The `env_risks` entry for `set -k`: every `NAME=value` argument becomes an assignment.
 KEYWORD_MODE = "every NAME=value argument (set -k)"
@@ -88,6 +88,21 @@ def _quote_states(text: str) -> list[_Char]:
         elif ch in ("'", '"'):
             quote = "$'" if opens_ansi_c else ch
     return states
+
+
+def join_continued_lines(text: str) -> str:
+    """`text` without each backslash-newline bash removes: `r\\⏎m -rf x` runs `rm -rf x` (docs/INVARIANTS.md §2.95)."""
+    if "\\\n" not in text:
+        return text
+    joins = [
+        ch == "\\" and not state.literal and text[i + 1 : i + 2] == "\n"
+        for i, (ch, state) in enumerate(zip(text, _quote_states(text), strict=True))
+    ]
+    return "".join(
+        ch
+        for ch, here, before in zip(text, joins, [False, *joins], strict=False)
+        if not (here or before)
+    )
 
 
 class CommandResolver:
@@ -442,13 +457,14 @@ class CommandResolver:
             return []
 
         resolved: list[ResolvedCommand] = []
-        decoded = self._decode_base64(command)
+        joined = join_continued_lines(command)
+        decoded = self._decode_base64(joined)
         if decoded:
             resolved += [
                 ResolvedCommand(r.argv, r.source, "base64 payload")
                 for r in self.resolve(decoded, depth + 1)
             ]
-        resolved += self._resolve_substitutions(command, depth)
+        resolved += self._resolve_substitutions(joined, depth)
 
         env: dict[str, str] = {}
         # env is filled below. A payload's data-only heredoc bodies are dropped first, so the message
@@ -457,8 +473,9 @@ class CommandResolver:
         self.shell_texts.append((self._strip_heredocs(command), env))
         if depth == 0:
             self.shell_texts.append((command, env))
+        # Lines are joined after the bodies are dropped: in a quoted heredoc a backslash joins nothing.
         for segment in self.split_segments(
-            self._blank_substitutions(self._strip_heredocs(command))
+            self._blank_substitutions(join_continued_lines(self._strip_heredocs(command)))
         ):
             segment = self._unparen(self._expand_ifs(segment))
             argv = self._substitute(self._strip(self._tokenize(segment), env), env)

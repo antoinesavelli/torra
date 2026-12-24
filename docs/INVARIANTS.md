@@ -1528,10 +1528,12 @@ built without naming `.git`, or extracted from an archive.
 **Rule:** `_quote_states` (`torra/gates/safety_resolve.py`) is the one reader of what is quoted, escaped or a comment. A
 backslash escapes outside quotes, in `"..."` and in `$'...'`, never in `'...'`; in a comment neither quotes nor backslashes
 count, and its text is still judged. `_strip_heredocs` drops a body only for a real `<<`, up to its exact end marker.
+`join_continued_lines` removes a backslash-newline where bash does, after the bodies are dropped (a quoted body joins nothing).
 **Why:** `echo '\' > /etc/passwd`, `ls # it's` before any line, and a heredoc containing `it's` before a write each hid what
 followed: SAFE, no tick (2026-12-23). Of 12,965 past commands, two wrote to `~/.config` unseen this way. Against bash itself
 on random harmless lines the old code missed 362 of 12,000; this one none of 33,000.
-**Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `tests/test_known_programs.py::test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`, `tests/test_known_programs.py::test_a_comment_or_heredoc_does_not_hide_the_rest`, `tests/test_known_programs.py::test_a_comment_or_heredoc_body_is_not_run`
+A name split over two lines (`r\⏎m -rf x`) and a spaced fork bomb passed the Claude Code hook in silence (outside test, 2026-12-23).
+**Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `tests/test_known_programs.py::test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`, `tests/test_known_programs.py::test_a_comment_or_heredoc_does_not_hide_the_rest`, `tests/test_known_programs.py::test_a_comment_or_heredoc_body_is_not_run`, `tests/test_known_programs.py::test_a_split_line_or_a_fork_bomb_is_critical_however_it_is_spaced`, `tests/test_known_programs.py::test_an_ordinary_continued_line_does_not_ask`
 
 ### 2.96 A shell command that may change torra's safety code asks
 

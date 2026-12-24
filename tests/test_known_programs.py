@@ -1001,6 +1001,39 @@ AFTER_A_BACKSLASH_IN_SINGLE_QUOTES = [
 ]
 
 
+#: 2026-12-23, found by an outside test: bash drops a backslash-newline, so these run what the joined line says.
+SPLIT_BY_A_LINE_BREAK = [
+    "r\\\nm -rf ./out",
+    '"r\\\nm" -rf ./out',
+    "bash -c 'r\\\nm -rf ./out'",
+    "mk\\\nfs.ext4 /dev/sda1",
+    "su\\\ndo ch\\\nmod 777 /etc",
+    "echo $\\\n(chmod 777 /etc)",
+    "echo x > /e\\\ntc/passwd",
+    "cat <<'E'\nit's \\\nE\nchmod 777 /etc",
+]
+
+FORK_BOMBS = [
+    ":(){ :|:& };:",
+    ":() { : | : & }; :",
+    "b() {\n  b | b &\n}\nb",
+    "function b { b|b& }; b",
+]
+
+
+@pytest.mark.parametrize("command", SPLIT_BY_A_LINE_BREAK + FORK_BOMBS)
+def test_a_split_line_or_a_fork_bomb_is_critical_however_it_is_spaced(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert verdict.level is RiskLevel.CRITICAL, (command, verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command", ["ls \\\n -la", "git log \\\n  --oneline", "echo 'r\\\nm'", "ls | \\\n  wc -l"]
+)
+def test_an_ordinary_continued_line_does_not_ask(command: str) -> None:
+    assert not SafetyClassifier().classify(command).needs_confirmation, command
+
+
 @pytest.mark.parametrize("command", AFTER_A_BACKSLASH_IN_SINGLE_QUOTES)
 def test_a_backslash_in_single_quotes_does_not_hide_the_rest(command: str) -> None:
     assert SafetyClassifier().classify(command).needs_confirmation, command
