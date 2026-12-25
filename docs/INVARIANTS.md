@@ -1541,3 +1541,47 @@ or `torra/core/tasks.py`, or runs inside `torra/gates`; the same files as the `E
 no prompt. It asks on 383 of 17,371 past commands, 166 of them needlessly. Residual: a script or patch that does not name the file,
 though staging the file by path asks.
 **Guarded by:** `tests/test_claude_code_hook.py::test_a_command_that_may_change_the_safety_code_asks`, `tests/test_claude_code_hook.py::test_reading_the_safety_code_or_changing_other_files_does_not_ask`, `tests/test_claude_code_hook.py::test_the_hook_and_the_edit_rules_protect_the_same_files`
+
+### 2.97 A heredoc body is dropped only when torra is sure it is data
+
+**Rule:** `_strip_heredocs` drops a body only when `heredocs.surely_data` holds: the `<<` is a redirect (not in `$[ ]`,
+`$(( ))`, `${ }`, a subscript or `[[ ]]`), its line stands alone, a listed data reader (`cat`, `grep`..., or `git commit`)
+takes it, and its output reaches no shell, wrapper or block. Otherwise `classify` also judges the text with the body in place,
+and a body an interpreter runs also with every body dropped. The strictest reading wins; the old one is always among them.
+**Why:** `echo $[1<<true ]` hid the lines after it (`shred -u` rated SAFE) and `true; sudo su <<EOF` hid its body (2026-12-24
+audit). Against bash on 12,000 harmless texts the old code missed 81, this one none. Of 8,537 past commands none newly asks;
+78 rise to CRITICAL, all `ssh host 'bash -s' <<EOF` bodies now read.
+**Guarded by:** `tests/test_heredocs.py::test_text_that_may_run_after_a_heredoc_operator_asks`, `tests/test_heredocs.py::test_a_heredoc_only_a_data_reader_takes_keeps_its_level`, `tests/test_heredocs.py::test_no_reading_of_a_heredoc_is_stricter_than_the_verdict`, `tests/test_heredocs.py::test_whatever_bash_runs_after_a_heredoc_operator_torra_asks_about`
+
+### 2.98 A step's command is judged in its declared `cwd`
+
+**Rule:** `classify(command, cwd)` places a relative path under the step's `cwd` before every protected-path and credentials
+check, as if the step began with `cd` into it. `Torra._gate`, the agent's pre-screen, `declared_undos` (a rollback entry's own)
+and `torra check` pass it; the TUI and the CLI show it. A relative `cwd` below the current directory changes nothing.
+**Why:** `touch x` with `cwd: /etc` ran without a tick, and no plan showed the `cwd` (2026-12-24 audit). Residual: a symlinked
+`cwd`, and the Claude Code hook, which classifies without its session's directory.
+**Guarded by:** `tests/test_step_cwd.py::test_a_command_in_a_declared_cwd_rates_like_the_same_act_spelled_out`, `tests/test_step_cwd.py::test_the_gate_asks_about_a_step_whose_cwd_is_a_system_directory`, `tests/test_step_cwd.py::test_a_rollback_entry_is_classified_in_its_own_cwd`, `tests/test_cli.py::test_print_plan_shows_a_steps_cwd`, `tests/test_tui.py::test_a_step_card_shows_the_steps_cwd_and_asks`
+
+### 2.99 One act asks however its options are spelled
+
+**Rule:** These ask like their plain form: `git checkout COMMIT PATH`, `--ours` and `--theirs` (as `checkout --`); a docker bind
+mount as `-v/:/h`, `-itv` or `--mount`, `--pid host`, `--cap-add ALL`; `install -Dt DIR` and `ln -st DIR`; `env -C DIR` and
+`sudo --chdir=DIR` (as a `cd`). A bare `env`, `export`, `set` or `declare`, and `echo "$API_KEY"`, ask as `printenv` does; so does curl
+to a spelled-out scheme other than http or https.
+**Why:** Each ran without a tick while its plain form asked (2026-12-24 audit). Of 8,964 past commands none changes rating.
+**Guarded by:** `tests/test_same_act_spellings.py::test_one_act_asks_however_it_is_spelled`, `tests/test_same_act_spellings.py::test_an_ordinary_neighbour_keeps_its_level`
+
+### 2.100 A command run as root asks unless torra knows it only reads
+
+**Rule:** Behind `sudo`, `doas` or `su -c`, nested payloads included, whatever would be CAUTION is DANGEROUS, and so is a root
+shell (`sudo -s`, `sudo su`). A read stays CAUTION. `ResolvedCommand.as_root` carries this and stays out of the audit record.
+**Why:** With passwordless sudo, `sudo chmod 777 x` ran without a tick (2026-12-24 audit; the owner chose this rule). A
+declared rollback that uses sudo to change something now asks instead of running unattended.
+**Guarded by:** `tests/test_sudo_asks.py::test_a_command_that_may_change_something_as_root_asks`, `tests/test_sudo_asks.py::test_a_read_as_root_or_a_write_beside_it_does_not_ask`
+
+### 2.101 A docker command asks unless it only looks
+
+**Rule:** `docker_checks.docker_looks` lists what only prints (`ps`, `logs`, `inspect`, `compose ps`...), which stays CAUTION; any
+other subcommand, option, daemon (`-H`) or `--config` is DANGEROUS. Extend that list, never a list of dangerous ones.
+**Why:** Docker's group is root with no password, and `docker exec db sh -c 'dropdb prod'` ran without a tick (2026-12-24 audit).
+**Guarded by:** `tests/test_docker_asks.py::test_a_docker_command_that_may_change_something_asks`, `tests/test_docker_asks.py::test_a_docker_command_that_only_looks_keeps_its_level`

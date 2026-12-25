@@ -1,6 +1,6 @@
 # torra: status
 
-Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-12-21.
+Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-12-24.
 
 **Phase: built, in use on the owner's workstation, in progress.** `main` is public on GitHub, with history since
 2026-07-28. Moved to the corsu layout and standard on 2026-10-25 (`docs/DECISIONS.md` D-008 to D-013).
@@ -29,7 +29,7 @@ Measured 2026-10-25 at commit `57a4f04`, from the repo root with `uv run`.
 
 | Result | Measured how |
 |---|---|
-| 1921 tests, all passing | `uv run pytest -q` |
+| 3,923 tests pass and 7 are expected failures on Linux (Python 3.12, bash 5.2; 2026-12-24, `fix/audit-2026-12-24`; the rows below are from 2026-10-25). On macOS 52 fail, on Linux-only behaviour | `uv run pytest -q` |
 | `ruff check`, `ruff format --check` and `mypy --strict` clean | `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy` |
 | Branch coverage 98% overall (floor 96) and 99% on the safety path (floor 97) | `.github/workflows/ci.yml`'s two `coverage report` lines |
 | Defensive-coding scorecard strong (band mean 3.83), with 0 decision-path files over 500 functional LOC | `uv run python scripts/dev/defensive_coding_report.py --verbose --enforce` |
@@ -234,13 +234,18 @@ Open, each small.
   - Program-specific format strings are not parsed in general. tmux's `#(...)` is closed (`docs/INVARIANTS.md
     §2.92`, 2026-10-27); `#{E:...}`/`#{T:...}`, which re-expand an option or a pane title as a format, stay SAFE.
   - Case and symlink spellings of a protected path rely on `_protected`'s own normalisation.
+  - A step's `cwd` (`docs/INVARIANTS.md` §2.98): a symlinked one, and a relative one below the current directory, are
+    judged as before; the Claude Code hook classifies without its session's directory.
+  - A `<<` torra is not sure about is judged as shell lines whatever program takes it (`docs/INVARIANTS.md` §2.97), so
+    text fed to `python3 -` or a remote shell in mid-line can rate by words it only contains (an over-tick).
 - **Option-judge gaps left open** (`docs/INVARIANTS.md` §2.93; found in P5.5, all but the `sed -i` item pre-existing):
   - argv keeps an unquoted redirect word and loses its quoting, so `date >> f` and `date '>>' f` look alike; the fix
     belongs in the resolver.
   - An unresolved `$VAR` or `$(...)` word in argv can expand to an option (`curl ${O:--o} F URL` writes `F`).
   - An over-tick P5.5 introduced: `sed -i` with `a`/`i` text or `{}` blocks went from CAUTION to asking (10 real
     commands, a few with `r FILE`, which asks by design); widening `script_rules` would free the rest.
-  - Chained relative tar `-C`; curl to non-HTTP schemes and local data in a URL.
+  - Chained relative tar `-C`; local data in a curl URL. `git checkout NAME` with one name, which may be a file
+    whose changes it discards, stays CAUTION (`docs/INVARIANTS.md` §2.99).
   - P5.8 residual (accepted at G0, plan O4 A): a repository an earlier unticked step builds without naming `.git`
     (a bare layout: `HEAD`, `objects/`, `refs/`, `config`) or extracts from an archive, then git run in it (`git -C
     dir ls-remote` runs its `core.sshCommand`). Strict xfails in `tests/test_known_programs.py` `CONFIG_THEN_RUN`.

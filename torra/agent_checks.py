@@ -128,7 +128,7 @@ class PlanChecks:
             missing_path_warnings(
                 spec,
                 exists=self.path_exists,
-                only=lambda step: self.safety.classify(step.command).needs_confirmation,
+                only=lambda step: self.safety.classify(step.command, step.cwd).needs_confirmation,
             )
             if self.path_exists is not None
             else []
@@ -145,7 +145,7 @@ class PlanChecks:
             complaints += [f"- {why}" for why in missing]
             complaints.append(f"- {prompts.MISSING_PATH_REPAIR}")
         for step in spec.to_steps(dry_run=True):
-            verdict = self.safety.classify(step.command)
+            verdict = self.safety.classify(step.command, step.cwd)
             if verdict.level.value == "critical":
                 complaints.append(
                     f"- step '{step.step_id}' is CRITICAL: {verdict.reasons[0]}. "

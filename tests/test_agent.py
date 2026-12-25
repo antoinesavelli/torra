@@ -522,9 +522,7 @@ def test_prompts_module_keeps_the_schema_the_model_sees_in_sync_with_the_prompt(
     -- see prompts.py's own docstring for the real, measured LOC reason).
     Imported directly here, not just via torra.agent's re-export, so
     this module is exercised on its own. Pins the actual coupling PLAN_SCHEMA's
-    own comment promises: SYSTEM_PROMPT is built by appending it verbatim,
-    so the schema the model is told about and the schema TaskSpec.validate
-    enforces can't drift apart."""
+    own comment promises: SYSTEM_PROMPT is built by appending it verbatim."""
     from torra.prompts import PLAN_SCHEMA
     from torra.prompts import SYSTEM_PROMPT as prompts_system_prompt
 
@@ -1592,4 +1590,23 @@ def test_agent_re_exports_the_one_data_model_agent_types_defines() -> None:
         agent_types.Intent,
         agent_types.AgentError,
         agent_types.MalformedTaskError,
+    )
+
+
+def test_a_step_critical_only_in_its_cwd_is_sent_back() -> None:
+    """docs/INVARIANTS.md §2.98: the pre-screen judges a step where it runs. `echo x > passwd` is
+    CAUTION on its own and CRITICAL with `cwd: /etc`, where it overwrites `/etc/passwd`."""
+    transport, chats = _recording(
+        plan_reply(
+            "t",
+            "write x into the file passwd",
+            [{"id": "w", "run": "echo x > passwd", "cwd": "/etc"}],
+        )
+    )
+
+    build_agent(transport, max_repairs=1).converse("write x into the file passwd")
+
+    assert len(chats) == 2, "the CRITICAL repair round ran"
+    assert any(
+        m["role"] == "user" and "step 'w' is CRITICAL" in m["content"] for m in chats[1]["messages"]
     )

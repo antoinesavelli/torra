@@ -18,12 +18,13 @@ def declared_undos(
 ) -> list[UndoAction]:
     """The plan's declared rollback entries, each classified the way a step is."""
     held: list[UndoAction] = []
-    for description, command, undo, declared_safe in spec.rollback_actions():
+    entries = zip(spec.rollback_actions(), spec.rollback_cwds(), strict=True)
+    for (description, command, undo, declared_safe), cwd in entries:
         # A declared rollback entry only gets to make a command *more*
         # cautious than SafetyClassifier would, never less: the command
         # runs through the same gate a regular step does, and either
         # side calling it risky is enough to require confirmation.
-        verdict = safety.classify(command)
+        verdict = safety.classify(command, cwd)  # in the entry's own `cwd`, as a step's is (§2.98)
         risky = verdict.level in (RiskLevel.DANGEROUS, RiskLevel.CRITICAL)
         if declared_safe and risky:
             decisions.log(
