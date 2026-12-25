@@ -22,6 +22,11 @@ or network -- every external dependency is an injected callable (see
 | `test_known_programs.py` | Fail-closed classification: the read-only, bounded-write, protected-write, asks and CRITICAL command lists, plus `trust()` and the resolver fixes |
 | `test_untrusted.py` | Data blocks that cannot be closed or forged, summaries, machine state and old transcripts at the right authority |
 | `test_remote_files.py` | Remote push and pull move exact bytes, name what they touch and judge the real destination |
+| `test_heredocs.py` | A `<<` torra cannot prove is a data heredoc is judged as commands too; ordinary heredocs keep their level; a comparison with bash itself on harmless stand-in lines (`docs/INVARIANTS.md` §2.97) |
+| `test_step_cwd.py` | A step's and a rollback entry's command judged in its declared `cwd`: the classifier, the gate and `declared_undos` (`docs/INVARIANTS.md` §2.98) |
+| `test_docker_asks.py` | A docker command asks unless it only looks (`docs/INVARIANTS.md` §2.101) |
+| `test_sudo_asks.py` | What runs as root asks unless it only reads, through nesting and root shells (`docs/INVARIANTS.md` §2.100) |
+| `test_same_act_spellings.py` | One act asks however its options are spelled: git, docker, install, env, curl, printing the environment (`docs/INVARIANTS.md` §2.99) |
 | `test_secrets.py` | Which secret-looking strings `redact_secrets` scrubs, and which credential files need a tick to read |
 | `test_instruction_files.py` | `CLAUDE.md` stays a one-line import stub, every read-first trigger target exists and is indexed, `AGENTS.md` stays under its byte budget |
 | `test_knowledge_refs.py` | Agent-facing docs cite only `docs/INVARIANTS.md` / `docs/LIVE_WIRES.md` sections (each checked in the file it names), guard tests and `AGENTS.md` area-map paths that still exist; a new §2/§5 entry stays at 10 non-blank lines; both files stay under their byte ceilings; every plan opens with its status header |

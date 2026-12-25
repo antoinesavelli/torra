@@ -43,8 +43,9 @@ def untrusted_block(tag: str, text: str, **attrs: str) -> str:
 
 
 #: The contract the model must satisfy. Kept in one place and injected into the
-#: prompt verbatim, so the schema the model is told about and the schema
-#: TaskSpec.validate enforces cannot drift apart.
+#: prompt verbatim. TaskSpec.validate enforces its own field lists
+#: (`STEP_FIELDS`, `ROLLBACK_FIELDS`), which also accept `cwd` and `timeout`:
+#: nothing keeps the two in step, so change both.
 PLAN_SCHEMA = """{
   "intent": "plan" | "ask" | "answer" | "refuse",
   "message": "one or two sentences to the operator",

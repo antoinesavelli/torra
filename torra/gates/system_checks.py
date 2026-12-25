@@ -200,6 +200,29 @@ def _printenv(argv: Sequence[str]) -> str | None:
     return READ_ONLY if quiet else None
 
 
+#: `$API_KEY` or `${API_KEY}` whole; `${API_KEY:+set}` prints no value. Capitals only: `$key` is a loop's.
+_SECRET_VARIABLE = re.compile(
+    r"\$(\{)?[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSW|PASSPHRASE|CRED)[A-Z0-9_]*(?(1)\}|(?![A-Za-z0-9_]))"
+)
+
+
+def prints_environment(argv: Sequence[str]) -> bool:
+    """Whether a command prints every variable, or one that sounds like a secret, as `printenv` does:
+    a bare `export`, `set` or `declare`, their `-p`, and `echo "$API_KEY"`."""
+    program, words = argv[0].rsplit("/", 1)[-1], argv[1:]
+    if program == "printenv":
+        return _printenv(argv) is None
+    if program in ("echo", "printf"):
+        return any(_SECRET_VARIABLE.search(word) for word in words)
+    if program == "set":
+        return not words
+    flags = "".join(word for word in words if word.startswith("-"))
+    if program not in ("export", "declare", "local") or "f" in flags or "F" in flags:
+        return False
+    named = _operands(argv)
+    return not named or ("p" in flags and _printenv(["printenv", *named]) is None)
+
+
 def _command(argv: Sequence[str]) -> str | None:
     return READ_ONLY if argv[1:2] in (["-v"], ["-V"]) else None
 

@@ -118,6 +118,8 @@ def print_plan(plan: Plan) -> None:
         flag = "CONFIRM" if sp.needs_confirmation else "   ok  "
         print(f"  {index}. [{flag}] {sp.verdict.level.value:9} {sp.step.step_id}")
         print(f"       {sp.step.command}")
+        if sp.step.cwd:
+            print(f"       in: {sp.step.cwd}")
         if sp.step.description and sp.step.description != sp.step.command:
             print(f"       -- {sp.step.description}")
         if sp.undos:
@@ -140,6 +142,8 @@ def approve_at_prompt(plan: Plan) -> dict[str, bool]:
     approvals: dict[str, bool] = {}
     for sp in plan.needs_confirmation:
         print(f"\n  [{sp.verdict.level.value.upper()}] {sp.step.command}")
+        if sp.step.cwd:
+            print(f"    in: {sp.step.cwd}")
         if sp.step.description and sp.step.description != sp.step.command:
             print(f"    -- {sp.step.description}")
         for reason in sp.verdict.reasons[:3]:
@@ -409,12 +413,13 @@ def cmd_check(args: argparse.Namespace) -> int:
     print(clarifier.explain(spec.request))
     print("\ncommands:")
     blocked = 0
-    for command in spec.commands():
-        verdict = safety.classify(command)
+    for raw in spec.steps:
+        command, cwd = str(raw["run"]), raw.get("cwd")
+        verdict = safety.classify(command, cwd)
         blocked += 1 if verdict.needs_confirmation else 0
         print(
             f"  {'BLOCK' if verdict.needs_confirmation else '  ok '} "
-            f"{verdict.level.value:9} {command}"
+            f"{verdict.level.value:9} {command}" + (f"  (in: {cwd})" if cwd else "")
         )
         if args.verbose:
             for reason in verdict.reasons[:3]:

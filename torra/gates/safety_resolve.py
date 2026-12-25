@@ -2,7 +2,8 @@
 
 Depends on: torra.gates.safety_types (ResolvedCommand), torra.gates.safety_tables (wrappers,
 interpreters, risky, safe and shell variables), torra.gates.assignments (which variables a call
-assigns or exports). The environment a step inherits is injected (`environ`), the process's own
+assigns or exports), torra.gates.heredocs (whether a heredoc body is surely data). The environment a
+step inherits is injected (`environ`), the process's own
 by default.
 `torra.gates.safety.SafetyClassifier` inherits `CommandResolver`.
 """
@@ -14,9 +15,11 @@ import os
 import re
 import shlex
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import NamedTuple
 
 from .assignments import UNSEEN, assigned_names, exported_names
+from .heredocs import outside, surely_data
 from .safety_tables import (
     CONTROL_PREFIXES,
     HEREDOC_OPEN,
@@ -40,6 +43,27 @@ def _part_of_a_redirect(command: str, i: int) -> bool:
     """`&` in `2>&1` or `&>file`, `|` in `>|` (overriding noclobber): an operator's, not a separator."""
     ch, before, after = command[i], command[i - 1 : i], command[i + 1 : i + 2]
     return (ch == "&" and (before in (">", "<") or after == ">")) or (ch == "|" and before == ">")
+
+
+def _start_dirs(popped: Sequence[str]) -> list[str]:
+    """The directory a wrapper's own options start its command in: `env -C DIR`, `sudo --chdir=DIR`."""
+    flag = {"env": "-C", "sudo": "-D"}.get(popped[0].rsplit("/", 1)[-1])
+    if flag is None:
+        return []
+    found = []
+    for word, after in zip(popped, [*popped[1:], ""], strict=True):
+        if word.startswith("--ch"):  # `--chdir`, or an abbreviation of it
+            found.append(word.partition("=")[2] or after)
+        elif word.startswith(flag):
+            found.append(word[2:] or after)
+    return found
+
+
+def _opens_a_root_shell(popped: Sequence[str]) -> bool:
+    """Whether the words of a `sudo` or `doas` ask for a shell: `-s`, `-i`, a cluster with one, or a long form."""
+    return popped[0].rsplit("/", 1)[-1] in ("sudo", "doas") and any(
+        re.fullmatch(r"-[A-Za-z]*[is]|--(?:login|shell)", word) for word in popped[1:]
+    )
 
 
 class _Char(NamedTuple):
@@ -98,6 +122,8 @@ class CommandResolver:
         in its environment (this process's by default: a superset of the step's, so never laxer)."""
         self.max_depth = int(max_depth)
         self.environ = frozenset(os.environ if environ is None else environ)
+        source = os.environ if environ is None else environ
+        self.home = str(source.get("HOME", "")) if isinstance(source, Mapping) else ""
         self.parse_failures: list[str] = []
         self.env_risks: list[str] = []
         self.allexport = False  # `set -a` seen: every later assignment is exported
@@ -106,6 +132,12 @@ class CommandResolver:
             set()
         )  # names this line exported, so a later assignment reaches a child
         self.unwrap_limit_hit = False
+        self.became_root = False  # the segment being resolved runs its command through sudo or doas
+        self.wrapper_dirs: list[str] = []  # where `env -C DIR` or `sudo -D DIR` starts its command
+        #: How heredoc bodies are read: "rule" keeps one an interpreter leads, "code" also keeps one that is
+        #: not surely data, "data" drops all. classify() judges each reading that differs (§2.97).
+        self.heredoc_reading = "rule"
+        self.heredocs_run = self.heredocs_unsure = False  # what the text just resolved held
         #: Every shell text resolve() parsed (the line, each `sh -c`/`eval`/`$(...)`/base64 payload) with
         #: its own `NAME=value` assignments, so classify() checks the redirects of each (docs/INVARIANTS.md §2.89).
         self.shell_texts: list[tuple[str, dict[str, str]]] = []
@@ -208,7 +240,7 @@ class CommandResolver:
         # whatever program was still hidden underneath.
         out = list(argv)
         names: list[str] = []
-        changed, wrapped = True, False
+        changed, wrapped, lists_env = True, False, False
         while out and changed:
             changed = False
             while out and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", out[0]):
@@ -220,12 +252,20 @@ class CommandResolver:
             if out and out[0] in CONTROL_PREFIXES:
                 out.pop(0)  # `do rm -rf /x`: the keyword is not the command
                 changed = True
+            before = list(out)
             if self._consume_wrapper(out):
                 wrapped = changed = True
+                popped = before[: len(before) - len(out)]
+                self.wrapper_dirs += _start_dirs(popped)
+                wrapper = popped[0].rsplit("/", 1)[-1]
+                lists_env = lists_env or wrapper == "env"
+                self.became_root = self.became_root or wrapper in ("sudo", "doas")
+                if _opens_a_root_shell(popped) and (not out or out[0].startswith("<")):
+                    out.insert(0, "su")  # `sudo -s` with no command is the shell `sudo su` opens
         # In front of a command (or `env`, `sudo`) an assignment reaches that command's environment.
         for name in names:
             self._note_assignment(name, exported=bool(out) or wrapped)
-        return out
+        return out or (["printenv"] if lists_env else [])  # `env` with no command prints everything
 
     def _note_assignment(self, name: str, exported: bool) -> None:
         self.assigned.add(name)
@@ -370,8 +410,10 @@ class CommandResolver:
     def _strip_heredocs(self, command: str) -> str:
         """Drop a heredoc body fed to a program that only reads it (`cat <<EOF`): it is data. One
         fed to an interpreter stays, because the interpreter runs it. So does the text after a `<<`
-        that is quoted or in a comment: it opens no heredoc."""
+        that is quoted or in a comment: it opens no heredoc. `heredoc_reading` also keeps a body
+        that is not surely data ("code"), or drops every body ("data"); see `classify` (§2.97)."""
         at = 0
+        bodies: list[tuple[int, int]] = []  # bodies left in place: not the shell's own text
         while m := HEREDOC_OPEN.search(command, at):
             at = m.start() + 2
             if not self._opens_a_heredoc(command, m.start()):
@@ -383,7 +425,17 @@ class CommandResolver:
                 continue
             lead = command[command.rfind("\n", 0, m.start()) + 1 : m.start()].split()[:1]
             runner = lead[0].rsplit("/", 1)[-1] if lead else ""
-            if runner in INTERPRETERS or runner in WRAPPERS:
+            run = runner in INTERPRETERS or runner in WRAPPERS
+            outer = outside(command[: m.start()], bodies)
+            unsure = not (run or surely_data(outer, m, command[end.end() :], _quote_states))
+            self.heredocs_run, self.heredocs_unsure = (
+                self.heredocs_run or run,
+                self.heredocs_unsure or unsure,
+            )
+            if self.heredoc_reading != "data" and (
+                run or (unsure and self.heredoc_reading == "code")
+            ):
+                bodies.append((m.end(), end.end()))
                 at = end.end()
             else:
                 kept = f"{command[: m.start()]}<<{word}{m.group(3)}"
@@ -410,11 +462,11 @@ class CommandResolver:
             decoded = self._decode_base64(sub, require_pipe_to_shell=False)
             if decoded:
                 out += [
-                    ResolvedCommand(r.argv, r.source, "base64 via substitution")
+                    replace(r, unwrapped_from="base64 via substitution")
                     for r in self.resolve(decoded, depth + 1)
                 ]
             out += [
-                ResolvedCommand(r.argv, r.source, "command substitution")
+                replace(r, unwrapped_from="command substitution")
                 for r in self.resolve(sub, depth + 1)
             ]
         return out
@@ -445,7 +497,7 @@ class CommandResolver:
         decoded = self._decode_base64(command)
         if decoded:
             resolved += [
-                ResolvedCommand(r.argv, r.source, "base64 payload")
+                replace(r, unwrapped_from="base64 payload")
                 for r in self.resolve(decoded, depth + 1)
             ]
         resolved += self._resolve_substitutions(command, depth)
@@ -461,13 +513,16 @@ class CommandResolver:
             self._blank_substitutions(self._strip_heredocs(command))
         ):
             segment = self._unparen(self._expand_ifs(segment))
+            self.became_root = False
             argv = self._substitute(self._strip(self._tokenize(segment), env), env)
             if not argv:
                 continue
             self._note_builtin_assignments(argv)  # before the skip: `for PATH in /x` assigns
             if argv[0] in STRUCTURE_ONLY:
                 continue
-            resolved += self._unwrap(argv, segment, depth)
+            root = self.became_root  # read first: a payload's own segments reset it
+            commands = self._unwrap(argv, segment, depth)
+            resolved += [replace(rc, as_root=True) for rc in commands] if root else commands
         return resolved
 
     def _unwrap(self, argv: list[str], segment: str, depth: int) -> list[ResolvedCommand]:
@@ -476,7 +531,7 @@ class CommandResolver:
         out: list[ResolvedCommand] = []
         if program == "eval" and len(argv) > 1:
             out += [
-                ResolvedCommand(r.argv, r.source, "eval")
+                replace(r, unwrapped_from="eval")
                 for r in self.resolve(" ".join(argv[1:]), depth + 1)
             ]
         at = next((i for i, a in enumerate(argv[:-1]) if re.fullmatch(r"-[A-Za-z]*c", a)), None)
@@ -490,6 +545,6 @@ class CommandResolver:
             return out + [ResolvedCommand(argv, segment, f"{program} -c source")]
         self._note_shell_options(argv[1 : (at or 0) + 1])  # `bash -a -c ...`, `sh -kc ...`
         return out + [
-            ResolvedCommand(r.argv, r.source, f"{program} -c")
+            replace(r, unwrapped_from=f"{program} -c", as_root=r.as_root or program == "su")
             for r in self.resolve(payload, depth + 1)
         ]

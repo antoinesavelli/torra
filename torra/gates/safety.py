@@ -2,7 +2,7 @@
 
 Depends on: torra.gates.safety_resolve (resolution), torra.gates.safety_judge (per-program rules),
 torra.gates.safety_types (the value types, re-exported here), torra.gates.safety_tables,
-torra.gates.known_programs (what torra can vouch for as read-only).
+torra.gates.program_basics (`names_git_dir`).
 """
 
 from __future__ import annotations
@@ -11,12 +11,17 @@ import codecs
 import re
 import shlex
 
-from .known_programs import reads_credentials
 from .program_basics import names_git_dir
 from .safety_judge import _GIT_DIR_WHY, CommandJudge
 from .safety_resolve import CommandResolver
 from .safety_tables import ANSI_C_QUOTED, EXPANSION, SAFE_REDIRECT_TARGETS, WORD_ENDS
 from .safety_types import ORDER, ResolvedCommand, RiskLevel, Verdict
+
+#: Why a verdict came from a second reading of the text after `<<` (docs/INVARIANTS.md §2.97).
+_HEREDOC_READINGS = {
+    "code": "torra cannot be sure the text after `<<` is only data, so it is judged as commands too",
+    "data": "the lines after the heredoc are judged on their own as well",
+}
 
 __all__ = ["RiskLevel", "ResolvedCommand", "Verdict", "SafetyClassifier"]
 
@@ -114,7 +119,7 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         """CRITICAL for a system path, DANGEROUS for a target only known at run time, else None."""
         if target in ("", "/"):
             return None  # a bare `/` cannot be written ("Is a directory"); markdown `<dir>/<name>` reads as one
-        if self._protected(target):
+        if self._protected_here(target):
             return (
                 RiskLevel.CRITICAL,
                 f"redirect {'appends to' if op == '>>' else 'overwrites'} {target}",
@@ -125,7 +130,26 @@ class SafetyClassifier(CommandResolver, CommandJudge):
             return RiskLevel.DANGEROUS, f"redirect writes {target}: {_GIT_DIR_WHY}"
         return None
 
-    def classify(self, command: str) -> Verdict:
+    def classify(self, command: str, cwd: str | None = None) -> Verdict:
+        """Classify a command as it runs in `cwd`, a step's declared working directory (§2.98): the
+        strictest verdict of every way its heredocs may be read (§2.97)."""
+        text = (command or "").strip()
+        self._declare_cwd(cwd)
+        verdict = self._classify_reading(text, "rule")
+        # "rule" is the reading torra always made. A body that is not surely data is also judged as
+        # commands, and a body an interpreter runs is also dropped, so its quotes cannot hide what follows.
+        others = ["code"] * self.heredocs_unsure + ["data"] * self.heredocs_run
+        try:
+            for reading in others:
+                other = self._classify_reading(text, reading)
+                if ORDER.index(other.level) > ORDER.index(verdict.level):
+                    other.reasons.insert(0, f"NOTE: {_HEREDOC_READINGS[reading]}")
+                    verdict = other
+        finally:
+            self.heredoc_reading = "rule"  # what a direct `resolve()` call reads
+        return verdict
+
+    def _classify_reading(self, text: str, reading: str) -> Verdict:
         """Classify a command by resolving it, with regex as the backstop."""
         # Three independent signal sources feed `levels`, and the final
         # verdict is the max across all of them, never just the first or the
@@ -135,7 +159,8 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         # looks at). A command only needs one of the three to flag it; this
         # is deliberately not an either/or so a gap in one layer doesn't
         # silently downgrade what another layer already caught.
-        text = (command or "").strip()
+        self.heredoc_reading = reading
+        self.heredocs_run = self.heredocs_unsure = False
         self.parse_failures = []
         self.shell_texts = []
         self.env_risks = []
@@ -143,6 +168,7 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         self.assigned = set()
         self.exported = set()
         self.unwrap_limit_hit = False
+        self.wrapper_dirs = []
         reasons: list[str] = []
         levels: list[RiskLevel] = []
 
@@ -166,13 +192,28 @@ class SafetyClassifier(CommandResolver, CommandJudge):
                 "the regex backstop carried the classification"
             )
 
-        for level_, why in self._context_findings(resolved, levels, text):
+        context = self._context_findings(resolved, levels, text) + self._cwd_findings(levels)
+        for level_, why in context:
             levels.append(level_)
             reasons.append(f"{level_.value.upper()}: {why}")
         level = max(levels, key=ORDER.index) if levels else RiskLevel.SAFE
         if not reasons:
             reasons.append(f"no destructive pattern in {len(resolved)} resolved command(s)")
         return Verdict(text, level, reasons, resolved)
+
+    def _cwd_findings(self, levels: list[RiskLevel]) -> list[tuple[RiskLevel, str]]:
+        """What a declared `cwd` adds: the step is judged as if it began with `cd` into it."""
+        found: list[tuple[RiskLevel, str]] = []
+        cwd = self.cwd
+        writes = any(lv in (RiskLevel.CAUTION, RiskLevel.DANGEROUS) for lv in levels)
+        if cwd and writes and self._protected(cwd):
+            found.append(
+                (RiskLevel.DANGEROUS, f"runs in {cwd}, a system or home directory, and writes")
+            )
+        if cwd and RiskLevel.CAUTION in levels and (names_git_dir(cwd) or EXPANSION.search(cwd)):
+            where = "a .git directory, or one known only at run time,"
+            found.append((RiskLevel.DANGEROUS, f"runs in {where} and writes: {_GIT_DIR_WHY}"))
+        return found
 
     def _context_findings(
         self, resolved: list[ResolvedCommand], levels: list[RiskLevel], text: str
@@ -192,16 +233,13 @@ class SafetyClassifier(CommandResolver, CommandJudge):
                     "levels deep, past what torra unwraps, so what runs is unseen",
                 )
             )
-        entered = any(
-            rc.program == "cd" and any(self._protected(o) for o in rc.argv[1:]) for rc in resolved
-        )
+        entries = [o for rc in resolved if rc.program == "cd" for o in rc.argv[1:]]
+        entered = any(self._protected_here(o) for o in entries + self.wrapper_dirs)
         if entered and any(lv in (RiskLevel.CAUTION, RiskLevel.DANGEROUS) for lv in levels):
             found.append((RiskLevel.DANGEROUS, "changes into a system directory and then writes"))
-        into_git = any(  # a `.git` directory, or one only known at run time (`"$(git rev-parse --git-dir)"`)
-            rc.program in ("cd", "pushd")
-            and any(names_git_dir(o) or EXPANSION.search(o) for o in rc.argv[1:])
-            for rc in resolved
-        )
+        # a `.git` directory, or one only known at run time (`"$(git rev-parse --git-dir)"`)
+        entries += [o for rc in resolved if rc.program == "pushd" for o in rc.argv[1:]]
+        into_git = any(names_git_dir(o) or EXPANSION.search(o) for o in entries + self.wrapper_dirs)
         if into_git and RiskLevel.CAUTION in levels:
             found.append(
                 (
@@ -210,13 +248,13 @@ class SafetyClassifier(CommandResolver, CommandJudge):
                 )
             )
         fed = re.findall(r"(?<![<\d&])<\s*(?![<(])([^\s;|&<>()]+)", self._mask_quoted(text))
-        if any(reads_credentials(f) for f in fed):
+        if any(self._holds_credentials(f) for f in fed):
             found.append((RiskLevel.DANGEROUS, "feeds a file that holds credentials to a command"))
         return found
 
-    def explain(self, command: str) -> str:
+    def explain(self, command: str, cwd: str | None = None) -> str:
         """Human readable trace of how a command was resolved and scored."""
-        verdict = self.classify(command)
+        verdict = self.classify(command, cwd)
         lines = [
             f"command: {command}",
             f"verdict: {verdict.level.value}",

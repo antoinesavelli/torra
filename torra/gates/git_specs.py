@@ -426,6 +426,17 @@ def _shaped(sub: str, words: Sequence[str]) -> str | None:
     return READ_ONLY if names & _CONFIG_READS or plain_key else None
 
 
+def _discards_work(sub: str, words: Sequence[str], parsed: Parsed) -> bool:
+    """Whether a `checkout` or `switch` names files, whose uncommitted changes it throws away: `.`,
+    `--`, a path after a commit (`checkout HEAD f`), or one side of a merge (`--ours f`)."""
+    if sub not in ("checkout", "switch"):
+        return False
+    if "." in parsed.operands or "--" in words:
+        return True
+    sides = {"--ours", "--theirs"} & {name for name, _ in parsed.options}
+    return sub == "checkout" and (len(parsed.operands) > 1 or bool(sides))
+
+
 def _git(argv: Sequence[str]) -> str | None:
     """Reads run, a bounded write is CAUTION, and an option off its subcommand's spec asks (P5.7)."""
     at = _subcommand_at(argv)
@@ -440,9 +451,7 @@ def _git(argv: Sequence[str]) -> str | None:
         return READ_ONLY if parse(words, _READS[sub]) is not None else None
     if sub in _WRITES:
         parsed = parse(words, _WRITES[sub])
-        if parsed is None:
+        if parsed is None or _discards_work(sub, words, parsed):
             return None
-        if sub in ("checkout", "switch") and ("." in parsed.operands or "--" in words):
-            return None  # throws away uncommitted work
         return BOUNDED_WRITE
     return _shaped(sub, words)

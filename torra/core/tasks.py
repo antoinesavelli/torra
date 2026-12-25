@@ -437,9 +437,7 @@ class TaskSpec:
         # from the wrong directory.
         execute = runner or shell
         out: list[tuple[str, str, Callable[[], Any], bool]] = []
-        for raw in self.rollback:
-            if not isinstance(raw, dict) or not raw.get("run"):
-                continue
+        for raw in self._rollback_entries():
             command = str(raw["run"])
             out.append(
                 (
@@ -450,6 +448,15 @@ class TaskSpec:
                 )
             )
         return out
+
+    def _rollback_entries(self) -> list[dict[str, Any]]:
+        """The declared rollback entries that name a command to run."""
+        return [raw for raw in self.rollback if isinstance(raw, dict) and raw.get("run")]
+
+    def rollback_cwds(self) -> list[str | None]:
+        """The declared `cwd` of each entry `rollback_actions` returns, in the same order, so a
+        caller classifies each command in the directory it will run in (docs/INVARIANTS.md §2.98)."""
+        return [raw.get("cwd") for raw in self._rollback_entries()]
 
 
 #: Set only inside `shell_output_sink`'s `with` block, read only by `shell()`

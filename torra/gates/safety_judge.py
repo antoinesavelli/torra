@@ -2,15 +2,19 @@
 
 Depends on: torra.gates.safety_types (RiskLevel, ResolvedCommand), torra.gates.safety_tables
 (risk table, protected prefixes, install and source markers), torra.gates.known_programs (what torra
-can vouch for, and which writes name a `.git` path). `torra.gates.safety.SafetyClassifier` inherits `CommandJudge`.
+can vouch for, and which writes name a `.git` path), torra.gates.system_checks (what prints the
+environment), torra.gates.docker_checks (which docker commands only look). `torra.gates.safety.SafetyClassifier` inherits `CommandJudge`.
+A step's declared `cwd` is placed from the current directory only when it is relative and climbs out of it.
 """
 
 from __future__ import annotations
 
+import os
 import posixpath
 import re
 from collections.abc import Callable
 
+from .docker_checks import docker_looks
 from .known_programs import (
     BOUNDED_WRITE,
     PROTECTED_WRITE,
@@ -37,6 +41,7 @@ from .safety_tables import (
     UNTRUSTED_SOURCE_OPERAND,
 )
 from .safety_types import ResolvedCommand, RiskLevel
+from .system_checks import prints_environment
 
 __all__ = ["CommandJudge"]
 
@@ -44,9 +49,60 @@ __all__ = ["CommandJudge"]
 #: Why a write into a repository's `.git` asks (P5.8, plan O4).
 _GIT_DIR_WHY = "its config, hooks and gitfile choose what a later git command runs"
 
+_AS_ROOT = "runs as root or another user, and torra cannot tell that it only reads"
+
+_PRINTS_KEYS = "prints environment variables, which can hold keys"
+
+#: `-v SRC:DST` alone, glued to its value, or behind docker's own valueless letters (`-itv`).
+_SHORT_VOLUME = re.compile(r"-[ditqP]*v=?(.*)", re.S)
+#: The host path in a `--mount` value.
+_MOUNT_SOURCE = re.compile(r"[=,](?:source|src|device)=([^,]+)")
+
+
+def _bind_sources(argv: list[str], words: set[str]) -> list[str]:
+    """The host side of every mount on a docker line; `words` holds its long options as `--name=value`."""
+    found = [m for w in words if w.startswith("--mount=") for m in _MOUNT_SOURCE.findall(w)]
+    volumes = [w.split("=", 1)[1] for w in words if w.startswith("--volume=")]
+    for word, after in zip(argv, [*argv[1:], ""], strict=True):
+        if volume := _SHORT_VOLUME.fullmatch(word):
+            volumes.append(volume[1] or after)
+    return found + [v.split(":", 1)[0] for v in volumes if v]  # `system df -v` mounts nothing
+
 
 class CommandJudge:
     """Risk findings for resolved commands: protected paths, per-program rules, the regex backstop."""
+
+    #: The declared working directory of the step being classified, "" when it has none or one below
+    #: the current directory (docs/INVARIANTS.md §2.98). `SafetyClassifier.classify` sets it.
+    cwd: str = ""
+    #: The home directory's own path, so a `cwd` written as that path reads as `~`.
+    home: str = ""
+
+    def _declare_cwd(self, cwd: str | None) -> None:
+        """Take a step's `cwd` for the command about to be judged. A relative one that stays below
+        the current directory changes nothing: relative paths then mean what they always did. One
+        that climbs out (`..`) is placed from the current directory, where the runner starts."""
+        text = str(cwd or "").strip()
+        if not text.startswith(("/", "~", "$")):
+            text = posixpath.normpath(text or ".")
+            text = os.path.abspath(text) if text.startswith("..") else ""
+        home = self.home.rstrip("/")
+        under_home = bool(home) and (text == home or text.startswith(home + "/"))
+        self.cwd = "~" + text[len(home) :] if under_home else text
+
+    def _placed(self, path: str) -> str:
+        """`path` as the step reaches it: under its declared `cwd` when it is relative."""
+        relative = bool(self.cwd) and not path.startswith(("/", "~", "$"))
+        return posixpath.join(self.cwd, path) if relative else path
+
+    def _protected_here(self, path: str) -> bool:
+        """True when a path targets a system location worth protecting, as written or, when it is
+        relative, from the step's declared `cwd`."""
+        return self._protected(path) or self._protected(self._placed(path))
+
+    def _holds_credentials(self, path: str) -> bool:
+        """`reads_credentials` for a path as written, or as the step's declared `cwd` places it."""
+        return reads_credentials(path) or reads_credentials(self._placed(path))
 
     @staticmethod
     def _protected(path: str) -> bool:
@@ -59,8 +115,8 @@ class CommandJudge:
         )
 
     def protects(self, path: str) -> bool:
-        """Public form of `_protected`, for steps torra builds itself (a remote pull's local file)."""
-        return self._protected(path)
+        """Public form of `_protected_here`, for steps torra builds itself (a remote pull's local file)."""
+        return self._protected_here(path)
 
     @staticmethod
     def _looks_like_document_container(path: str) -> bool:
@@ -89,7 +145,7 @@ class CommandJudge:
         found: list[tuple[RiskLevel, str]] = []
         program, argv = rc.program, rc.argv
         flags, operands, chars = self._argv_shape(argv)
-        protected = any(self._protected(o) for o in operands)
+        protected = any(self._protected_here(o) for o in operands)
         overwrites_a_document = any(self._looks_like_document_container(o) for o in operands)
 
         attached = [  # `--file=PATH`; not a pattern (`--include=*.env`), which names no file
@@ -97,11 +153,13 @@ class CommandJudge:
             for f in flags
             if f.startswith("--") and not f.startswith(("--include", "--exclude", "--filter"))
         ]
-        if program not in METADATA_ONLY and any(reads_credentials(o) for o in operands + attached):
+        if program not in METADATA_ONLY and any(
+            self._holds_credentials(o) for o in operands + attached
+        ):
             found.append((RiskLevel.DANGEROUS, "touches a file that holds credentials"))
 
         if program in PROGRAM_RISK and not (
-            program in LISTING_TOOLS and trust(rc.argv, self._protected) == READ_ONLY
+            program in LISTING_TOOLS and trust(rc.argv, self._protected_here) == READ_ONLY
         ):
             level, why = PROGRAM_RISK[program]
             found.append((level, f"{why} via {program}"))
@@ -123,6 +181,7 @@ class CommandJudge:
             ),
             (program == "kill", lambda: self._judge_kill(argv)),
             (program == "tmux", lambda: self._judge_tmux(argv)),
+            (prints_environment(argv), lambda: [(RiskLevel.DANGEROUS, _PRINTS_KEYS)]),
             (program == "docker", lambda: self._judge_docker(argv)),
             (program in ("chmod", "chown"), lambda: self._judge_chmod_chown(program, protected)),
             (
@@ -144,6 +203,8 @@ class CommandJudge:
             if matched:
                 found += call()
         found = found or self._judge_by_trust(rc)
+        if rc.as_root and found and trust(argv, self._protected_here) != READ_ONLY:
+            found.append((RiskLevel.DANGEROUS, _AS_ROOT))
         if any(level == RiskLevel.CAUTION for level, _ in found) and writes_with_a_git_path(argv):
             found.append(
                 (RiskLevel.DANGEROUS, f"{program} writes with a .git path: {_GIT_DIR_WHY}")
@@ -152,7 +213,7 @@ class CommandJudge:
 
     def _judge_by_trust(self, rc: ResolvedCommand) -> list[tuple[RiskLevel, str]]:
         """No rule objected, so only a program torra can vouch for runs without a tick."""
-        verdict = trust(rc.argv, self._protected)
+        verdict = trust(rc.argv, self._protected_here)
         if verdict == READ_ONLY:
             return []
         if verdict == BOUNDED_WRITE:
@@ -414,17 +475,20 @@ class CommandJudge:
 
     @staticmethod
     def _judge_docker(argv: list[str]) -> list[tuple[RiskLevel, str]]:
-        words = set(argv[1:])
+        # `--pid host` is `--pid=host`: join a long option to the word after it.
+        words = set(argv[1:]) | {
+            f"{a}={b}" for a, b in zip(argv, argv[1:], strict=False) if a.startswith("--")
+        }
         if words & {"rm", "rmi", "kill", "prune"} or (
             "down" in words and words & {"-v", "--volumes"}
         ):
             return [(RiskLevel.DANGEROUS, "removes containers, images or volumes")]
-        if "--privileged" in words or words & {"--pid=host", "--cap-add=ALL"}:
+        if words & {"--privileged", "--privileged=true", "--pid=host", "--cap-add=ALL"}:
             return [(RiskLevel.DANGEROUS, "runs a container with host-level privileges")]
-        mounts = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a in ("-v", "--volume")]
-        mounts += [a.split("=", 1)[1] for a in argv if a.startswith("--volume=")]
-        if any(CommandJudge._protected(m.split(":", 1)[0]) for m in mounts):
+        if any(CommandJudge._protected(source) for source in _bind_sources(argv, words)):
             return [(RiskLevel.DANGEROUS, "mounts a system or home directory into a container")]
+        if docker_looks(argv) is None:
+            return [(RiskLevel.DANGEROUS, "a docker command torra cannot tell only looks")]
         return []
 
     @staticmethod

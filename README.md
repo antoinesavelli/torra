@@ -186,9 +186,9 @@ OpenRouter's full catalog isn't enumerated. Bare `/model` (or picking
 "(automatic routing)") clears the override back to routing's own choice.
 See **OpenRouter** below for the one built-in alternative to a local model.
 
-`/auto on` skips the manual Run click for a plan with zero steps needing
-confirmation -- a plan made entirely of SAFE/CAUTION steps runs the moment
-it's proposed instead of waiting for a click. It never changes what needs
+`/auto on` skips the manual Run click for a plan made entirely of SAFE
+(read-only) steps: it runs the moment it's proposed. A plan with a CAUTION
+step, which changes something, still waits for Run. It never changes what needs
 a tick in the first place: a DANGEROUS/CRITICAL step always waits for an
 explicit approval regardless of this setting. `/auto off` turns it back
 off (the default); bare `/auto` reports the current state without

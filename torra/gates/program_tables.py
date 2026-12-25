@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
+from .docker_checks import docker_looks
 from .git_specs import _git
 from .option_specs import (
     DATE,
@@ -189,6 +190,7 @@ PREDICATES: dict[str, Callable[[Sequence[str]], str | None]] = {
     "tar": _tar,
     "rsync": _rsync_checked,
     "git": _git,
+    "docker": docker_looks,
     "su": _su,
     "tree": allowing(TREE, tree_no_dash_operand),
     "sdiff": allowing(SDIFF),

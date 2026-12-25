@@ -2599,3 +2599,32 @@ async def test_auto_run_waits_for_a_click_when_the_plan_changes_something(tmp_pa
 
         assert not marker.exists(), "a writing plan must wait for the Run click"
         assert "auto-run skipped" in screen_text(app)
+
+
+@pytest.mark.asyncio
+async def test_a_step_card_shows_the_steps_cwd_and_asks(tmp_path: Path) -> None:
+    """docs/INVARIANTS.md §2.98: the operator sees where a step runs, and `touch x` in `/etc` is
+    judged there: it gets a tick box, where the same command with no `cwd` gets none."""
+    app = build(
+        tmp_path,
+        scripted(
+            plan_reply(
+                "t",
+                "create the file x",
+                [
+                    {"id": "w", "run": "touch x", "cwd": "/etc"},
+                    {"id": "p", "run": "touch x"},
+                ],
+            )
+        ),
+    )
+
+    async with app.run_test() as pilot:
+        app.query_one("#prompt", Input).value = "create the file x"
+        await pilot.press("enter")
+        await pilot.pause(0.4)
+
+        cards = list(app.query(StepCard))
+        assert len(cards) == 2, "plan did not render"
+        assert screen_text(app).count("in: /etc") == 1
+        assert [len(card.query(Checkbox)) for card in cards] == [1, 0]

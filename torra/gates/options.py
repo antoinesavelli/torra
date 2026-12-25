@@ -110,6 +110,17 @@ def parse(argv: Sequence[str], spec: OptionSpec) -> Parsed | None:
     return Parsed(tuple(options), tuple(operands))
 
 
+def subcommand_index(argv: Sequence[str], spec: OptionSpec) -> int | None:
+    """Where the subcommand is: the first word that is no option and no option's value, behind
+    options that all parse under `spec`. None when there is none, or an option before it is off."""
+    for at in range(1, len(argv)):
+        if not argv[at].startswith("-"):
+            head = parse(argv[:at], spec)
+            if head is not None and not head.operands:
+                return at
+    return None
+
+
 def _accepts(argv: Sequence[str], spec: OptionSpec, check: Callable[[Parsed], bool] | None) -> bool:
     """Whether `argv` parses under `spec` and `check` (when given) accepts the parse."""
     parsed = parse(argv, spec)

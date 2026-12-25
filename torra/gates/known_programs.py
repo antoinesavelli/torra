@@ -6,7 +6,7 @@ is KNOWN, so a program missing from them fails toward asking, never toward runni
 
 Depends on: torra.gates.program_tables (subcommand sets and per-program checks),
 torra.gates.program_checks (`_operands`, `_tar_paths`), torra.gates.program_basics (trust levels,
-`reads_credentials`), torra.gates.options (`parse`, `OptionSpec`), torra.gates.subcommand_specs
+`reads_credentials`), torra.gates.options (`parse`, `OptionSpec`, `subcommand_index`), torra.gates.subcommand_specs
 (how a program finds its subcommand).
 """
 
@@ -17,7 +17,7 @@ import re
 from collections.abc import Callable, Sequence
 
 from .git_specs import _subcommand_at
-from .options import OptionSpec, parse
+from .options import OptionSpec, parse, subcommand_index
 from .program_basics import (
     BOUNDED_WRITE,
     PROTECTED_WRITE,
@@ -102,17 +102,6 @@ def _program(argv0: str) -> str | None:
 _JOINS_WORDS = frozenset({"nft", "tmux"})
 
 
-def _sub_index(argv: Sequence[str], spec: OptionSpec) -> int | None:
-    """Where the subcommand is: the first word that is no option and no option's value, behind
-    options that all parse under `spec`. None when there is none, or an option before it is off."""
-    for at in range(1, len(argv)):
-        if not argv[at].startswith("-"):
-            head = parse(argv[:at], spec)
-            if head is not None and not head.operands:
-                return at
-    return None
-
-
 def _leads(argv: Sequence[str], at: int, lead: str) -> bool:
     """Whether the words before the subcommand suit how the program itself finds its subcommand.
     flatpak, snap, ollama, tmux... take the first word that is no flag, whatever an option before
@@ -149,7 +138,7 @@ def _by_subcommand(
 
     A write subcommand needs only the options before it on `spec` (a value option the spec does not
     know would make its value look like the subcommand); a read one needs the whole line on it."""
-    at = _sub_index(argv, spec)
+    at = subcommand_index(argv, spec)
     if _chained(program, argv) or (at is not None and not _leads(argv, at, lead)):
         return None
     if at is not None and argv[at] in write:
@@ -195,13 +184,29 @@ def _flag_value(tok: str, following: list[str]) -> list[str]:
     return [value] if eq and name in _LONG_DESTINATIONS else []
 
 
+#: `-t DIR` at the end of a cluster (`install -Dt DIR`): letters before it that take no value.
+_CLUSTERED_TARGET = re.compile(r"-[a-zA-Z]*?(?<![gmoS])t(.*)", re.S)
+
+
+def _clustered_target(tok: str, following: list[str]) -> list[str]:
+    """The directory behind a `-t` that shares its word with other short options."""
+    cluster = _CLUSTERED_TARGET.fullmatch(tok)
+    if cluster is None:
+        return []
+    return [cluster[1]] if cluster[1] else following
+
+
 def _flag_destinations(argv: Sequence[str]) -> list[str]:
-    """Values given to a destination flag: `-t dir`, `-d/dir`, `-C dir`, `--target-directory=dir`."""
-    return [
-        v
-        for i, tok in enumerate(argv[1:], start=1)
-        for v in _flag_value(tok, list(argv[i + 1 : i + 2]))
-    ]
+    """Values given to a destination flag: `-t dir`, `-d/dir`, `-C dir`, `--target-directory=dir`,
+    and for `install` and `ln` a clustered `-Dt dir`."""
+    clusters = _program(argv[0]) in ("install", "ln")
+    found = []
+    for i, tok in enumerate(argv[1:], start=1):
+        following = list(argv[i + 1 : i + 2])
+        found += _flag_value(tok, following) or (
+            _clustered_target(tok, following) if clusters else []
+        )
+    return found
 
 
 def _destinations(program: str, argv: Sequence[str]) -> list[str]:
