@@ -55,10 +55,10 @@ readlink realpath stat du df diff cmp md5sum sha1sum sha224sum sha256sum
 sha384sum sha512sum b2sum cksum jq seq yes sleep echo printf true false test [ [[ : pwd cd type
 which whereis umask export set unset read local declare shift exit return break continue
 wait alias id whoami groups who w last users logname tty uname arch nproc cal
-uptime free ps pgrep pidof pstree top htop vmstat iostat mpstat pidstat lsof lscpu lsblk lspci
+uptime free ps pgrep pidof pstree top htop vmstat iostat mpstat lsof lscpu lsblk lspci
 lsusb lsmod lshw lsattr getfacl getent locale getconf findmnt blkid netstat ping
 traceroute tracepath dig nslookup host whois modinfo apt-cache dpkg-query lsb_release aa-status
-xdg-user-dir fsstat lsns lvs pvs vgs acpi glxinfo fc-list upower
+fsstat lsns lvs pvs vgs acpi glxinfo fc-list upower
 """.split()
 )
 

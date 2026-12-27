@@ -174,6 +174,7 @@ class CommandJudge:
                 program in ("apt", "apt-get", "dnf", "pacman", "snap"),
                 lambda: self._judge_package_manager(argv),
             ),
+            (program in ("apt", "apt-get", "apt-cache"), lambda: self._judge_apt_config(argv)),
             (program in PACKAGE_INSTALLERS, lambda: self._judge_package_install(program, argv)),
             (
                 program in ("python", "python3", "perl", "ruby", "node"),
@@ -290,6 +291,19 @@ class CommandJudge:
             return [(RiskLevel.DANGEROUS, "an install that also removes a package (name-)")]
         if any(a in ("install", "upgrade", "update", "full-upgrade") for a in argv[1:]):
             return [(RiskLevel.CAUTION, "package change")]
+        return []
+
+    @staticmethod
+    def _judge_apt_config(argv: list[str]) -> list[tuple[RiskLevel, str]]:
+        """`-o NAME=VALUE` and `-c FILE` set any apt option, and several name a program apt runs
+        (`APT::Update::Pre-Invoke`, `Dir::Bin::dpkg`) or a file it writes, so no value is judged harmless.
+        A cluster is read up to the first letter that takes the rest as its value (`-tnoble-backports`)."""
+        if any(
+            re.match(r"-[^-tP=oc]*[oc]", word)
+            or word.partition("=")[0].lower() in ("--option", "--config-file")
+            for word in argv[1:]
+        ):
+            return [(RiskLevel.DANGEROUS, "sets an apt option, which can name a program to run")]
         return []
 
     @staticmethod

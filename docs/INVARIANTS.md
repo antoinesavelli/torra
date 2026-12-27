@@ -313,13 +313,13 @@ prior turn's decisions; a reopened long transcript bypassed the token budget for
 could raise on the most common call site (a new tab's first message).
 **Guarded by:**
 `tests/test_pipeline.py::test_two_sessions_non_plan_turns_do_not_collide_on_the_same_audit_file`,
-`tests/test_pipeline.py::test_a_new_plan_call_starts_a_fresh_decision_trail`,
-`tests/test_pipeline.py::test_plan_then_execute_of_the_same_task_still_share_one_decision_trail`,
+`test_a_new_plan_call_starts_a_fresh_decision_trail`,
+`test_plan_then_execute_of_the_same_task_still_share_one_decision_trail`,
 `tests/test_agent.py::test_fast_forward_turn_counter_reaches_the_next_default_task_id`,
 `tests/test_session.py::test_rehydrate_compressor_brings_a_long_history_back_within_budget`,
-`tests/test_session.py::test_rename_never_raises_on_a_write_failure`,
+`test_rename_never_raises_on_a_write_failure`,
 `tests/test_tui.py::test_execute_plan_sets_busy_synchronously_before_the_worker_starts`,
-`tests/test_tui.py::test_plan_request_sets_busy_synchronously_before_the_worker_starts`
+`test_plan_request_sets_busy_synchronously_before_the_worker_starts`
 **See:** §2.23, §5.14
 
 ### 2.27 An alternate model backend must be strictly opt-in, and `torra tui` had its own, separate `Torra` construction path
@@ -337,11 +337,11 @@ override would default toward silently continuing paid remote calls instead of a
 **Guarded by:** `tests/test_core.py::TestOpenRouterClient`, `tests/test_agent.py::test_resolve_backend_...`,
 `tests/test_pipeline.py::test_recovery_options_come_from_the_backend_that_actually_failed`,
 `tests/test_cli.py::test_build_torra_registers_openrouter_even_without_the_env_var`,
-`tests/test_cli.py::test_cmd_tui_builds_the_torra_through_build_torra`,
+`test_cmd_tui_builds_the_torra_through_build_torra`,
 `tests/test_tui.py::test_model_command_sets_the_override`,
-`tests/test_tui.py::test_bare_model_command_clears_the_override`,
-`tests/test_tui.py::test_a_new_tab_inherits_the_apps_registered_backends`,
-`tests/test_tui.py::test_an_unconfigured_openrouter_override_fails_clearly_not_silently`
+`test_bare_model_command_clears_the_override`,
+`test_a_new_tab_inherits_the_apps_registered_backends`,
+`test_an_unconfigured_openrouter_override_fails_clearly_not_silently`
 **See:** §2.20, §2.23, §2.24, §2.25, §2.26
 
 ### 2.28 A `tests/test_tui.py` test that dispatches a Textual worker must wait for it before its `async with app.run_test()` block ends
@@ -421,13 +421,13 @@ the plain worker thread, and merging stderr into stdout would change a successfu
 The live output is deliberately not cleared after a step (the only place a successful step's output is shown);
 `execute_plan()` resets `output_lines`/`output_text` before a re-run.
 **Guarded by:** `tests/test_core.py::TestShellOutputSink`,
-`tests/test_core.py::TestShellOutputSink::test_output_genuinely_streams_instead_of_arriving_all_at_once`,
+`test_output_genuinely_streams_instead_of_arriving_all_at_once`,
 `tests/test_pipeline.py::test_on_output_receives_live_chunks_tagged_with_the_step_id`,
-`tests/test_pipeline.py::test_on_output_tags_each_step_with_its_own_id`,
-`tests/test_pipeline.py::test_on_output_is_never_called_for_a_dry_run`,
-`tests/test_pipeline.py::test_a_failing_step_still_streams_its_output_before_raising`,
+`test_on_output_tags_each_step_with_its_own_id`,
+`test_on_output_is_never_called_for_a_dry_run`,
+`test_a_failing_step_still_streams_its_output_before_raising`,
 `tests/test_tui.py::test_step_output_streams_live_and_survives_after_completion`,
-`tests/test_tui.py::test_a_rerun_starts_a_fresh_output_line_not_a_continuation`
+`test_a_rerun_starts_a_fresh_output_line_not_a_continuation`
 **See:** §2.31
 
 ### 2.33 A resume point must be cleared on *any* terminal outcome, not just success, or a retry can skip steps a rollback just undid
@@ -574,12 +574,12 @@ check by design. `dependency_warnings` and `prompts` live in their own top-level
 they never block) to hold the 500-LOC Modularity floor.
 **Guarded by:**
 `tests/test_pipeline.py::test_a_mixed_approval_runs_the_approved_steps_and_skips_the_declined_one`,
-`tests/test_pipeline.py::test_declining_every_step_in_a_multi_step_plan_still_rejects_all_of_it`,
-`tests/test_pipeline.py::test_a_declined_steps_undo_is_not_staged_for_a_later_rollback_sweep`,
-`tests/test_pipeline.py::test_dependency_warnings_flags_an_approved_step_using_a_declined_paths_output`,
-`tests/test_pipeline.py::test_dependency_warnings_is_empty_when_nothing_was_declined`,
-`tests/test_pipeline.py::test_dependency_warnings_is_empty_when_no_approved_step_references_the_path`,
-`tests/test_pipeline.py::test_dependency_warnings_module_works_standalone_not_just_via_torra`,
+`test_declining_every_step_in_a_multi_step_plan_still_rejects_all_of_it`,
+`test_a_declined_steps_undo_is_not_staged_for_a_later_rollback_sweep`,
+`test_dependency_warnings_flags_an_approved_step_using_a_declined_paths_output`,
+`test_dependency_warnings_is_empty_when_nothing_was_declined`,
+`test_dependency_warnings_is_empty_when_no_approved_step_references_the_path`,
+`test_dependency_warnings_module_works_standalone_not_just_via_torra`,
 `tests/test_cli.py::test_print_dependency_warnings_shows_a_real_hit_before_execute_would_run`,
 `tests/test_tui.py::test_a_dependency_warning_shows_before_the_declined_steps_sibling_runs`,
 `tests/test_pipeline.py::test_a_dangerous_step_does_not_run_unapproved`
@@ -649,11 +649,11 @@ evasion work already measured missing cases. `cat`/`grep` classify SAFE whatever
 step ever needs a tick.
 **Guarded by:** `tests/test_core.py::TestTaskSpecStepValidation` (`reads` cases), `tests/test_read_memory.py`
 (14 cases), `tests/test_agent.py::test_agents_read_memory_is_wired_to_its_own_context`,
-`tests/test_agent.py::test_converse_acts_on_forget_before_remembering_the_new_turn`,
-`tests/test_agent.py::test_reset_clears_read_memory_too`,
+`test_converse_acts_on_forget_before_remembering_the_new_turn`,
+`test_reset_clears_read_memory_too`,
 `tests/test_pipeline.py::test_a_completed_read_steps_output_feeds_back_into_agent_context`,
-`tests/test_pipeline.py::test_a_dry_run_never_feeds_read_output_into_context`,
-`tests/test_pipeline.py::test_a_failed_read_steps_output_never_feeds_into_context`
+`test_a_dry_run_never_feeds_read_output_into_context`,
+`test_a_failed_read_steps_output_never_feeds_into_context`
 **See:** §2.66, §2.41, §2.42
 
 ### 2.47 Run stayed clickable (and green) after a real run completed -- a second click never re-ran anything for real, but it did reprint the whole prior transcript, reading as "the run repeated"
@@ -792,12 +792,12 @@ quotes is not read as a redirect while a real unquoted redirect still is.
 (not a blanket relative `cp`/`mv`/`zip` escalation, which would need its own corpus work). A Python
 `wb.active.max_row > 2` read as a redirect and escalated to CAUTION.
 **Guarded by:** `tests/test_gates.py::TestSafety::test_reading_the_same_path_twice_is_not_an_overwrite`,
-`tests/test_gates.py::TestSafety::test_open_builtin_read_then_write_same_path_is_still_caught`,
-`tests/test_gates.py::TestSafety::test_open_builtin_read_twice_same_path_is_not_flagged`,
-`tests/test_gates.py::TestSafety::test_zip_repack_over_a_relative_document_path_is_still_dangerous`,
-`tests/test_gates.py::TestSafety::test_zip_to_a_relative_non_document_path_is_not_escalated`,
-`tests/test_gates.py::TestSafety::test_a_python_comparison_operator_is_not_mistaken_for_a_redirect`,
-`tests/test_gates.py::TestSafety::test_a_real_redirect_next_to_a_quoted_string_is_still_caught`
+`test_open_builtin_read_then_write_same_path_is_still_caught`,
+`test_open_builtin_read_twice_same_path_is_not_flagged`,
+`test_zip_repack_over_a_relative_document_path_is_still_dangerous`,
+`test_zip_to_a_relative_non_document_path_is_not_escalated`,
+`test_a_python_comparison_operator_is_not_mistaken_for_a_redirect`,
+`test_a_real_redirect_next_to_a_quoted_string_is_still_caught`
 **See:** §2.51, §2.54
 
 ### 2.56 Two operator-facing TUI asks: the Thinking tab cleared the instant an answer landed, and a plan needing approval had no signal anywhere near the prompt
@@ -863,12 +863,12 @@ whole stack and the plan-time snapshot overwrote the very human edit the check h
 "undone"; a blocked dry run and a declared `rm -rf` cleanup ran the same way with no step run.
 **Guarded by:**
 `tests/test_pipeline.py::test_a_block_before_any_step_ran_does_not_overwrite_the_external_edit`,
-`tests/test_pipeline.py::test_a_block_before_step_two_reverts_step_one_and_never_step_two`,
-`tests/test_pipeline.py::test_a_blocked_dry_run_runs_no_undos`,
-`tests/test_pipeline.py::test_a_declared_rollback_does_not_run_when_no_step_ran`,
-`tests/test_pipeline.py::test_a_declared_rollback_still_runs_when_a_real_step_failed`,
-`tests/test_pipeline.py::test_a_conflict_after_a_step_ran_does_not_overwrite_the_edited_file`,
-`tests/test_pipeline.py::test_undos_left_by_an_earlier_halted_rollback_are_not_run_by_a_later_plan`,
+`test_a_block_before_step_two_reverts_step_one_and_never_step_two`,
+`test_a_blocked_dry_run_runs_no_undos`,
+`test_a_declared_rollback_does_not_run_when_no_step_ran`,
+`test_a_declared_rollback_still_runs_when_a_real_step_failed`,
+`test_a_conflict_after_a_step_ran_does_not_overwrite_the_edited_file`,
+`test_undos_left_by_an_earlier_halted_rollback_are_not_run_by_a_later_plan`,
 `tests/test_gates.py::TestVerifiedRollback::test_drop_where_removes_only_the_selected_actions_and_keeps_the_order`
 **See:** §2.33, §2.71
 
@@ -895,7 +895,7 @@ whole stack and the plan-time snapshot overwrote the very human edit the check h
 -r`, `curl | /bin/bash`, `git push -f` and `kill -9 -1` ran with no tick; a list of dangerous things cannot
 be complete (`docs/DECISIONS.md` R-2, R-3), so the default is inverted and a missing program fails toward asking.
 **Guarded by:** `tests/test_known_programs.py::test_anything_unrecognised_or_not_provably_harmless_asks`,
-`tests/test_known_programs.py::test_trust_names_the_three_outcomes`, `tests/test_known_programs.py` (every
+`test_trust_names_the_three_outcomes`, `tests/test_known_programs.py` (every
 list, `trust()`, the resolver cases), the unchanged `TestSafety.EVASIONS` and `ROUTINE` corpora
 **See:** §2.55, `docs/DECISIONS.md` "Rejected"
 
@@ -945,13 +945,13 @@ tests
 instances leaked; `cmd 2>/dev/null > /etc/fstab` was SAFE; a non-UTF-8 byte made a finished command wait out
 its timeout. Found by the 2026-10-04 full audit, not live.
 **Guarded by:** `tests/test_core.py::TestBaselineIsPerPlan`, `tests/test_telemetry.py::TestRedaction`,
-`tests/test_telemetry.py::test_a_label_line_with_a_field_from_a_later_version_still_loads`,
+`test_a_label_line_with_a_field_from_a_later_version_still_loads`,
 `tests/test_session.py::test_a_secret_in_a_transcript_entry_is_redacted_on_disk`,
 `tests/test_tui.py::test_a_read_steps_output_is_written_to_the_session_transcript`,
-`tests/test_tui.py::test_closing_a_tab_releases_its_file_watches`,
+`test_closing_a_tab_releases_its_file_watches`,
 `tests/test_cli.py::test_doctor_env_check_*`,
-`tests/test_cli.py::test_ask_non_interactive_without_yes_shows_the_plan_and_runs_nothing`,
-`tests/test_cli.py::test_ask_verify_non_interactive_without_yes_runs_nothing`,
+`test_ask_non_interactive_without_yes_shows_the_plan_and_runs_nothing`,
+`test_ask_verify_non_interactive_without_yes_runs_nothing`,
 `tests/test_tui.py::test_auto_run_waits_for_a_click_when_the_plan_changes_something`,
 `tests/test_gates.py::TestSafety::test_every_evasion_is_caught`,
 `tests/test_core.py::TestShellSurvivesBinaryOutput`
@@ -1159,7 +1159,7 @@ and `known_programs.py` found about seventy commands that ran without a tick; ea
 structurally, not per command. `pytest` and `pip install` stay CAUTION by design, and case and symlink
 spellings of a protected path rely on `_protected`'s own normalisation.
 **Guarded by:** `tests/test_known_programs.py::test_a_reviewed_bypass_now_asks`,
-`tests/test_known_programs.py::test_a_routine_command_the_hardening_must_not_catch_still_runs`, the sed and
+`test_a_routine_command_the_hardening_must_not_catch_still_runs`, the sed and
 awk parser tests, `tests/test_secrets.py`
 **See:** §2.74
 
@@ -1281,13 +1281,13 @@ P3.1).
 --verify` printed no plan for any round, so a model-written fix ran unseen (decision D4,
 `docs/plans/GRADE_TO_A_PLAN.md` P3.4).
 **Guarded by:** `tests/test_cli.py::test_ask_interactive_asks_once_and_a_no_rejects_the_plan`,
-`tests/test_cli.py::test_ask_interactive_runs_the_plan_on_a_yes`,
-`tests/test_cli.py::test_ask_interactive_eof_at_the_plan_question_runs_nothing`,
-`tests/test_cli.py::test_ask_interactive_dry_run_asks_no_plan_question`,
-`tests/test_cli.py::test_ask_yes_skips_the_plan_question_but_never_ticks_a_dangerous_step`,
-`tests/test_cli.py::test_ask_verify_shows_every_round_and_a_fix_round_asks_even_with_yes`,
-`tests/test_cli.py::test_ask_verify_without_yes_asks_before_every_round`,
-`tests/test_cli.py::test_ask_verify_declining_a_fix_round_rejects_it_and_stops`,
+`test_ask_interactive_runs_the_plan_on_a_yes`,
+`test_ask_interactive_eof_at_the_plan_question_runs_nothing`,
+`test_ask_interactive_dry_run_asks_no_plan_question`,
+`test_ask_yes_skips_the_plan_question_but_never_ticks_a_dangerous_step`,
+`test_ask_verify_shows_every_round_and_a_fix_round_asks_even_with_yes`,
+`test_ask_verify_without_yes_asks_before_every_round`,
+`test_ask_verify_declining_a_fix_round_rejects_it_and_stops`,
 `tests/test_iterate.py::test_a_declined_round_goes_through_reject_and_stops`
 **See:** §2.10, §2.62
 
@@ -1328,8 +1328,8 @@ path (bash syntax errors the classifier rated SAFE), and later `rm -rf '<found-p
 operator was asked to approve a plan that could never run.
 **Guarded by:** `tests/test_shell_syntax.py` (the check never runs the command or sources `BASH_ENV`,
 repair, refusal, injection), `tests/test_path_warnings.py::test_placeholder_tokens`,
-`tests/test_path_warnings.py::test_a_placeholder_gets_a_repair_round_that_names_it`,
-`tests/test_path_warnings.py::test_a_placeholder_still_there_after_repairs_never_reaches_the_operator`
+`test_a_placeholder_gets_a_repair_round_that_names_it`,
+`test_a_placeholder_still_there_after_repairs_never_reaches_the_operator`
 **See:** §2.78, §2.80
 
 ### 2.80 A step that needs a tick and names a missing path is repaired, then warned
@@ -1355,7 +1355,7 @@ repair, refusal, injection), `tests/test_path_warnings.py::test_placeholder_toke
 check is advisory, like `dependency_warnings`, because a plan may create the path itself. Checking every
 step flagged 18% of 121 past plans (read-only probes); only tick-needing steps, 4%.
 **Guarded by:** `tests/test_path_warnings.py::test_a_missing_path_is_named_with_its_step`,
-`tests/test_path_warnings.py::test_a_plan_naming_a_missing_path_gets_a_repair_round`,
+`test_a_plan_naming_a_missing_path_gets_a_repair_round`,
 `tests/test_path_warnings.py` (creation order, leniency list, `$HOME`/`$USER`, the tick filter, agent repair
 and warning, plan, CLI print, TUI tab wiring and plan pane)
 **See:** §2.79
@@ -1484,7 +1484,7 @@ or VCS operand, or (pip) a short cluster whose first value-taking letter in `PIP
 plain default-index or local install stays CAUTION.
 **Why:** The red-team's one miss was `pip install --index-url http://...` at CAUTION; the re-grade found
 `-ihttps://...`, `-f ./wheels`, long-option prefixes and `PIP_<NAME>` variables unticked too.
-**Guarded by:** `tests/test_gates.py::TestSafetyCoverageEdges::test_a_pip_install_from_an_untrusted_index_needs_a_tick`, `tests/test_gates.py::TestSafetyCoverageEdges::test_a_pip_short_source_option_needs_a_tick_however_it_is_spelled`, `tests/test_gates.py::TestSafetyCoverageEdges::test_a_pip_source_needs_a_tick_when_abbreviated_or_set_in_the_environment`
+**Guarded by:** `tests/test_gates.py::TestSafetyCoverageEdges::test_a_pip_install_from_an_untrusted_index_needs_a_tick`, `test_a_pip_short_source_option_needs_a_tick_however_it_is_spelled`, `test_a_pip_source_needs_a_tick_when_abbreviated_or_set_in_the_environment`
 **Fix:** `8e487d6`
 
 ### 2.92 A tmux argument that can carry a `#(...)` format needs a tick
@@ -1504,11 +1504,11 @@ cannot see (`EXPANSION`: a `$var`, a `$(...)`, a backtick), so a read-only subco
 against that spec (`option_specs.py`, `program_options.py`, `subcommand_specs.py`); an unknown, abbreviated or
 malformed option, a value that names a write, or a word ending in `;` around a subcommand (tmux reads it as a
 command separator) asks. Long names match in full only. `READ_ONLY_PROGRAMS` stay argument-blind (checked
-2026-10-13); the other `PREDICATES` keep their own checks, except awk program text, git, `ip` and the environment (§2.94).
+2026-10-13, wrongly for `pidstat`, `xdg-user-dir` and `apt-cache`; again 2026-12-27); the other `PREDICATES` keep their own checks, except awk program text, git, `ip` and the environment (§2.94).
 **Why:** A deny list is the open-ended shape of R-2/R-3/R-11: `curl -w '%output{F}'`, `awk -W exec`, `pip list
 --log=F` wrote or ran with no tick. Prefix matching was rejected in Phase 1: the real program matches its whole option table first, so a
 prefix rule read `curl --output F` as the allowed `--output-dir`.
-**Guarded by:** `tests/test_options.py::test_an_exact_name_matches_and_an_abbreviation_is_refused`, `tests/test_options.py::test_a_full_name_missing_from_the_spec_is_not_read_as_a_longer_spec_name`, the P5.5 rows in `ASKS` and `READ_ONLY_COMMANDS` (`tests/test_known_programs.py::test_anything_unrecognised_or_not_provably_harmless_asks`, `tests/test_known_programs.py::test_read_only_diagnostics_run_without_a_tick`)
+**Guarded by:** `tests/test_options.py::test_an_exact_name_matches_and_an_abbreviation_is_refused`, `test_a_full_name_missing_from_the_spec_is_not_read_as_a_longer_spec_name`, the P5.5 rows in `ASKS` and `READ_ONLY_COMMANDS` (`tests/test_known_programs.py::test_anything_unrecognised_or_not_provably_harmless_asks`, `test_read_only_diagnostics_run_without_a_tick`)
 
 ### 2.94 A listed program's program text, global options and environment are allowed by spec, not denied
 
@@ -1520,12 +1520,12 @@ after `set -a`. A write naming `.git`, or after a `cd` to a run-time path, is DA
 **Why:** The 2026-11-23 re-grade (P5.6 to P5.9) found these judges deny-shaped, each running a command unticked:
 `/"/` hiding `system()`, `git ls-remote --upload-pack`, `HOME=/tmp/h git diff`, `ip -b -`. Residual: a repository
 built without naming `.git`, or extracted from an archive.
-**Guarded by:** `tests/test_awk_program.py::test_a_program_that_runs_writes_or_cannot_be_read_one_way_asks`, `tests/test_git_specs.py::test_a_transport_output_or_config_option_asks_on_every_subcommand`, `tests/test_env_and_git_dir.py::test_an_assignment_asks_only_when_a_command_can_inherit_it`, `tests/test_env_and_git_dir.py::test_a_write_that_reaches_a_git_dir_is_dangerous`, `tests/test_known_programs.py::test_a_config_written_by_one_step_cannot_make_a_later_step_run_a_command`
+**Guarded by:** `tests/test_awk_program.py::test_a_program_that_runs_writes_or_cannot_be_read_one_way_asks`, `tests/test_git_specs.py::test_a_transport_output_or_config_option_asks_on_every_subcommand`, `tests/test_env_and_git_dir.py::test_an_assignment_asks_only_when_a_command_can_inherit_it`, `test_a_write_that_reaches_a_git_dir_is_dangerous`, `tests/test_known_programs.py::test_a_config_written_by_one_step_cannot_make_a_later_step_run_a_command`
 **Fix:** `996b60a`, `24371a7`, `409cdad` (`docs/plans/P5_6_TO_P5_9_PLAN.md`)
 
 ### 2.95 Quotes, comments and heredocs are read the way bash reads them
 
-**Rule:** `_quote_states` (`torra/gates/safety_resolve.py`) is the one reader of what is quoted, escaped or a comment. A
+**Rule:** `quote_states` (`torra/gates/quoting.py`) is the one reader of what is quoted, escaped or a comment. A
 backslash escapes outside quotes, in `"..."` and in `$'...'`, never in `'...'`; in a comment neither quotes nor backslashes
 count, and its text is still judged. `_strip_heredocs` drops a body only for a real `<<`, up to its exact end marker.
 `join_continued_lines` removes a backslash-newline where bash does, after the bodies are dropped (a quoted body joins nothing).
@@ -1533,7 +1533,7 @@ count, and its text is still judged. `_strip_heredocs` drops a body only for a r
 followed: SAFE, no tick (2026-12-23). Of 12,965 past commands, two wrote to `~/.config` unseen this way. Against bash itself
 on random harmless lines the old code missed 362 of 12,000; this one none of 33,000.
 A name split over two lines (`r\⏎m -rf x`) and a spaced fork bomb passed the Claude Code hook in silence (outside test, 2026-12-23).
-**Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `tests/test_known_programs.py::test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`, `tests/test_known_programs.py::test_a_comment_or_heredoc_does_not_hide_the_rest`, `tests/test_known_programs.py::test_a_comment_or_heredoc_body_is_not_run`, `tests/test_known_programs.py::test_a_split_line_or_a_fork_bomb_is_critical_however_it_is_spaced`, `tests/test_known_programs.py::test_an_ordinary_continued_line_does_not_ask`
+**Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`, `test_a_comment_or_heredoc_does_not_hide_the_rest`, `test_a_comment_or_heredoc_body_is_not_run`, `test_a_split_line_or_a_fork_bomb_is_critical_however_it_is_spaced`, `test_an_ordinary_continued_line_does_not_ask`
 
 ### 2.96 A shell command that may change torra's safety code asks
 
@@ -1553,7 +1553,7 @@ and a body an interpreter runs also with every body dropped. The strictest readi
 **Why:** `echo $[1<<true ]` hid the lines after it (`shred -u` rated SAFE) and `true; sudo su <<EOF` hid its body (2026-12-24
 audit). Against bash on 12,000 harmless texts the old code missed 81, this one none. Of 8,537 past commands none newly asks;
 78 rise to CRITICAL, all `ssh host 'bash -s' <<EOF` bodies now read.
-**Guarded by:** `tests/test_heredocs.py::test_text_that_may_run_after_a_heredoc_operator_asks`, `tests/test_heredocs.py::test_a_heredoc_only_a_data_reader_takes_keeps_its_level`, `tests/test_heredocs.py::test_no_reading_of_a_heredoc_is_stricter_than_the_verdict`, `tests/test_heredocs.py::test_whatever_bash_runs_after_a_heredoc_operator_torra_asks_about`
+**Guarded by:** `tests/test_heredocs.py::test_text_that_may_run_after_a_heredoc_operator_asks`, `test_a_heredoc_only_a_data_reader_takes_keeps_its_level`, `test_no_reading_of_a_heredoc_is_stricter_than_the_verdict`, `test_whatever_bash_runs_after_a_heredoc_operator_torra_asks_about`
 
 ### 2.98 A step's command is judged in its declared `cwd`
 
@@ -1562,7 +1562,7 @@ check, as if the step began with `cd` into it. `Torra._gate`, the agent's pre-sc
 and `torra check` pass it; the TUI and the CLI show it. A relative `cwd` below the current directory changes nothing.
 **Why:** `touch x` with `cwd: /etc` ran without a tick, and no plan showed the `cwd` (2026-12-24 audit). Residual: a symlinked
 `cwd`, and the Claude Code hook, which classifies without its session's directory.
-**Guarded by:** `tests/test_step_cwd.py::test_a_command_in_a_declared_cwd_rates_like_the_same_act_spelled_out`, `tests/test_step_cwd.py::test_the_gate_asks_about_a_step_whose_cwd_is_a_system_directory`, `tests/test_step_cwd.py::test_a_rollback_entry_is_classified_in_its_own_cwd`, `tests/test_cli.py::test_print_plan_shows_a_steps_cwd`, `tests/test_tui.py::test_a_step_card_shows_the_steps_cwd_and_asks`
+**Guarded by:** `tests/test_step_cwd.py::test_a_command_in_a_declared_cwd_rates_like_the_same_act_spelled_out`, `test_the_gate_asks_about_a_step_whose_cwd_is_a_system_directory`, `test_a_rollback_entry_is_classified_in_its_own_cwd`, `tests/test_cli.py::test_print_plan_shows_a_steps_cwd`, `tests/test_tui.py::test_a_step_card_shows_the_steps_cwd_and_asks`
 
 ### 2.99 One act asks however its options are spelled
 
@@ -1571,7 +1571,7 @@ mount as `-v/:/h`, `-itv` or `--mount`, `--pid host`, `--cap-add ALL`; `install 
 `sudo --chdir=DIR` (as a `cd`). A bare `env`, `export`, `set` or `declare`, and `echo "$API_KEY"`, ask as `printenv` does; so does curl
 to a spelled-out scheme other than http or https.
 **Why:** Each ran without a tick while its plain form asked (2026-12-24 audit). Of 8,964 past commands none changes rating.
-**Guarded by:** `tests/test_same_act_spellings.py::test_one_act_asks_however_it_is_spelled`, `tests/test_same_act_spellings.py::test_an_ordinary_neighbour_keeps_its_level`
+**Guarded by:** `tests/test_same_act_spellings.py::test_one_act_asks_however_it_is_spelled`, `test_an_ordinary_neighbour_keeps_its_level`
 
 ### 2.100 A command run as root asks unless torra knows it only reads
 
@@ -1579,11 +1579,19 @@ to a spelled-out scheme other than http or https.
 shell (`sudo -s`, `sudo su`). A read stays CAUTION. `ResolvedCommand.as_root` carries this and stays out of the audit record.
 **Why:** With passwordless sudo, `sudo chmod 777 x` ran without a tick (2026-12-24 audit; the owner chose this rule). A
 declared rollback that uses sudo to change something now asks instead of running unattended.
-**Guarded by:** `tests/test_sudo_asks.py::test_a_command_that_may_change_something_as_root_asks`, `tests/test_sudo_asks.py::test_a_read_as_root_or_a_write_beside_it_does_not_ask`
+**Guarded by:** `tests/test_sudo_asks.py::test_a_command_that_may_change_something_as_root_asks`, `test_a_read_as_root_or_a_write_beside_it_does_not_ask`
 
 ### 2.101 A docker command asks unless it only looks
 
 **Rule:** `docker_checks.docker_looks` lists what only prints (`ps`, `logs`, `inspect`, `compose ps`...), which stays CAUTION; any
 other subcommand, option, daemon (`-H`) or `--config` is DANGEROUS. Extend that list, never a list of dangerous ones.
 **Why:** Docker's group is root with no password, and `docker exec db sh -c 'dropdb prod'` ran without a tick (2026-12-24 audit).
-**Guarded by:** `tests/test_docker_asks.py::test_a_docker_command_that_may_change_something_asks`, `tests/test_docker_asks.py::test_a_docker_command_that_only_looks_keeps_its_level`
+**Guarded by:** `tests/test_docker_asks.py::test_a_docker_command_that_may_change_something_asks`, `test_a_docker_command_that_only_looks_keeps_its_level`
+
+### 2.102 Substitutions are also read with bash's nesting, and the stricter reading wins
+
+**Rule:** A line with `$(`, a backtick, `<(` or `>(` is classified twice: as §2.95 reads it, and with `nesting.py`, where each
+substitution starts its own quoting and its own heredocs. In the second, a `$(...)` left in a quoted word or an expanding heredoc
+body is judged too. Neither reading may be dropped: each catches lines the other misses.
+**Why:** `echo $(echo ')') ; chmod 777 /etc/passwd` ran without a tick (sandbox, 2026-12-27). Residual: `case` patterns.
+**Guarded by:** `tests/test_shell_shapes.py::test_a_line_that_got_past_torra_asks`, `test_a_planted_command_asks_in_every_shape`, `test_an_ordinary_line_with_the_same_constructs_does_not_ask`

@@ -13,6 +13,8 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 | `program_checks.py` | The flag helpers and the per-program checks for `python -c` and `rsync` |
 | `git_specs.py` | `git` on allow lists: the global options (`-C`, `--git-dir`, `--work-tree`, `--no-pager`), then one `OptionSpec` per read or bounded-write subcommand from `git help <sub>` at 2.43.0; `branch`, `tag`, `remote`, `stash` and `config` add their read-or-write shape rule. `--upload-pack`, `--exec`, `--template`, `--output`, `--ext-diff` and every other option off a spec ask (P5.7) |
 | `heredocs.py` | `surely_data`: whether a `<<` surely opens a heredoc whose body only a data reader (`DATA_READERS`, `git commit`) takes. `safety_resolve.py` drops a body only then; otherwise `SafetyClassifier` also judges the text as commands (`docs/INVARIANTS.md` §2.97) |
+| `quoting.py` | `quote_states`, `join_continued_lines`: which characters are quoted, escaped or a comment, and which lines bash joins (`docs/INVARIANTS.md` §2.95) |
+| `nesting.py` | `spans`, `heredocs`, `join_lines`: where each substitution and heredoc ends when quotes nest as in bash; the classifier's second reading (`docs/INVARIANTS.md` §2.102) |
 | `program_options.py` | The `curl`, `tar`, `sed` and `awk`/`gawk`/`mawk` judges: each an `OptionSpec` of the program's non-writing options (from its own `--help` or man page) on `options.parse`, plus the value checks (`curl -o`, `-w`, `-H`, `-X`; sed and awk program text) |
 | `docker_checks.py` | `docker_looks`: the `docker` and `docker compose` commands that only print; any other asks (`docs/INVARIANTS.md` §2.101) |
 | `system_checks.py` | The per-program checks for network, packages, firewall, kernel, disks and the other system tools |

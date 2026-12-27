@@ -2,9 +2,9 @@
 
 Depends on: torra.gates.safety_types (ResolvedCommand), torra.gates.safety_tables (wrappers,
 interpreters, risky, safe and shell variables), torra.gates.assignments (which variables a call
-assigns or exports), torra.gates.heredocs (whether a heredoc body is surely data). The environment a
-step inherits is injected (`environ`), the process's own
-by default.
+assigns or exports), torra.gates.heredocs (whether a heredoc body is surely data), torra.gates.quoting
+and torra.gates.nesting (the two readings of what is quoted). The environment a step inherits is
+injected (`environ`), the process's own by default.
 `torra.gates.safety.SafetyClassifier` inherits `CommandResolver`.
 """
 
@@ -16,10 +16,11 @@ import re
 import shlex
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from typing import NamedTuple
 
 from .assignments import UNSEEN, assigned_names, exported_names
 from .heredocs import outside, surely_data
+from .nesting import heredocs, join_lines, spans
+from .quoting import join_continued_lines, quote_states
 from .safety_tables import (
     CONTROL_PREFIXES,
     HEREDOC_OPEN,
@@ -33,7 +34,7 @@ from .safety_tables import (
 )
 from .safety_types import ResolvedCommand
 
-__all__ = ["CommandResolver", "join_continued_lines"]
+__all__ = ["CommandResolver"]
 
 #: The `env_risks` entry for `set -k`: every `NAME=value` argument becomes an assignment.
 KEYWORD_MODE = "every NAME=value argument (set -k)"
@@ -66,69 +67,6 @@ def _opens_a_root_shell(popped: Sequence[str]) -> bool:
     )
 
 
-class _Char(NamedTuple):
-    """How bash reads one character: plain is neither quoted nor escaped."""
-
-    quoted: bool
-    plain: bool
-    comment: bool
-    literal: bool  # single-quoted, escaped or in a comment: a `$(` or backtick here runs nothing
-
-
-def _quote_states(text: str) -> list[_Char]:
-    """Each character of `text` as bash reads it (docs/INVARIANTS.md §2.95).
-
-    A backslash escapes the next character outside quotes, in `"..."` and in `$'...'`, but it is an ordinary
-    character in `'...'`: `echo '\\' > /etc/passwd` closes its quote and writes. In a comment neither quotes nor
-    backslashes count, so `# don't` cannot hide the next line. Its text stays plain: it is still judged."""
-    states: list[_Char] = []
-    quote = ""
-    escaped = comment = in_backticks = False
-    dollar = False  # an unpaired plain `$` just before: `$'` opens an ANSI-C quote, `$$'` does not
-    word_start = True  # a `#` here opens a comment
-    for ch in text:
-        if comment and (ch == "\n" or (ch == "`" and in_backticks)):
-            comment = False
-        comment = comment or (ch == "#" and word_start and not (quote or escaped))
-        if comment:
-            states.append(_Char(False, True, True, True))
-            continue
-        plain = not (quote or escaped or ch in "\\'\"")
-        states.append(_Char(bool(quote), plain, False, escaped or quote[-1:] == "'"))
-        opens_ansi_c = dollar and ch == "'"
-        dollar = ch == "$" and plain and not dollar
-        if plain:
-            word_start = ch in " \t\n;|&()<>`"
-            in_backticks ^= ch == "`"
-        elif not (ch == "\\" and not quote and not escaped) and not (escaped and ch == "\n"):
-            word_start = False  # an escaped newline joins the lines, so it leaves this unchanged
-        if escaped:
-            escaped = False
-        elif ch == "\\" and quote != "'":
-            escaped = True
-        elif quote:
-            if ch == quote[-1]:
-                quote = ""
-        elif ch in ("'", '"'):
-            quote = "$'" if opens_ansi_c else ch
-    return states
-
-
-def join_continued_lines(text: str) -> str:
-    """`text` without each backslash-newline bash removes: `r\\⏎m -rf x` runs `rm -rf x` (docs/INVARIANTS.md §2.95)."""
-    if "\\\n" not in text:
-        return text
-    joins = [
-        ch == "\\" and not state.literal and text[i + 1 : i + 2] == "\n"
-        for i, (ch, state) in enumerate(zip(text, _quote_states(text), strict=True))
-    ]
-    return "".join(
-        ch
-        for ch, here, before in zip(text, joins, [False, *joins], strict=False)
-        if not (here or before)
-    )
-
-
 class CommandResolver:
     """Quotes, `VAR=value`, wrappers, `sh -c`, `$(...)` and base64 resolved to concrete argv lists."""
 
@@ -152,6 +90,8 @@ class CommandResolver:
         #: How heredoc bodies are read: "rule" keeps one an interpreter leads, "code" also keeps one that is
         #: not surely data, "data" drops all. classify() judges each reading that differs (§2.97).
         self.heredoc_reading = "rule"
+        #: Whether substitutions are read with bash's nesting of quotes instead of the flat reading (§2.102).
+        self.nested = False
         self.heredocs_run = self.heredocs_unsure = False  # what the text just resolved held
         #: Every shell text resolve() parsed (the line, each `sh -c`/`eval`/`$(...)`/base64 payload) with
         #: its own `NAME=value` assignments, so classify() checks the redirects of each (docs/INVARIANTS.md §2.89).
@@ -167,7 +107,7 @@ class CommandResolver:
         # how a destructive command escapes classification.
         segments: list[str] = []
         buf: list[str] = []
-        states = _quote_states(command)
+        states = quote_states(command)
         i, n = 0, len(command)
 
         while i < n:
@@ -201,13 +141,13 @@ class CommandResolver:
         inside a `-c` payload -- read as an output redirect and escalated to
         CAUTION."""
         return "".join(
-            " " if state.quoted else ch for ch, state in zip(text, _quote_states(text), strict=True)
+            " " if state.quoted else ch for ch, state in zip(text, quote_states(text), strict=True)
         )
 
     def _tokenize(self, segment: str) -> list[str]:
         """Tokenize one segment, recording rather than swallowing failures."""
         # shlex's own `comments=True` starts one at any `#`: `mv a#b /etc/passwd` lost its target.
-        states = _quote_states(segment)
+        states = quote_states(segment)
         code = "".join(ch for ch, state in zip(segment, states, strict=True) if not state.comment)
         try:
             return shlex.split(code)
@@ -385,31 +325,39 @@ class CommandResolver:
         `_decode_base64` never saw a pipe to `sh`, only to `base64`.
         Ignores quote context deliberately (a false positive here costs
         one prompt; a false negative is the bypass this closes)."""
-        spans: list[str] = []
+        if self.nested:
+            return [span.inner for span in spans(command)]
+        found: list[str] = []
         i, n = 0, len(command)
         while i < n:
             if command[i : i + 2] in ("$(", "<(", ">("):
                 j = self._matching_paren(command, i + 2)
                 if j is None:
                     break
-                spans.append(command[i + 2 : j - 1])
+                found.append(command[i + 2 : j - 1])
                 i = j
             elif command[i] == "`":
                 j = command.find("`", i + 1)
                 if j == -1:
                     break
-                spans.append(command[i + 1 : j])
+                found.append(command[i + 1 : j])
                 i = j + 1
             else:
                 i += 1
-        return spans
+        return found
 
     def _blank_substitutions(self, command: str) -> str:
         """Swap each `$(...)`/backtick span for a placeholder word. The span is judged on its own
         (`_resolve_substitutions`); its inner spaces and `|` must not split or garble the outer
         command, as in `VERSION=$(git rev-parse HEAD)`."""
         out: list[str] = []
-        states = _quote_states(command)
+        if self.nested:
+            at = 0
+            for span in spans(command):
+                out += [command[at : span.start], "SUBST"]
+                at = span.end
+            return "".join([*out, command[at:]])
+        states = quote_states(command)
         i, n = 0, len(command)
         while i < n:
             end: int | None = None
@@ -438,11 +386,9 @@ class CommandResolver:
             end = re.compile(rf"^{tabs}{re.escape(word)}$", re.MULTILINE).search(command, m.end())
             if end is None:
                 continue
-            lead = command[command.rfind("\n", 0, m.start()) + 1 : m.start()].split()[:1]
-            runner = lead[0].rsplit("/", 1)[-1] if lead else ""
-            run = runner in INTERPRETERS or runner in WRAPPERS
+            run = self._leads_with_a_runner(command, m.start())
             outer = outside(command[: m.start()], bodies)
-            unsure = not (run or surely_data(outer, m, command[end.end() :], _quote_states))
+            unsure = not (run or surely_data(outer, m, command[end.end() :], quote_states))
             self.heredocs_run, self.heredocs_unsure = (
                 self.heredocs_run or run,
                 self.heredocs_unsure or unsure,
@@ -458,9 +404,53 @@ class CommandResolver:
                 at = len(kept)
         return command
 
+    @staticmethod
+    def _leads_with_a_runner(command: str, at: int) -> bool:
+        """Whether the line holding the `<<` at `at` starts with a program that runs its input."""
+        lead = command[command.rfind("\n", 0, at) + 1 : at].split()[:1]
+        runner = lead[0].rsplit("/", 1)[-1] if lead else ""
+        return runner in INTERPRETERS or runner in WRAPPERS
+
+    def _take_heredocs(self, command: str) -> tuple[str, list[str], list[str]]:
+        """The nested reading's `_strip_heredocs`: `command` without its heredocs, the bodies to judge as
+        commands under `heredoc_reading`, and the bodies in which bash still runs each `$(...)`."""
+        operators: list[tuple[int, int]] = []
+        bodies: list[tuple[int, int]] = []
+        run, expanded = [], []
+        for doc in heredocs(command):
+            outer = outside(command[: doc.start], [b for b in bodies if b[1] <= doc.start])
+            opener = HEREDOC_OPEN.match(command, doc.start)
+            runs = self._leads_with_a_runner(command, doc.start)
+            unsure = not runs and not (
+                opener and surely_data(outer, opener, command[doc.end :], quote_states)
+            )
+            self.heredocs_run, self.heredocs_unsure = (
+                self.heredocs_run or runs,
+                self.heredocs_unsure or unsure,
+            )
+            body = command[doc.body : doc.end]
+            if self.heredoc_reading != "data" and (
+                runs or (unsure and self.heredoc_reading == "code")
+            ):
+                run.append(body)
+            if not doc.quoted:
+                expanded.append(body)
+            operators.append((doc.start, doc.after))
+            bodies.append((doc.body, doc.resume))
+        return outside(command, sorted(operators + bodies)), run, expanded
+
+    def _without_heredocs(self, command: str, depth: int) -> tuple[str, list[ResolvedCommand]]:
+        """`command` without its heredoc bodies, and what they run when the nested reading judges each on
+        its own, so that its quotes cannot reach the rest of the line."""
+        if not self.nested:
+            return self._strip_heredocs(command), []
+        text, run, expanded = self._take_heredocs(command)
+        ran = [r for body in run for r in self.resolve(body, depth + 1)]
+        return text, self._resolve_words(expanded, depth) + ran
+
     def _opens_a_heredoc(self, command: str, at: int) -> bool:
         """Whether the `<<` at `at` is shell syntax: unquoted, or in a `"$(...)"` still open there."""
-        states = _quote_states(command[: at + 1])
+        states = quote_states(command[: at + 1])
         if states[at].plain:
             return not states[at].comment
         sub = command.rfind("$(", 0, at)
@@ -486,6 +476,19 @@ class CommandResolver:
             ]
         return out
 
+    def _resolve_words(self, words: Sequence[str], depth: int) -> list[ResolvedCommand]:
+        """What a `$(...)` still in a word after unquoting would run: `test -v 'a[$(CMD)]'`, `((x))` and
+        `${x@P}` expand such text again. Which builtins do is not modelled, so every word is judged. An
+        expanding heredoc body reads the same way: quotes in it are ordinary, `$(...)` runs."""
+        if not self.nested:
+            return []
+        return [
+            replace(r, unwrapped_from="substitution in quoted text")
+            for word in words
+            for span in spans(word, literal=True)
+            for r in self.resolve(span.inner, depth + 1)
+        ]
+
     @staticmethod
     def _expand_ifs(segment: str) -> str:
         """`${IFS}`/`$IFS` between tokens is a well-known obfuscation: bash
@@ -508,8 +511,9 @@ class CommandResolver:
             self.unwrap_limit_hit = True
             return []
 
-        resolved: list[ResolvedCommand] = []
-        joined = join_continued_lines(command)
+        stripped, resolved = self._without_heredocs(command, depth)
+        join = join_lines if self.nested else join_continued_lines
+        joined = join(stripped if self.nested else command)
         decoded = self._decode_base64(joined)
         if decoded:
             resolved += [
@@ -522,16 +526,16 @@ class CommandResolver:
         # env is filled below. A payload's data-only heredoc bodies are dropped first, so the message
         # in `git commit -m "$(cat <<'EOF' ... EOF)"` is not read as shell. The line itself is checked whole
         # too, but not only whole: an apostrophe in a body would hide the redirects after it.
-        self.shell_texts.append((self._strip_heredocs(command), env))
+        self.shell_texts.append((stripped, env))
         if depth == 0:
             self.shell_texts.append((command, env))
         # Lines are joined after the bodies are dropped: in a quoted heredoc a backslash joins nothing.
-        for segment in self.split_segments(
-            self._blank_substitutions(join_continued_lines(self._strip_heredocs(command)))
-        ):
+        for segment in self.split_segments(self._blank_substitutions(join(stripped))):
             segment = self._unparen(self._expand_ifs(segment))
             self.became_root = False
-            argv = self._substitute(self._strip(self._tokenize(segment), env), env)
+            words = self._tokenize(segment)
+            resolved += self._resolve_words(words, depth)
+            argv = self._substitute(self._strip(words, env), env)
             if not argv:
                 continue
             self._note_builtin_assignments(argv)  # before the skip: `for PATH in /x` assigns

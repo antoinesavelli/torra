@@ -425,3 +425,26 @@ def ruff_no_fix(parsed: Parsed) -> bool:
 def ruff_checks_only(parsed: Parsed) -> bool:
     """`--check` or `--diff` is given."""
     return bool(parsed.values("--check", "--diff"))
+
+
+# sysstat pidstat(1), 2026-12-13. Off: -e (runs the program that follows). `-U` takes an optional name as
+# its own word, read here as an operand; `--dec` takes its value only after `=`.
+PIDSTAT = OptionSpec(
+    short="dHhIlRrstUuVvw",
+    short_value="CGopT",
+    long=_n("--human"),
+    long_optional=_n("--dec"),
+)
+
+
+def pidstat_values(parsed: Parsed) -> bool:
+    """No option's value starts with `-`: pidstat reads its words itself, so `-p -e CMD` may be `-e`."""
+    return not any((value or "").startswith("-") for _, value in parsed.options)
+
+
+XDG_USER_DIR = OptionSpec()
+
+
+def names_a_user_dir(parsed: Parsed) -> bool:
+    """Only plain names (`DOWNLOAD`): the script puts its argument in an `eval`."""
+    return all(re.fullmatch(r"[A-Z]+", word) for word in _operands(parsed))

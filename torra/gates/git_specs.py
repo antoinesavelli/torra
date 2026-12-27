@@ -330,24 +330,26 @@ _WRITES: dict[str, OptionSpec] = {
 
 #: `git help branch`/`tag`: listing and creating. Deleting, moving, copying and forcing (`-d -D -m -M
 #: -c -C -f`), `-u`, an annotated tag's `-a`/`-m`/`-s`, and `--edit-description` are left off.
+#: Only these make git list when a name follows. `-v`, `-i`, `--sort`, `--format` and `--column` do not:
+#: `git tag -i v1` creates v1 (found by scripts/dev/shell_oracle, 2026-12-27).
 _LISTING = frozenset(
     """
--a -r -l -v -i --all --remotes --list --verbose --show-current --contains --no-contains --merged
---no-merged --points-at --sort --format --column --ignore-case
+-a -r -l --all --remotes --list --show-current --contains --no-contains --merged --no-merged --points-at
 """.split()
 )
 _BRANCH = _spec(
     short="arlvqit",
     flags="--all --remotes --list --verbose --show-current --quiet --ignore-case --no-track --no-column"
     " --no-color --omit-empty",
-    optional="--contains --no-contains --merged --no-merged --points-at --sort --format --color --column"
-    " --abbrev --track",
+    values="--sort --format",
+    optional="--contains --no-contains --merged --no-merged --points-at --color --column --abbrev --track",
 )
 _TAG = _spec(
     short="li",
     short_optional="n",
     flags="--list --ignore-case --no-column --no-color --omit-empty",
-    optional="--contains --no-contains --merged --no-merged --points-at --sort --format --color --column",
+    values="--sort --format",
+    optional="--contains --no-contains --merged --no-merged --points-at --color --column",
 )
 #: `remote` with no operand lists; `show`/`get-url` read; `add`, `set-url`, `remove`... ask.
 _REMOTE = _spec(short="vn", flags="--verbose --push --all")

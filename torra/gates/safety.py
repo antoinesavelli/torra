@@ -12,8 +12,9 @@ import re
 import shlex
 
 from .program_basics import names_git_dir
+from .quoting import join_continued_lines
 from .safety_judge import _GIT_DIR_WHY, CommandJudge
-from .safety_resolve import CommandResolver, join_continued_lines
+from .safety_resolve import CommandResolver
 from .safety_tables import ANSI_C_QUOTED, EXPANSION, SAFE_REDIRECT_TARGETS, WORD_ENDS
 from .safety_types import ORDER, ResolvedCommand, RiskLevel, Verdict
 
@@ -22,6 +23,8 @@ _HEREDOC_READINGS = {
     "code": "torra cannot be sure the text after `<<` is only data, so it is judged as commands too",
     "data": "the lines after the heredoc are judged on their own as well",
 }
+
+_NESTED_READING = "read with the quotes inside each `$(...)` or backtick span nested as bash does"
 
 __all__ = ["RiskLevel", "ResolvedCommand", "Verdict", "SafetyClassifier"]
 
@@ -133,21 +136,33 @@ class SafetyClassifier(CommandResolver, CommandJudge):
 
     def classify(self, command: str, cwd: str | None = None) -> Verdict:
         """Classify a command as it runs in `cwd`, a step's declared working directory (§2.98): the
-        strictest verdict of every way its heredocs may be read (§2.97)."""
+        strictest verdict of every way its heredocs (§2.97) and substitutions (§2.102) may be read."""
         text = (command or "").strip()
         self._declare_cwd(cwd)
+        try:
+            verdict = self._classify_heredocs(text)
+            self.nested = any(opener in text for opener in ("$(", "`", "<(", ">("))
+            if self.nested:
+                other = self._classify_heredocs(text)
+                if ORDER.index(other.level) > ORDER.index(verdict.level):
+                    other.reasons.insert(0, f"NOTE: {_NESTED_READING}")
+                    verdict = other
+        finally:
+            # what a direct `resolve()` call reads
+            self.heredoc_reading, self.nested = "rule", False
+        return verdict
+
+    def _classify_heredocs(self, text: str) -> Verdict:
+        """The strictest verdict of every way the heredocs of `text` may be read (§2.97)."""
         verdict = self._classify_reading(text, "rule")
         # "rule" is the reading torra always made. A body that is not surely data is also judged as
         # commands, and a body an interpreter runs is also dropped, so its quotes cannot hide what follows.
         others = ["code"] * self.heredocs_unsure + ["data"] * self.heredocs_run
-        try:
-            for reading in others:
-                other = self._classify_reading(text, reading)
-                if ORDER.index(other.level) > ORDER.index(verdict.level):
-                    other.reasons.insert(0, f"NOTE: {_HEREDOC_READINGS[reading]}")
-                    verdict = other
-        finally:
-            self.heredoc_reading = "rule"  # what a direct `resolve()` call reads
+        for reading in others:
+            other = self._classify_reading(text, reading)
+            if ORDER.index(other.level) > ORDER.index(verdict.level):
+                other.reasons.insert(0, f"NOTE: {_HEREDOC_READINGS[reading]}")
+                verdict = other
         return verdict
 
     def _classify_reading(self, text: str, reading: str) -> Verdict:

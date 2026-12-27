@@ -1,6 +1,6 @@
 # torra: status
 
-Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-12-24.
+Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-12-27.
 
 **Phase: built, in use on the owner's workstation, in progress.** `main` is public on GitHub, with history since
 2026-07-28. Moved to the corsu layout and standard on 2026-10-25 (`docs/DECISIONS.md` D-008 to D-013).
@@ -29,7 +29,7 @@ Measured 2026-10-25 at commit `57a4f04`, from the repo root with `uv run`.
 
 | Result | Measured how |
 |---|---|
-| 3,923 tests pass and 7 are expected failures on Linux (Python 3.12, bash 5.2; 2026-12-24, `fix/audit-2026-12-24`; the rows below are from 2026-10-25). On macOS 52 fail, on Linux-only behaviour | `uv run pytest -q` |
+| 5,094 tests pass and 10 are expected failures on Linux (Python 3.12, bash 5.2; 2026-12-27; the rows below are from 2026-10-25). On macOS 52 fail, on Linux-only behaviour | `uv run pytest -q` |
 | `ruff check`, `ruff format --check` and `mypy --strict` clean | `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy` |
 | Branch coverage 98% overall (floor 96) and 99% on the safety path (floor 97) | `.github/workflows/ci.yml`'s two `coverage report` lines |
 | Defensive-coding scorecard strong (band mean 3.83), with 0 decision-path files over 500 functional LOC | `uv run python scripts/dev/defensive_coding_report.py --verbose --enforce` |
@@ -228,6 +228,8 @@ Open, each small.
 - **An unredirected `cmd &` holds the output pipes open until the timeout** (`docs/INVARIANTS.md §2.71`, `§2.74`).
 - **Ctrl-C between steps is not caught** (`docs/INVARIANTS.md §2.74`); Ctrl-C inside a step is (`§2.61`).
 - **Redaction is pattern-based** (`docs/INVARIANTS.md §2.74`): a secret in a shape no pattern knows still leaves.
+- **`lvs`, `pvs` and `vgs` write a file without a tick (sandbox, 2026-12-27):** `--config log/file=PATH`. Strict xfails in
+  `tests/test_listed_program_options.py`; the fix is a `torra/gates/**` change, so it waits for the owner.
 - **Classifier gaps left open** (`docs/INVARIANTS.md §2.72`):
   - `pytest` and `pip install` run arbitrary code and stay CAUTION. By design.
   - A relative path after a `cd` into a non-system directory is not tracked.

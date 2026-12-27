@@ -42,6 +42,12 @@ VERDICTS = [
     ("git branch -vv", READ_ONLY),
     ("git branch feature", BOUNDED_WRITE),
     ("git branch -d old", None),
+    ("git branch -v feature", BOUNDED_WRITE),  # only --list and its kin make a name a pattern
+    ("git branch --ignore-case feature", BOUNDED_WRITE),
+    ("git branch --sort refname", READ_ONLY),
+    ("git tag -i v1", BOUNDED_WRITE),
+    ("git tag --column v1", BOUNDED_WRITE),
+    ("git tag --sort=-creatordate", READ_ONLY),
     ("git tag -l 'v*'", READ_ONLY),
     ("git tag -a v1 -m x", None),
     ("git stash show -p stash@{0}", READ_ONLY),

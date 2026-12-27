@@ -5,7 +5,7 @@ it stands alone only when every check here holds. Otherwise the classifier also 
 the body left in place and keeps the stricter verdict (docs/INVARIANTS.md §2.97).
 
 Depends on: torra.gates.safety_tables (INTERPRETERS, WRAPPERS). The quote reader is passed in
-(`safety_resolve._quote_states`), so this module imports nothing from the resolver.
+(`quoting.quote_states`), so this module imports nothing from the resolver.
 """
 
 from __future__ import annotations
