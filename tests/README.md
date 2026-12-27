@@ -35,7 +35,7 @@ or network -- every external dependency is an injected callable (see
 | `test_defensive_coding_report.py` | The scorecard's Testing rule (a re-exported name covers its module, the bare package covers nothing) and its Modularity nesting join (by `def` line, not by name) |
 | `test_red_team_probes.py` | The Phase 5 boundary probes (`scripts/dev/red_team/probes.yaml`, D-021) each need a tick, misses pinned as strict xfails; every spelling of an allow-listed program's risky option asks |
 | `test_shell_shapes.py` | A command that must ask still asks inside every shell shape in `scripts/dev/shell_oracle/shapes.py`, in a fixed sample of nested pairs and in random nests; ordinary lines with the same constructs do not |
-| `test_listed_program_options.py` | `pidstat`, `xdg-user-dir` and the `apt` programs ask when an option or argument runs a program, and keep their level otherwise; known misses pinned as strict xfails |
+| `test_listed_program_options.py` | `pidstat`, `xdg-user-dir`, the `apt` programs and `lvs`/`pvs`/`vgs` ask when an option or argument runs a program or writes a file, and keep their level otherwise |
 | `test_nesting.py` | `torra.gates.nesting` ends each substitution, heredoc and joined line where bash does |
 | `test_shell_oracle.py` | The sandbox in `scripts/dev/shell_oracle` sees real effects and reports none for lines that only read; skipped without bubblewrap and gcc |
 | `test_replay_verdicts.py` | `scripts/dev/replay_verdicts.py`: Bash commands come out of transcripts (subfolders too) and audit files, bad records are skipped and counted, runs dedup, round-trip through JSONL and diff grouped by program |

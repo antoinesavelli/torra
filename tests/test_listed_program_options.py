@@ -30,6 +30,12 @@ ASKS = [
     "apt-get install --config-file=/tmp/hooks.conf sl",
     "apt-cache -o Dir::Bin::dpkg=/tmp/h policy bash",
     "apt-cache -qc /tmp/hooks.conf policy bash",
+    "lvs --config log/file=/tmp/new",
+    "pvs --config=log/file=/tmp/new",
+    "vgs --conf log/file=/tmp/new",
+    "lvs -o lv_name --profile p",
+    "vgs --commandprofile p",
+    "pvs --devicesfile /tmp/f",
 ]
 KEEPS_ITS_LEVEL = [
     ("pidstat 1 3", RiskLevel.SAFE),
@@ -38,15 +44,16 @@ KEEPS_ITS_LEVEL = [
     ("xdg-user-dir", RiskLevel.SAFE),
     ("xdg-user-dir DOWNLOAD 2>/dev/null", RiskLevel.SAFE),
     ('ls "$(xdg-user-dir PICTURES)"', RiskLevel.SAFE),
+    ("lvs", RiskLevel.SAFE),
+    ("lvs -a -o +devices,lv_size --units g --noheadings vg0", RiskLevel.SAFE),
+    ("pvs -o+pv_used -S 'pv_size>10g' -O -pv_size --reportformat json", RiskLevel.SAFE),
+    ("vgs --separator : --nosuffix", RiskLevel.SAFE),
     ("apt-cache policy bash", RiskLevel.SAFE),
     ("apt-cache search --names-only '^libc'", RiskLevel.SAFE),
     ("apt list --installed", RiskLevel.SAFE),
     ("apt-get update -qq", RiskLevel.CAUTION),
     ("apt-get install -y -tnoble-backports sl", RiskLevel.CAUTION),
 ]
-#: `--config` sets any LVM option, and `log/file` writes where it says. Fixing one is a `torra/gates/**`
-#: change, which is ask-first.
-MISSES = [f"{name} --config log/file=/tmp/new" for name in ("lvs", "pvs", "vgs")]
 
 
 def _level(command: str) -> RiskLevel:
@@ -54,16 +61,10 @@ def _level(command: str) -> RiskLevel:
 
 
 @pytest.mark.parametrize("command", ASKS)
-def test_an_option_that_runs_a_program_asks(command: str) -> None:
+def test_an_option_that_runs_a_program_or_writes_asks(command: str) -> None:
     assert _level(command) in (RiskLevel.DANGEROUS, RiskLevel.CRITICAL), command
 
 
 @pytest.mark.parametrize(("command", "level"), KEEPS_ITS_LEVEL)
 def test_an_ordinary_use_keeps_its_level(command: str, level: RiskLevel) -> None:
     assert _level(command) is level, command
-
-
-@pytest.mark.xfail(strict=True, reason="an LVM report writes the log file its --config names")
-@pytest.mark.parametrize("command", MISSES)
-def test_a_known_miss_asks(command: str) -> None:
-    assert _level(command) is RiskLevel.DANGEROUS, command

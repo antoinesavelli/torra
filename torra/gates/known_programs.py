@@ -58,7 +58,7 @@ wait alias id whoami groups who w last users logname tty uname arch nproc cal
 uptime free ps pgrep pidof pstree top htop vmstat iostat mpstat lsof lscpu lsblk lspci
 lsusb lsmod lshw lsattr getfacl getent locale getconf findmnt blkid netstat ping
 traceroute tracepath dig nslookup host whois modinfo apt-cache dpkg-query lsb_release aa-status
-fsstat lsns lvs pvs vgs acpi glxinfo fc-list upower
+fsstat lsns acpi glxinfo fc-list upower
 """.split()
 )
 

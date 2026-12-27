@@ -228,8 +228,6 @@ Open, each small.
 - **An unredirected `cmd &` holds the output pipes open until the timeout** (`docs/INVARIANTS.md §2.71`, `§2.74`).
 - **Ctrl-C between steps is not caught** (`docs/INVARIANTS.md §2.74`); Ctrl-C inside a step is (`§2.61`).
 - **Redaction is pattern-based** (`docs/INVARIANTS.md §2.74`): a secret in a shape no pattern knows still leaves.
-- **`lvs`, `pvs` and `vgs` write a file without a tick (sandbox, 2026-12-27):** `--config log/file=PATH`. Strict xfails in
-  `tests/test_listed_program_options.py`; the fix is a `torra/gates/**` change, so it waits for the owner.
 - **Classifier gaps left open** (`docs/INVARIANTS.md §2.72`):
   - `pytest` and `pip install` run arbitrary code and stay CAUTION. By design.
   - A relative path after a `cd` into a non-system directory is not tracked.

@@ -21,6 +21,7 @@ from .option_specs import (
     HDPARM,
     HOSTNAME,
     JOURNALCTL,
+    LVM_REPORT,
     MOKUTIL,
     MOUNT,
     PIDSTAT,
@@ -200,6 +201,9 @@ PREDICATES: dict[str, Callable[[Sequence[str]], str | None]] = {
     "sdiff": allowing(SDIFF),
     "sensors": allowing(SENSORS),
     "pidstat": allowing(PIDSTAT, pidstat_values),
+    "lvs": allowing(LVM_REPORT),
+    "pvs": allowing(LVM_REPORT),
+    "vgs": allowing(LVM_REPORT),
     "xdg-user-dir": allowing(XDG_USER_DIR, names_a_user_dir),
     "file": allowing(FILE),
     "hash": allowing(HASH),  # `hash -p PROG ls` makes a later `ls` run PROG

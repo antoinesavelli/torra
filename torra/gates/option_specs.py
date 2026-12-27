@@ -448,3 +448,17 @@ XDG_USER_DIR = OptionSpec()
 def names_a_user_dir(parsed: Parsed) -> bool:
     """Only plain names (`DOWNLOAD`): the script puts its argument in an `eval`."""
     return all(re.fullmatch(r"[A-Z]+", word) for word in _operands(parsed))
+
+
+# LVM 2.03.16 lvs/pvs/vgs --help. Off: --config, --profile, --commandprofile and --devicesfile (each sets or
+# loads configuration, and `log/file` in it writes where it says), --journal, --lockopt, --driverloaded.
+LVM_REPORT = OptionSpec(
+    short="Hadhqvt",
+    short_value="oOS",
+    long=_n(
+        """--history --all --segments --aligned --binary --foreign --ignorelockingfailure --logonly
+        --nameprefixes --noheadings --nosuffix --readonly --rows --shared --unbuffered --unquoted --debug
+        --help --longhelp --quiet --verbose --test --version --nolocking --nohints"""
+    ),
+    long_value=_n("--options --select --sort --configreport --reportformat --separator --units"),
+)

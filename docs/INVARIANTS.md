@@ -1504,7 +1504,7 @@ cannot see (`EXPANSION`: a `$var`, a `$(...)`, a backtick), so a read-only subco
 against that spec (`option_specs.py`, `program_options.py`, `subcommand_specs.py`); an unknown, abbreviated or
 malformed option, a value that names a write, or a word ending in `;` around a subcommand (tmux reads it as a
 command separator) asks. Long names match in full only. `READ_ONLY_PROGRAMS` stay argument-blind (checked
-2026-10-13, wrongly for `pidstat`, `xdg-user-dir` and `apt-cache`; again 2026-12-27); the other `PREDICATES` keep their own checks, except awk program text, git, `ip` and the environment (§2.94).
+2026-10-13, wrongly for `pidstat`, `xdg-user-dir`, `apt-cache`, `lvs`, `pvs` and `vgs`; again 2026-12-27); the other `PREDICATES` keep their own checks, except awk program text, git, `ip` and the environment (§2.94).
 **Why:** A deny list is the open-ended shape of R-2/R-3/R-11: `curl -w '%output{F}'`, `awk -W exec`, `pip list
 --log=F` wrote or ran with no tick. Prefix matching was rejected in Phase 1: the real program matches its whole option table first, so a
 prefix rule read `curl --output F` as the allowed `--output-dir`.
