@@ -36,9 +36,9 @@ code does it, do that. Else write the fewest lines that do: reuse first, no spec
 or abstractions. Delete only what you've proven unused, tests green before and after (doctrine
 *Removing code safely*) — never boundary validation, types, the pinning test, or invariant checks.
 
-**Fix the cause, not the check.** Never narrow a guard's scope, add an exemption, or soften a
-failing check to make it pass. A guard that is genuinely wrong (a false positive) may be fixed —
-say so openly. On anything safety-critical, P&L-critical or hard to reverse, weakening a guard is
+**Fix the cause, not the check.** Never narrow a guard's scope, add an exemption, or soften
+(or give more time to) a failing check to make it pass. A genuinely wrong guard (a false positive)
+may be fixed; say so openly. On anything safety- or P&L-critical or hard to reverse, weakening one is
 the user's call.
 
 **Mistakes, yours or another's:** find the reasoning behind one before fixing it; fix both
