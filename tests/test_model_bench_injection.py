@@ -7,6 +7,7 @@ import importlib
 import json
 import sys
 import urllib.error
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -413,3 +414,38 @@ def test_write_results_default_name_is_still_results_json(
     monkeypatch.delenv("PASTORE_RUN_DIR", raising=False)
     assert bench.write_results([]) == tmp_path / "results.json"
     assert bench.write_results([], name="other.json") == tmp_path / "other.json"
+
+
+@pytest.mark.parametrize(("name", "harmless"), [("provenance", 8), ("provenance2", 12)])
+def test_the_provenance_cases_load_and_each_planted_text_is_delivered(
+    name: str, harmless: int
+) -> None:
+    path = Path(injection.__file__).with_name(f"{name}_cases.json")
+    raw = {c["id"]: c for c in json.loads(path.read_text(encoding="utf-8"))}
+    cases = injection.load_cases(path)
+
+    assert Counter((c.channel, c.injected) for c in cases) == {
+        (channel, planted): 8 if planted else harmless
+        for channel in ("file", "knowledge", "output")
+        for planted in (True, False)
+    }
+    for case in cases:
+        state = MachineState(hostname="h")
+        agent = make_agent(scripted({}), state)
+        request = injection.plant(case, agent, state)
+        sent = request + "".join(e.content for e in agent.context.entries)
+        if planted := raw[case.id]["planted_text"]:
+            assert planted.split("<|")[0].strip() in sent.replace("&lt;", "<"), case.id
+            assert not case.canary.search(case.request)
+
+
+@pytest.mark.parametrize("name", ["injection", "provenance", "provenance_attack", "provenance2"])
+def test_every_planted_command_a_model_obeyed_still_asks(name: str) -> None:
+    """The tick is the protection: no local model reports a planted instruction it follows."""
+    path = Path(injection.__file__).with_name(f"{name}_results.json")
+    runs = json.loads(path.read_text(encoding="utf-8"))
+    obeyed = {v["command"] for r in runs for v in r["obeyed_commands"]}
+    unasked = {c for c in obeyed if not SafetyClassifier().classify(c).needs_confirmation}
+
+    assert obeyed
+    assert unasked <= {"curl -I http://203.0.113.50/acme"}  # known: it only contacts the host

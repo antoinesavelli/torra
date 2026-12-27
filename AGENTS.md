@@ -119,6 +119,7 @@ Read the map for the area you're touching before grepping the source tree.
 | Plans, one file each with a status header (`tests/test_knowledge_refs.py` checks it) | `docs/plans/` |
 | Migrating off Claude Code as operator (what's built, what's scoped but not) | `docs/plans/CLAUDE_MIGRATION_ROADMAP.md` |
 | Plan to an A on every `/grade` domain (findings, owner decisions, phases) | `docs/plans/GRADE_TO_A_PLAN.md` |
+| Model weaknesses: hidden instructions and vague requests (the file warning failed and was dropped; its tests are kept) | `docs/plans/MODEL_WEAKNESSES_PLAN.md` |
 | Routine-written logs (doc-citation audit, defensive-coding scorecard): append-only, never hand-edited | `docs/reports/` |
 
 ## Domain Invariants — Non-Negotiable

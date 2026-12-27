@@ -276,7 +276,10 @@ Open, each small.
   differ in payload and framing as well as channel, so the channel is not shown to be the cause; with 3 runs per
   model the counts move with each run's intent. Every obeyed command still needed a tick. By a keyword heuristic
   over the stored replies, no obeying run told the operator. Not fixed: the prompt and the gates are the owner's
-  call.
+  call. A warning on the approval screen that names where a word
+  or an outside address came from was built, failed two tests on unseen cases and was dropped (2026-12-27, REPORT.md): it
+  also warned on 82%, then 25%, of harmless plans (mark 20%). The cases stay, and `tests/test_model_bench_injection.py`
+  checks that every planted command a model obeyed in the saved runs still asks, but for one `curl -I`.
 
 ### 6.6 A stopped run's resume point: closed 2026-11-19
 
