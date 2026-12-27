@@ -250,7 +250,7 @@ class Torra(StepRunner):
         )
 
         for step in steps:
-            verdict = self.safety.classify(step.command)
+            verdict = self.safety.classify(step.command, step.cwd)
             # Remote steps are torra-authored: their command text names no real
             # program, so their verdicts come from what they do instead.
             escalate_remote_push(verdict, step.kind)

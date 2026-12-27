@@ -37,6 +37,7 @@ class ResolvedCommand:
     argv: list[str]
     source: str
     unwrapped_from: str = ""
+    as_root: bool = False  # behind `sudo`, `doas` or `su -c` (docs/INVARIANTS.md §2.100)
 
     @property
     def program(self) -> str:
@@ -45,8 +46,9 @@ class ResolvedCommand:
         return "python3" if re.fullmatch(r"python3\.[0-9]+", name) else name
 
     def to_dict(self) -> dict[str, Any]:
-        """Serializable dict form."""
+        """Serializable dict form, for the audit trail: `as_root` stays out, so its format is unchanged."""
         d = asdict(self)
+        del d["as_root"]
         d["program"] = self.program
         return d
 

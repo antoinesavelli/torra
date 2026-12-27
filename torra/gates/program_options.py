@@ -12,6 +12,7 @@ torra.gates.awk_program (awk programs).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 
 from .awk_program import awk_program_is_safe
@@ -61,9 +62,13 @@ def _starts_with_at(values: list[str | None]) -> bool:
     return any((v or "").startswith("@") for v in values)
 
 
+#: A URL whose scheme is spelled out and is not `http` or `https` (a glob, `{gopher,x}://`, included).
+_OTHER_SCHEME = re.compile(r"(?!https?://)[^/?#]*://", re.I)
+
+
 def _curl_ok(parsed: Parsed) -> bool:
     """Every output goes to /dev/null, no format writes a file or reads one, no header file, only
-    GET or HEAD."""
+    GET or HEAD, and only web addresses (`gopher://` writes to any socket, `file://` reads a file)."""
     formats = parsed.values("-w", "--write-out")
     methods = parsed.values("-X", "--request")
     return (
@@ -71,6 +76,9 @@ def _curl_ok(parsed: Parsed) -> bool:
         and not any("%output{" in (v or "") for v in formats)
         and not _starts_with_at(formats + parsed.values("-H", "--header"))
         and all((v or "").upper() in ("GET", "HEAD") for v in methods)
+        and not any(
+            _OTHER_SCHEME.match(u or "") for u in (*parsed.operands, *parsed.values("--url"))
+        )
     )
 
 

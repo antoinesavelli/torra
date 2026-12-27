@@ -194,6 +194,8 @@ class StepCard(Vertical):
             markup=True,
         )
         yield Static(f"  [white]{escape(sp.step.command)}[/]", markup=True, classes="step-command")
+        if sp.step.cwd:
+            yield Static(f"  [dim]in: {escape(str(sp.step.cwd))}[/]", markup=True)
         if sp.step.description and sp.step.description != sp.step.command:
             yield Static(f"  [dim]{escape(sp.step.description)}[/]", markup=True)
 
@@ -1250,10 +1252,9 @@ class TorraApp(App[None]):
         self._say(session_id, "torra", f"model override set to {escape(override)}", "dim")
 
     def _set_auto_run(self, session_id: str, arg: str) -> None:
-        """`/auto on` skips the manual Run click for a plan with zero steps
-        needing confirmation -- SAFE/CAUTION steps already execute with no
-        tick today, this just removes the extra click for a plan made
-        entirely of them. `/auto off` (or bare `/auto`) turns it back off;
+        """`/auto on` skips the manual Run click for a plan whose every step is
+        SAFE (read-only); one with a CAUTION step still waits for Run, though
+        it needs no tick (docs/INVARIANTS.md §2.62). `/auto off` (or bare `/auto`) turns it back off;
         bare `/auto` also reports the current state rather than silently
         toggling, so the operator never has to remember what it was set to.
         Never changes what needs a tick in the first place -- a DANGEROUS/

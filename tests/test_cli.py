@@ -18,7 +18,7 @@ from conftest import plan_replies_with_summaries, plan_reply, scripted
 
 import torra.cli as cli
 from torra.core import OllamaClient, TaskSpec
-from torra.pipeline import Torra
+from torra.pipeline import Plan, Torra
 from torra.telemetry import CrashReporter, LabelStore, TaskLogger, TaskRecord
 
 # --------------------------------------------------------------------------- #
@@ -1667,3 +1667,61 @@ def test_ask_verify_non_interactive_without_yes_runs_nothing(
     assert exit_code == cli.EXIT_BLOCKED
     assert "--yes" in capsys.readouterr().out
     assert not marker.exists()
+
+
+# --------------------------------------------------------------------------- #
+# a step's declared cwd is shown and judged (docs/INVARIANTS.md §2.98)
+# --------------------------------------------------------------------------- #
+
+
+def _plan_with_a_cwd(tmp_path: Path) -> Plan:
+    spec = TaskSpec.validate(
+        {
+            "task_id": "t",
+            "request": "create the file x",
+            "steps": [
+                {"id": "w", "run": "touch x", "cwd": "/etc"},
+                {"id": "r", "run": "ls"},
+            ],
+        },
+        source="test",
+    )
+    torra = Torra(workdir=tmp_path / "wd", ollama=OllamaClient(transport=lambda p, pay, t: {}))
+    return torra._gate(spec)
+
+
+def test_print_plan_shows_a_steps_cwd(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    cli.print_plan(_plan_with_a_cwd(tmp_path))
+
+    out = capsys.readouterr().out
+    assert out.count("in: /etc") == 1, "the cwd shows under its own step and nowhere else"
+    assert "[CONFIRM] dangerous" in out
+
+
+def test_approve_at_prompt_shows_the_cwd_of_the_step_it_asks_about(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("builtins.input", lambda prompt="": "n")
+
+    approvals = cli.approve_at_prompt(_plan_with_a_cwd(tmp_path))
+
+    assert approvals == {"w": False}
+    assert "in: /etc" in capsys.readouterr().out
+
+
+def test_check_judges_and_shows_a_step_in_its_cwd(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    task_file = write_task_file(
+        tmp_path / "task.yaml",
+        "t",
+        "create the file x in /etc",
+        [{"id": "w", "run": "touch x", "cwd": "/etc"}, {"id": "p", "run": "touch x"}],
+    )
+
+    cli.cmd_check(check_args(task_file))
+
+    out = capsys.readouterr().out
+    assert "BLOCK dangerous touch x  (in: /etc)" in out
+    assert "  ok  caution   touch x\n" in out
+    assert "1 command(s) need confirmation" in out
