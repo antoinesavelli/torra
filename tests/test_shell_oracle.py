@@ -1,6 +1,6 @@
 """The sandbox check of scripts/dev/shell_oracle sees real effects, and sees nothing where there are none.
 
-Depends on: bubblewrap and gcc on Linux (skipped without them, as in CI), torra.gates. Each line runs
+Depends on: bubblewrap and gcc on Linux (skipped without them), torra.gates. Each line runs
 only inside the sandbox: no network, no home directory, and throwaway copies of the folders it can write.
 """
 

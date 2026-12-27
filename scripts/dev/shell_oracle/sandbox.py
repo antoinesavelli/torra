@@ -31,7 +31,7 @@ ONE = '/oracle/host/bash --norc --noprofile -c "$1"' + _SETTLE
 #: The same for many lines in turn; a line still running after 2 seconds is stopped and noted.
 MANY = (
     """for line in "$@"; do
-  /oracle/host/timeout -k 0.2 2 /oracle/host/bash --norc --noprofile -c "$line" </dev/null >/dev/null 2>&1
+  "$0" -k 0.2 2 /oracle/host/bash --norc --noprofile -c "$line" </dev/null >/dev/null 2>&1
   (( $? == 124 )) && echo slow >> /oracle/log/slow
 done"""
     + _SETTLE
@@ -69,8 +69,22 @@ def _limits() -> None:
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
 
+def _inside(name: str) -> str | None:
+    """Where the machine's /usr/bin/`name` is inside the sandbox, or None when it is out of reach there.
+
+    awk is a link through /etc/alternatives, which the sandbox replaces, and Ubuntu 26.04 links the core
+    tools into /usr/lib (Rust coreutils, which read the name they are started under): follow each link
+    only until it leaves those two folders."""
+    path = Path("/usr/bin", name)
+    while path.is_symlink() and str(path.parent) in ("/usr/bin", "/etc/alternatives"):
+        path = Path(os.path.normpath(path.parent / os.readlink(path)))
+    if path.parent == Path("/usr/bin"):
+        return f"/oracle/host/{path.name}"
+    return str(path) if path.is_relative_to("/usr/lib") else None
+
+
 def works() -> bool:
-    """Whether this machine can build and start the sandbox (CI's Ubuntu image has no bubblewrap)."""
+    """Whether this machine can build and start the sandbox."""
     if not (shutil.which("bwrap") and shutil.which("gcc")):
         return False
     probe = ["bwrap", "--unshare-all", "--ro-bind", "/", "/", "/usr/bin/true"]
@@ -104,10 +118,8 @@ class Sandbox:
         for name in {"sh", *names, *real}:
             os.link(shim, self.bin / name)
         for name in {"sh", *real}:
-            # /usr/bin/awk points into /etc/alternatives, which the sandbox replaces: link to its end.
-            target = Path("/usr/bin", name).resolve()
-            if target.parent == Path("/usr/bin"):
-                (self.real / name).symlink_to(f"/oracle/host/{target.name}")
+            if target := _inside(name):
+                (self.real / name).symlink_to(target)
         self._make_repo()
         self._reset()
 
@@ -158,7 +170,7 @@ class Sandbox:
 
     def run_many(self, lines: Sequence[str]) -> Observed:
         """Run each line in turn in one sandbox and report what they did together."""
-        return self._go([MANY, "run", *lines], 3.0 * len(lines) + 5)
+        return self._go([MANY, _inside("timeout") or "timeout", *lines], 3.0 * len(lines) + 5)
 
     def _go(self, script: list[str], timeout: float) -> Observed:
         log = self.log / "exec"

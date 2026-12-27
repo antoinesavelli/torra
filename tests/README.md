@@ -37,7 +37,7 @@ or network -- every external dependency is an injected callable (see
 | `test_shell_shapes.py` | A command that must ask still asks inside every shell shape in `scripts/dev/shell_oracle/shapes.py`, in a fixed sample of nested pairs and in random nests; ordinary lines with the same constructs do not |
 | `test_listed_program_options.py` | `pidstat`, `xdg-user-dir` and the `apt` programs ask when an option or argument runs a program, and keep their level otherwise; known misses pinned as strict xfails |
 | `test_nesting.py` | `torra.gates.nesting` ends each substitution, heredoc and joined line where bash does |
-| `test_shell_oracle.py` | The sandbox in `scripts/dev/shell_oracle` sees real effects and reports none for lines that only read; skipped without bubblewrap and gcc, as in CI |
+| `test_shell_oracle.py` | The sandbox in `scripts/dev/shell_oracle` sees real effects and reports none for lines that only read; skipped without bubblewrap and gcc |
 | `test_replay_verdicts.py` | `scripts/dev/replay_verdicts.py`: Bash commands come out of transcripts (subfolders too) and audit files, bad records are skipped and counted, runs dedup, round-trip through JSONL and diff grouped by program |
 | `test_knowledge_questions.py` | `docs/agents/knowledge_questions.yaml` is well formed and leaks no answer, each `expected` passes its own regexes, and every `must_contain` fact is still in the docs the question cites |
 | `test_model_bench.py` | `scripts/dev/model_bench` as a fucone job: `TORRA_OLLAMA_HOST` endpoint, an Ollama outage aborts instead of becoming a row, results land in `FUCONE_RUN_DIR`, the reader refuses an incomplete battery |
