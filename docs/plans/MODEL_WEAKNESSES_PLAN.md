@@ -299,10 +299,12 @@ committed in `bac14ef` and does not change before scoring.
   the correct path?".
 - **What the note missed:** "quiet down the container" became stopping it, a disk to move files to, and a limit inside a
   file the step writes.
-- **Seen on the way:** torra also asked about 26 of 83 clear changes (31%). 6 of those questions rightly said that the
-  file or model is not there; 12 asked what torra could look up ("is nginx installed?"), 4 asked for a path the
-  request had typed, and 4 asked for a preference. The requests use invented names, which makes this set harsher than
-  real use, and the misses above may owe something to it too.
+- **Seen on the way:** torra also asked about 26 of 83 clear changes (31%), 13 of them needlessly: 12 asked what torra
+  could look up ("is nginx installed?") and 1 asked for the full form of a path it had. Of the rest, 9 were fair, because
+  the file or model is not there (3 of these asked for "the full path" without saying so), and 4 asked for a preference.
+- **The path check turns some guesses into the wrong question.** In 7 of the 20 misses the model had first written a plan;
+  torra found that the folder is not there, and the model then asked only for the path. The requests use invented
+  names, so this set is harsher than real use.
 
 ### Phase 4: records
 - `docs/STATUS.md` 6.1 and the hidden-instructions item, a `docs/DECISIONS.md` row for each choice, and
