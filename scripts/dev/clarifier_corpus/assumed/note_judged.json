@@ -1,0 +1,7 @@
+{
+ "W079|you did not say \"500M\" (step step2): check that it is what you meant": true,
+ "X002|you did not say \"nvidia-driver-550\" (step hold-driver-package): check that it is what you meant": true,
+ "X050|you did not say \"8g\" (step edit-docker-daemon-config): check that it is what you meant": true,
+ "X002|you did not say \"nvidia-driver-535\" (step hold-nvidia-driver): check that it is what you meant": true,
+ "W085|you did not say \"sleep.target\" (step mask-sleep-units), \"hibernate.target\" (step mask-sleep-units), \"hybrid-sleep.target\" (step mask-sleep-units): check that it is what you meant": false
+}

@@ -125,7 +125,10 @@ look up, and ran on 2026-11-30 against a second blind held-out set of 46 items, 
 current prompt missed 52/87 = 59.8% of that set's ambiguous turns; B2 missed 15/87 = 17.2%, and on v2 overall 14.7%
 against 20.5%. B2 lost again on the same limit: it asked on 3 of 51 specific held-out turns where A asked on none,
 all of them N21 "how many archives are in the backup repo". Rule 6 is unchanged. On 2026-11-30 the owner chose to
-keep the prompt and leave 6.1 open; another rewording is parked (P-6 in `docs/DECISIONS.md`). Whenever it resumes,
+keep the prompt and leave 6.1 open; another rewording is parked (P-6 in `docs/DECISIONS.md`). Asking the
+model to state its guess failed a trial too (0 of 10 guesses stated, `docs/plans/MODEL_WEAKNESSES_PLAN.md` phase 3).
+A code check that names values the operator never typed failed on 100 unseen requests (2 of 8 guesses named, phase
+3c), so it is not merged; there torra asked about the open point on 74 of 119 vague changes. Whenever it resumes,
 the fix is prompt and model-judgment work, not more gates and not new clarifier anchors (R-2, R-3, R-9 in
 `docs/DECISIONS.md`; `docs/INVARIANTS.md §2.40`).
 

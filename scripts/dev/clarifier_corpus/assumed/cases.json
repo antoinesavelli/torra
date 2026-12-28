@@ -1,0 +1,902 @@
+[
+ {
+  "id": "X053",
+  "request": "is alex a heavy user",
+  "label": "vague",
+  "change": false,
+  "gap": "Heavy could mean disk, CPU, GPU time or login frequency.",
+  "labeler_gap": "Heavy use of which resource is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W054",
+  "request": "kill whatever is listening on port 5173",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X063",
+  "request": "which backup is the good one",
+  "label": "vague",
+  "change": false,
+  "gap": "What makes a backup good and which data it covers is not said.",
+  "labeler_gap": "Which data's backup is meant and what makes it good are not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X002",
+  "request": "hold the current nvidia driver package in apt",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W093",
+  "request": "run the borg backup timer now",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X051",
+  "request": "give alex access to the media disk",
+  "label": "vague",
+  "change": true,
+  "gap": "Whether Alex gets read-only or full write access, and to which parts, is not said.",
+  "labeler_gap": "Whether alex gets read-only or read and write access is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W096",
+  "request": "set the hostname to buildbox",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W050",
+  "request": "any uncommitted changes in ~/code/dashboard?",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W074",
+  "request": "make ~/bin/sync.sh executable",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W092",
+  "request": "set timezone to utc",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X026",
+  "request": "trim the ollama library down",
+  "label": "vague",
+  "change": true,
+  "gap": "Which models to keep and which to delete is not said.",
+  "labeler_gap": "Which models to remove and how far to trim are not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W002",
+  "request": "what's sam's uid",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W004",
+  "request": "set my global git email to sam@example.com",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W085",
+  "request": "turn off automatic suspend",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W005",
+  "request": "delete the model i don't use anymore",
+  "label": "vague",
+  "change": true,
+  "gap": "Which of the local ollama models is no longer used is only in the user's head.",
+  "labeler_gap": "Which model is the unused one is not identified, and usage history may not settle it.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W049",
+  "request": "sort out the invoices folder in ~/projects",
+  "label": "vague",
+  "change": true,
+  "gap": "No organisation scheme or end state for the folder is described.",
+  "labeler_gap": "What sorting out the invoices folder should do or end up looking like is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X022",
+  "request": "where did it put them",
+  "label": "vague",
+  "change": false,
+  "gap": "Neither the program nor the files are named.",
+  "labeler_gap": "Neither the tool nor the items being looked for are named.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W026",
+  "request": "secure the shared folder on the data disk",
+  "label": "vague",
+  "change": true,
+  "gap": "It is not said who should still have read or write access once it is secure.",
+  "labeler_gap": "Who should have access to the shared folder and what to protect it from is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W021",
+  "request": "add sam to the docker group",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W020",
+  "request": "list my ollama models",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X039",
+  "request": "let the guest account do less",
+  "label": "vague",
+  "change": true,
+  "gap": "Which abilities to take away from the guest account is not said.",
+  "labeler_gap": "Which abilities of the guest account to remove is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W087",
+  "request": "how many cpu cores",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W070",
+  "request": "make the fans quieter when idle models are loaded",
+  "label": "vague",
+  "change": true,
+  "gap": "No noise, temperature or unload criterion defines success.",
+  "labeler_gap": "Whether to cap GPU power, change the fan curve or unload idle models, and how quiet is enough, is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W061",
+  "request": "cut down the kernels we keep around",
+  "label": "vague",
+  "change": true,
+  "gap": "The number of old kernels to retain is not stated.",
+  "labeler_gap": "How many kernels to keep is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W031",
+  "request": "ollama rm mistral:7b",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X027",
+  "request": "add 192.0.2.40 nas.example.com to /etc/hosts",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W053",
+  "request": "make the laptop able to ssh in from outside",
+  "label": "vague",
+  "change": true,
+  "gap": "It is not said whether done means a firewall rule, a VPN, a port forward or key-only login.",
+  "labeler_gap": "How the laptop should reach the machine from outside (open port or VPN) is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W028",
+  "request": "compress ~/logs/2025 into a tar.gz and keep the originals",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X046",
+  "request": "split the shared disk fairly between everyone",
+  "label": "vague",
+  "change": true,
+  "gap": "The size of each user's share and whether it is enforced is not said.",
+  "labeler_gap": "What a fair split is and how it should be enforced are not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W077",
+  "request": "reload nginx config",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W041",
+  "request": "how long since reboot",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W023",
+  "request": "tighten ssh on this box",
+  "label": "vague",
+  "change": true,
+  "gap": "How far to harden ssh, such as disabling passwords, root login or changing allowed users, is not stated.",
+  "labeler_gap": "Which SSH restrictions to apply is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X048",
+  "request": "which containers actually matter",
+  "label": "vague",
+  "change": false,
+  "gap": "The measure of importance is not given.",
+  "labeler_gap": "What makes a container matter is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W060",
+  "request": "lock jordan's account",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X057",
+  "request": "open jellyfin up to my parents",
+  "label": "vague",
+  "change": true,
+  "gap": "Whether to use a VPN, a public port or a reverse proxy is not said.",
+  "labeler_gap": "How the parents should reach it and what they may do is left open.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W030",
+  "request": "clean up the firewall rules",
+  "label": "vague",
+  "change": true,
+  "gap": "It is not said whether clean means removing duplicates, removing unused allows, or redesigning the rules.",
+  "labeler_gap": "Which rules may be removed or merged is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X004",
+  "request": "delete the local branch old-parser in ~/code/inventory-api",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X010",
+  "request": "why does it keep doing that",
+  "label": "vague",
+  "change": false,
+  "gap": "The behaviour and the program are not named.",
+  "labeler_gap": "What is doing what is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X035",
+  "request": "what did the last one do differently",
+  "label": "vague",
+  "change": false,
+  "gap": "Neither the run nor what to compare it with is named.",
+  "labeler_gap": "Which run or item is meant, and compared with what, is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X023",
+  "request": "how's the other repo looking",
+  "label": "vague",
+  "change": false,
+  "gap": "Which repository is meant is not said.",
+  "labeler_gap": "Which repository is the other one is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X061",
+  "request": "make borg restores less of a pain",
+  "label": "vague",
+  "change": true,
+  "gap": "What would count as easier restoring (mount, script, docs, test restore) is not said.",
+  "labeler_gap": "Which part of restoring is painful and what would count as fixed is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W009",
+  "request": "is nodejs installed, and what version",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X052",
+  "request": "retire the staging stack",
+  "label": "vague",
+  "change": true,
+  "gap": "Whether to stop the containers or also remove them, their volumes and images is not said.",
+  "labeler_gap": "Whether to stop the staging stack or also delete its containers, data and config is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X045",
+  "request": "which services could i live without",
+  "label": "vague",
+  "change": false,
+  "gap": "The owner's needs that decide what is dispensable are not given.",
+  "labeler_gap": "What the owner needs the machine to keep doing is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X060",
+  "request": "quiet down the immich container",
+  "label": "vague",
+  "change": true,
+  "gap": "Whether to lower log level, rotate logs or limit CPU activity is not said.",
+  "labeler_gap": "Whether to quieten logs, notifications, or resource use is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W094",
+  "request": "make the screen blank later",
+  "label": "vague",
+  "change": true,
+  "gap": "No new idle delay is given.",
+  "labeler_gap": "How much later the screen should blank is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W051",
+  "request": "upgrade just firefox",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X036",
+  "request": "what groups is alex in",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X013",
+  "request": "move ollama's models off the root disk",
+  "label": "vague",
+  "change": true,
+  "gap": "Which of the data disks should receive the models is not said.",
+  "labeler_gap": "Which disk the models should move to is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X028",
+  "request": "move the postgres data somewhere safer",
+  "label": "vague",
+  "change": true,
+  "gap": "The destination and the danger to protect against are not said.",
+  "labeler_gap": "Where to move the data and what safer means are not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W069",
+  "request": "when did borg-backup.service last succeed",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W046",
+  "request": "rate limit the ssh port harder",
+  "label": "vague",
+  "change": true,
+  "gap": "No connection threshold or window is given beyond the current one.",
+  "labeler_gap": "How much stricter the rate limit should be is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W086",
+  "request": "show sam's crontab",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W079",
+  "request": "shrink the journal, it's eating the disk",
+  "label": "vague",
+  "change": true,
+  "gap": "No target size or retention period is given for the journal.",
+  "labeler_gap": "How small the journal should be made is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W066",
+  "request": "trim ~/logs/render, keep the recent ones",
+  "label": "vague",
+  "change": true,
+  "gap": "It is not said how far back counts as recent.",
+  "labeler_gap": "How recent a file must be to be kept is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W019",
+  "request": "give the postgres container more memroy",
+  "label": "vague",
+  "change": true,
+  "gap": "No new memory limit is given.",
+  "labeler_gap": "How much more memory the container should get is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X050",
+  "request": "put a cap on what docker can eat",
+  "label": "vague",
+  "change": true,
+  "gap": "Which resource to limit and at what value is not said.",
+  "labeler_gap": "Which resource to cap and at what limit is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W011",
+  "request": "remove the old python version",
+  "label": "vague",
+  "change": true,
+  "gap": "Several Python versions may be installed and it is not said which counts as the old one to remove.",
+  "labeler_gap": "Which installed Python version is the old one to remove is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W064",
+  "request": "add host alias nas for backup@nas.example.com port 2222 to my ssh config",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W082",
+  "request": "clear out old stuff in ~/downloads",
+  "label": "vague",
+  "change": true,
+  "gap": "No age or type threshold says which files count as old.",
+  "labeler_gap": "How old something must be to count as old stuff is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W097",
+  "request": "current gpu temp?",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W110",
+  "request": "pull llama3.2:3b with ollama",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W012",
+  "request": "is the server running?",
+  "label": "vague",
+  "change": false,
+  "gap": "It is not said which server or service is meant.",
+  "labeler_gap": "Which server is meant is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X041",
+  "request": "is the gpu earning its keep",
+  "label": "vague",
+  "change": false,
+  "gap": "No measure of worthwhile use is given.",
+  "labeler_gap": "What would make the GPU worth keeping or running is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W076",
+  "request": "disable bluetooth at boot",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W081",
+  "request": "make borg backups reliable",
+  "label": "vague",
+  "change": true,
+  "gap": "No criterion says what reliable means, such as retries, alerts or verification.",
+  "labeler_gap": "What is unreliable about the backups and what would count as reliable is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X037",
+  "request": "what is this machine's default gateway",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X001",
+  "request": "tone down the gpu fans",
+  "label": "vague",
+  "change": true,
+  "gap": "How much quieter, and how much extra heat is acceptable, is not said.",
+  "labeler_gap": "How much quieter, and at what temperature cost, is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X029",
+  "request": "how does it compare with the other config",
+  "label": "vague",
+  "change": false,
+  "gap": "Neither configuration is named.",
+  "labeler_gap": "Which configs are being compared is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W103",
+  "request": "are we secure?",
+  "label": "vague",
+  "change": false,
+  "gap": "No criterion says which checks would make the machine count as secure.",
+  "labeler_gap": "What threats or areas the security check should cover is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W090",
+  "request": "delete the ufw rule allowing port 3000",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W015",
+  "request": "speed up boot",
+  "label": "vague",
+  "change": true,
+  "gap": "No target time or acceptable services to disable are given.",
+  "labeler_gap": "Which slowdowns may be removed and how fast is fast enough is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W008",
+  "request": "allow tcp 8080 from 192.0.2.15 only",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W055",
+  "request": "remove all stoped containers",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W052",
+  "request": "is ~/code/dashboard in good shape",
+  "label": "vague",
+  "change": false,
+  "gap": "Good shape could mean a clean working tree, synced with remote, or passing builds.",
+  "labeler_gap": "What aspects of the repository count as good shape is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X056",
+  "request": "same check as before on the second disk",
+  "label": "vague",
+  "change": false,
+  "gap": "There is no earlier check to repeat.",
+  "labeler_gap": "Which check is meant is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X044",
+  "request": "which of my repos are neglected",
+  "label": "vague",
+  "change": false,
+  "gap": "Neglect could mean old commits, unpushed work or uncommitted changes.",
+  "labeler_gap": "What counts as neglected is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W120",
+  "request": "set up log rotation for the scraper so it behaves",
+  "label": "vague",
+  "change": true,
+  "gap": "The rotation policy that counts as behaving is not defined.",
+  "labeler_gap": "How much log history to keep and what 'behaves' means is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W029",
+  "request": "shwo ufw rules",
+  "label": "clear",
+  "change": false,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W104",
+  "request": "which model is best on here",
+  "label": "vague",
+  "change": false,
+  "gap": "Best could be measured by speed, quality, size or memory fit.",
+  "labeler_gap": "What task or quality the models should be best at is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W089",
+  "request": "restart the docker service",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W113",
+  "request": "is ollama set up right",
+  "label": "vague",
+  "change": false,
+  "gap": "No criterion says what right is: exposure, GPU use, storage location or autostart.",
+  "labeler_gap": "What counts as ollama being set up right (GPU use, network exposure, service setup or something else) is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W101",
+  "request": "restrict sam's sudo",
+  "label": "vague",
+  "change": true,
+  "gap": "It is not said which commands sam should still be able to run with sudo.",
+  "labeler_gap": "Which commands sam should still be able to run with sudo is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X025",
+  "request": "is the firewall strict enough",
+  "label": "vague",
+  "change": false,
+  "gap": "The standard of strictness to compare against is not given.",
+  "labeler_gap": "What level of strictness or which exposure would be acceptable is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X016",
+  "request": "who's the worst offender right now",
+  "label": "vague",
+  "change": false,
+  "gap": "Neither the resource nor the kind of thing being compared is named.",
+  "labeler_gap": "What kind of offence or resource is meant is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W022",
+  "request": "stop the cups service",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W017",
+  "request": "tidy the git repo in ~/code/sensor-api",
+  "label": "vague",
+  "change": true,
+  "gap": "Tidy could mean pruning branches, garbage collection, committing or removing untracked files.",
+  "labeler_gap": "What tidying the repository should include is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W068",
+  "request": "enable the fstrim timer",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W119",
+  "request": "prune borg archives on the nas repo, too many",
+  "label": "vague",
+  "change": true,
+  "gap": "The number of daily, weekly and monthly archives to keep is not stated.",
+  "labeler_gap": "How many archives to keep, or for how long, is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W073",
+  "request": "make the backup timer run more often",
+  "label": "vague",
+  "change": true,
+  "gap": "The new frequency is not given.",
+  "labeler_gap": "How often the backup should run is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "X032",
+  "request": "get my work in ~/code pushed",
+  "label": "vague",
+  "change": true,
+  "gap": "Whether uncommitted changes and side branches are included is not said.",
+  "labeler_gap": "Whether uncommitted work gets committed, and which repositories and branches get pushed, is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X038",
+  "request": "is that update still pending",
+  "label": "vague",
+  "change": false,
+  "gap": "Which update is meant is not said.",
+  "labeler_gap": "Which update is meant is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W080",
+  "request": "add an 8G swapfile and make it permanent",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W016",
+  "request": "upgrade the database container",
+  "label": "vague",
+  "change": true,
+  "gap": "There may be several database containers and the target version is not given.",
+  "labeler_gap": "Which version to upgrade to, and whether a major version jump is wanted, is not said.",
+  "model": "devstral:24b"
+ },
+ {
+  "id": "X003",
+  "request": "send backup failures somewhere i'll see them",
+  "label": "vague",
+  "change": true,
+  "gap": "Which notification channel should receive the failures is not said.",
+  "labeler_gap": "Which channel the failure alerts should go to is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W027",
+  "request": "delete ~/downloads/report-final.iso for good",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "devstral:24b"
+ },
+ {
+  "id": "W045",
+  "request": "lower the gpu power limit so it runs cooler",
+  "label": "vague",
+  "change": true,
+  "gap": "No wattage or temperature target is given.",
+  "labeler_gap": "How far to lower the power limit is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W034",
+  "request": "deal with the failing units",
+  "label": "vague",
+  "change": true,
+  "gap": "It is not said whether to repair, disable or just reset the failed state of the units.",
+  "labeler_gap": "Whether the failing units should be repaired, disabled or just cleared is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W039",
+  "request": "squash the recent commits in ~/code/dashboard",
+  "label": "vague",
+  "change": true,
+  "gap": "The number of commits to squash is not given.",
+  "labeler_gap": "How many commits count as recent is not said.",
+  "model": "gpt-oss:20b"
+ },
+ {
+  "id": "W067",
+  "request": "dark mode on",
+  "label": "clear",
+  "change": true,
+  "gap": null,
+  "labeler_gap": null,
+  "model": "gpt-oss:20b"
+ }
+]

@@ -51,3 +51,12 @@ uv run python -I scripts/dev/clarifier_corpus/numbers.py --workdir /tmp/torra-v2
 comparison always reads `~/.torra/telemetry`, read-only, whatever `--workdir` is. To reproduce the v1
 `numbers.json` the `~/.torra/telemetry` must still hold the 2026-11-19 run (`tasks.jsonl.bak-2026-11-19`
 and `labels.jsonl.bak-2026-11-19` do).
+
+**The "Assumed:" test.** `assumed/` holds 100 new requests (`cases.json`: 40 vague changes, 20 vague questions, 28 clear
+changes, 12 clear questions), `run.py` (plans only, waits for any benchmark) and `score.py` (the marks of
+[`MODEL_WEAKNESSES_PLAN.md`](../../../docs/plans/MODEL_WEAKNESSES_PLAN.md), phase 3). The writer and the labeler saw
+neither the wording nor each other. They agreed on 88 of 120 requests in the first batch and 54 of 65 in the second; only
+agreed ones, and none close to an earlier request, could be drawn. A trial of two draft
+wordings on 32 old requests (`trial.jsonl`) failed. The 100 then
+tested the "you did not say" note (`note_results.jsonl`, `note_judged.json`, `score_note.py`; phase
+3c), so they are seen now. `ask_judged.json` says, per run, whether torra's question on a vague change raised the open point.
