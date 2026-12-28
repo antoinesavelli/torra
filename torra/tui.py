@@ -1003,7 +1003,7 @@ class TorraApp(App[None]):
         # live, a request as ordinary as "list files in [/mnt/x]" raised
         # MarkupError out of the tab's own constructor before anything was
         # ever mounted. A Content instance is returned unparsed.
-        return TabPane(
+        pane = TabPane(
             Content(title),
             Horizontal(
                 Vertical(
@@ -1016,6 +1016,10 @@ class TorraApp(App[None]):
             ),
             id=f"tab-{session_id}",
         )
+        # Textual activates a pane when anything in it takes focus. Hiding a tab moves focus to
+        # its next widget, so the tab being left came back. torra only focuses the active tab.
+        pane.disable_messages(TabPane.Focused)
+        return pane
 
     # -- layout ------------------------------------------------------------ #
 
@@ -1632,7 +1636,7 @@ class TorraApp(App[None]):
                 self._greet(meta.session_id, self.ollama.last_status)
             else:
                 self._replay_transcript(meta.session_id)
-            self._focus_prompt(meta.session_id)
+            self._prompt(meta.session_id).focus()
 
         self.run_worker(_mount_and_activate(), exclusive=False)
 
@@ -1744,13 +1748,7 @@ class TorraApp(App[None]):
             self._tick_spinner(session_id)
         else:
             self._status(session_id, "")
-        self._focus_prompt(session_id)
-
-    def _focus_prompt(self, session_id: str) -> None:
-        """Focus an active tab's prompt without the pane then activating itself: with two switches
-        in flight, each activation would bring back the other tab, without end."""
-        with self.prevent(TabPane.Focused):
-            self._prompt(session_id).focus()
+        self._prompt(session_id).focus()
 
     @on(TabbedContent.TabActivated, "#sidebar", pane="#sidebar-evidence")
     def _sidebar_evidence_activated(self, event: TabbedContent.TabActivated) -> None:

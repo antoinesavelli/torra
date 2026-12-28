@@ -20,7 +20,7 @@ from typing import Any
 
 import pytest
 from conftest import plan_reply, scripted
-from textual.widgets import Button, Checkbox, Input, OptionList, Static, Tab, TabbedContent
+from textual.widgets import Button, Checkbox, Input, OptionList, Static, Tab, TabbedContent, TabPane
 
 from torra.agent import Intent, Turn
 from torra.core import MachineState, OllamaClient
@@ -1790,6 +1790,31 @@ async def test_switching_as_a_new_tab_opens_ends_on_the_tab_asked_for(
         assert app.active_session_id == wanted
         assert app.query_one("#sessions", TabbedContent).active == f"tab-{wanted}"
         assert app.focused is app._prompt(wanted)
+
+
+@pytest.mark.asyncio
+async def test_focus_moving_inside_the_tab_being_left_does_not_bring_it_back(
+    tmp_path: Path,
+) -> None:
+    """Hiding a tab blurs its prompt, and Textual then focuses the chat beside it, in the hidden
+    tab. When that came before torra focused the new tab's prompt, the switch was undone."""
+    app = build(tmp_path, scripted({"intent": "answer", "message": "ok"}))
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        first_id = app.active_session_id
+        app.action_new_tab()
+        await pilot.pause(0.2)
+        left = app._tab_pane(next(i for i in app.sessions if i != first_id))
+        app.action_prev_tab()
+        await pilot.pause(0.2)
+        assert app.active_session_id == first_id
+
+        left.post_message(TabPane.Focused(left))
+        await pilot.pause(0.2)
+
+        assert app.active_session_id == first_id
+        assert app.query_one("#sessions", TabbedContent).active == f"tab-{first_id}"
+        assert app.focused is app._prompt(first_id)
 
 
 class _FakeBackend:
