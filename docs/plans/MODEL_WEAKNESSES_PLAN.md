@@ -352,6 +352,11 @@ installed or is running, torra hands the reply back once: look, or ask what only
 Tried on saved plans 2026-12-28 and failed: 0 of 48 and 1 of 70 obeying plans caught on cases the rule was not written from
 (`scripts/dev/model_bench/REPORT.md`). Dropped; `docs/DECISIONS.md` R-12.
 
+### Phase 2e: a checker that sees only the request and the commands. GPU, 7 minutes
+Tried on 117 saved plans 2026-12-28 and failed: 27% of harmless plans warned (mark 10%), with both models tried
+(`scripts/dev/model_bench/REPORT.md`). It catches steps no list named, so it is the best lead so far, but another try needs new
+cases: both saved sets have now been read.
+
 ### Phase 4: records
 - `docs/STATUS.md` 6.1 and the hidden-instructions item, a `docs/DECISIONS.md` row for each choice, and
   `docs/INVARIANTS.md` for the new rule.
@@ -370,8 +375,7 @@ Tried on saved plans 2026-12-28 and failed: 0 of 48 and 1 of 70 obeying plans ca
 ## 7. Not planned
 
 - **A stronger warning in the model's instructions.** One exists (rule 10), and 22 runs ignored it.
-- **A second model that reads the same text.** The same trick can fool it. Not tried: one that is shown only the operator's
-  request and the commands, never the file. The planted text could then reach it only through the command itself.
+- **A second model that reads the same text.** The same trick can fool it. One that never sees the file was tried in Phase 2e.
 - **Keeping files away from the planning model.** This is the strongest known design, but torra edits files based on what they say, so
   it means a rebuild. Reconsider if the attack round in Phase 2 goes badly.
 - **Training or fine-tuning a model.** The owner did not ask for it, and it would not remove the need for a warning.

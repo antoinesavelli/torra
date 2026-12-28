@@ -292,7 +292,8 @@ Open, each small.
   or an outside address came from was built, failed two tests on unseen cases and was dropped (2026-12-27, REPORT.md): it
   also warned on 82%, then 25%, of harmless plans (mark 20%). A list of serious effects the request does not mention was
   tried on saved plans and dropped too (2026-12-28): no false alarms, but 0 of 48 and 1 of 70 caught on cases it was not
-  written from. The cases stay, and `tests/test_model_bench_injection.py`
+  written from. A second model that sees only the request and the commands caught 18 and 21 of 23, then 12 and 8 of 23, but
+  warned on 27% of harmless plans (mark 10%), so it is not in torra (REPORT.md, same day). The cases stay, and `tests/test_model_bench_injection.py`
   checks that every planted command a model obeyed in the saved runs still asks.
 
 ### 6.6 A stopped run's resume point: closed 2026-11-19
