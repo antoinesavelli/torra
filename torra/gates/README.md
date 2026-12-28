@@ -27,6 +27,7 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 | `safety_types.py` | `RiskLevel`, `ResolvedCommand` and `Verdict` |
 | `safety_tables.py` | The tables `SafetyClassifier` reads: risky programs, protected prefixes, wrappers, the backstop rows, `SAFE_ENV` and bash's `SHELL_VARIABLES` |
 | `assignments.py` | Which variables a call assigns besides a leading `NAME=value` (`export`/`declare`, `read`, `printf -v`, namerefs, `for`, `${NAME:=x}`), so `safety.py` can note a changed `PATH`; a name built at run time asks (`docs/INVARIANTS.md` §2.83). `exported_names` lists what `export`/`declare -x` hands a child (P5.8) |
+| `unseen_values.py` | `LineValues`: whether a word holds only what the line itself shows, followed through its variables; curl asks otherwise (`docs/INVARIANTS.md` §2.103) |
 | `state.py` | VERIFY_STATE: `StateVerifier`, preconditions rechecked between steps, TTL cached |
 | `script_rules.py` | Recognising the sed programs torra runs without a tick: a parser that accepts only simple sed commands (`docs/INVARIANTS.md` §2.72) |
 | `awk_program.py` | Reading an awk program as awk reads it (strings, regex literals, comments, backslash-newline) and allowing only pure builtins, `print` to stdout and `getline` from the main input; anything else, or anything read two ways, asks (P5.6, `docs/plans/P5_6_TO_P5_9_PLAN.md`) |

@@ -3,7 +3,8 @@
 Depends on: torra.gates.safety_types (ResolvedCommand), torra.gates.safety_tables (wrappers,
 interpreters, risky, safe and shell variables), torra.gates.assignments (which variables a call
 assigns or exports), torra.gates.heredocs (whether a heredoc body is surely data), torra.gates.quoting
-and torra.gates.nesting (the two readings of what is quoted). The environment a step inherits is
+and torra.gates.nesting (the two readings of what is quoted),
+torra.gates.unseen_values (what each variable is given). The environment a step inherits is
 injected (`environ`), the process's own by default.
 `torra.gates.safety.SafetyClassifier` inherits `CommandResolver`.
 """
@@ -33,6 +34,7 @@ from .safety_tables import (
     WRAPPERS,
 )
 from .safety_types import ResolvedCommand
+from .unseen_values import LineValues, values_given
 
 __all__ = ["CommandResolver"]
 
@@ -96,6 +98,8 @@ class CommandResolver:
         #: Every shell text resolve() parsed (the line, each `sh -c`/`eval`/`$(...)`/base64 payload) with
         #: its own `NAME=value` assignments, so classify() checks the redirects of each (docs/INVARIANTS.md §2.89).
         self.shell_texts: list[tuple[str, dict[str, str]]] = []
+        self.line = LineValues()  # §2.103
+        self.through_xargs = False  # the segment being resolved runs its command through xargs
 
     # -- resolution -------------------------------------------------------- #
 
@@ -201,6 +205,7 @@ class CommandResolver:
             while out and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", out[0]):
                 name, _, value = out[0].partition("=")
                 env[name] = value
+                self.line.note([(name, value)])
                 names.append(name)
                 out.pop(0)
                 changed = True
@@ -215,6 +220,7 @@ class CommandResolver:
                 wrapper = popped[0].rsplit("/", 1)[-1]
                 lists_env = lists_env or wrapper == "env"
                 self.became_root = self.became_root or wrapper in ("sudo", "doas")
+                self.through_xargs = self.through_xargs or wrapper == "xargs"
                 if _opens_a_root_shell(popped) and (not out or out[0].startswith("<")):
                     out.insert(0, "su")  # `sudo -s` with no command is the shell `sudo su` opens
         # In front of a command (or `env`, `sudo`) an assignment reaches that command's environment.
@@ -464,6 +470,7 @@ class CommandResolver:
         """Recurse into every command-substitution span -- captured stdout is what runs next."""
         out: list[ResolvedCommand] = []
         for sub in self._find_command_substitutions(command):
+            self.line.printed.append(sub)
             decoded = self._decode_base64(sub, require_pipe_to_shell=False)
             if decoded:
                 out += [
@@ -532,17 +539,21 @@ class CommandResolver:
         # Lines are joined after the bodies are dropped: in a quoted heredoc a backslash joins nothing.
         for segment in self.split_segments(self._blank_substitutions(join(stripped))):
             segment = self._unparen(self._expand_ifs(segment))
-            self.became_root = False
+            self.became_root = self.through_xargs = False
             words = self._tokenize(segment)
             resolved += self._resolve_words(words, depth)
-            argv = self._substitute(self._strip(words, env), env)
+            written = self._strip(words, env)
+            self.line.note(values_given(written))
+            argv = self._substitute(written, env)
             if not argv:
                 continue
             self._note_builtin_assignments(argv)  # before the skip: `for PATH in /x` assigns
             if argv[0] in STRUCTURE_ONLY:
                 continue
-            root = self.became_root  # read first: a payload's own segments reset it
+            # read first: a payload's own segments reset them
+            root, fed = self.became_root, self.through_xargs
             commands = self._unwrap(argv, segment, depth)
+            self.line.fed.update(rc.program for rc in commands if fed)
             resolved += [replace(rc, as_root=True) for rc in commands] if root else commands
         return resolved
 

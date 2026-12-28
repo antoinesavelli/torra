@@ -27,6 +27,8 @@ DEFAULTED = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):?=")
 REDIRECT = re.compile(r"\d*(?:<<<|<<-?|<>|<&|<|>>|>\||>&|&>>|&>|>)")
 #: `read` options that take a value; `-a`'s value is the array it assigns.
 READ_VALUE_FLAGS = "adinNptu"
+#: A redirect glued to the name before it: `read PATH<file`.
+GLUED_REDIRECT = re.compile(r"[<>].*", re.DOTALL)
 
 
 def _named(word: str) -> str | None:
@@ -65,7 +67,8 @@ def _read_flag(word: str, following: str) -> tuple[str | None, bool]:
     for at, letter in enumerate(word[1:], start=2):
         if letter in READ_VALUE_FLAGS:
             value = word[at:] or following
-            return (_named(value) if letter == "a" else None), not word[at:]
+            name = _named(GLUED_REDIRECT.sub("", value)) if letter == "a" else None
+            return name, not word[at:]
     return None, False
 
 
@@ -84,7 +87,7 @@ def _read(argv: Sequence[str]) -> list[str | None]:
             # same, and bash stops assigning at that invalid name, so skipping past it hides nothing.
             i += REDIRECT.fullmatch(word) is not None
         else:
-            found.append(_named(word))
+            found.append(_named(GLUED_REDIRECT.sub("", word)))
         i += 1
     return found
 
