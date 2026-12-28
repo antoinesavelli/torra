@@ -2,7 +2,7 @@
 tasks, plans that cannot run, and the pre-screen that hands a bad proposal back for one revision.
 
 Depends on: torra.agent_types (AgentError, Intent, Turn), torra.core (TaskSpec), torra.core.jsonreply
-(extract_object), torra.gates (Clarifier, SafetyClassifier), torra.path_warnings (missing paths and
+(extract_object), torra.gates (Clarifier, SafetyClassifier, `trust`), torra.path_warnings (missing paths and
 template slots), torra.prompts (the repair texts). `torra.agent.Agent` inherits `PlanChecks`.
 """
 
@@ -16,10 +16,19 @@ from . import prompts
 from .agent_types import AgentError, Intent, Turn
 from .core import TaskSpec
 from .core.jsonreply import ReplyError, extract_object
-from .gates import Clarifier, SafetyClassifier
-from .path_warnings import missing_path_warnings, placeholder_tokens
+from .gates import Clarifier, RiskLevel, SafetyClassifier
+from .gates.known_programs import READ_ONLY, trust
+from .gates.safety import Verdict
+from .path_warnings import missing_path_warnings, placeholder_tokens, unset_name_warnings
 
 __all__ = ["PlanChecks"]
+
+
+def _only_reads_secrets(verdict: Verdict) -> bool:
+    """The step asks only because it reads a file that holds credentials, so there is nothing to undo."""
+    return all("holds credentials" in why for why in verdict.reasons) and all(
+        trust(rc.argv, lambda path: False) == READ_ONLY for rc in verdict.resolved
+    )
 
 
 class PlanChecks:
@@ -116,22 +125,26 @@ class PlanChecks:
                 problems.append(
                     f"step '{step.step_id}' still has a placeholder ({', '.join(slots)}) where a "
                     "real value belongs; torra runs the text as written, and steps cannot pass "
-                    "output to each other. Use the real value, or do the lookup and the action "
-                    "in one command (`find ... -exec ... {} +`)."
+                    "output to each other. If the request or the machine state gives the real value, "
+                    "use it. If the request says how to pick it (the oldest, the largest), do the "
+                    "lookup and the action in one command. Otherwise ask the operator which one, with "
+                    "intent 'ask'. Never act on the whole folder instead."
                 )
         return problems
 
     def _missing_paths(self, spec: TaskSpec) -> list[str]:
-        """Advisory: absolute local paths that steps needing a tick name and that are not there
-        (off unless wired)."""
-        return (
-            missing_path_warnings(
-                spec,
-                exists=self.path_exists,
-                only=lambda step: self.safety.classify(step.command, step.cwd).needs_confirmation,
-            )
-            if self.path_exists is not None
-            else []
+        """Advisory (off unless wired): absolute local paths that are not there, in steps needing a tick,
+        and variables nothing sets, in every step that may change something (`mv /a/$X /b` runs without
+        a tick, and moves /a when X is empty)."""
+        if self.path_exists is None:
+            return []
+        missing = missing_path_warnings(
+            spec,
+            exists=self.path_exists,
+            only=lambda step: self.safety.classify(step.command, step.cwd).needs_confirmation,
+        )
+        return missing + unset_name_warnings(
+            spec, lambda step: self.safety.classify(step.command, step.cwd).level != RiskLevel.SAFE
         )
 
     def _prescreen(self, spec: TaskSpec) -> str:
@@ -151,11 +164,12 @@ class PlanChecks:
                     f"- step '{step.step_id}' is CRITICAL: {verdict.reasons[0]}. "
                     + prompts.CRITICAL_REPAIR
                 )
-            if verdict.level.value in ("dangerous", "critical") and not step.touches:
+            if verdict.needs_confirmation and not step.touches and not _only_reads_secrets(verdict):
                 complaints.append(
-                    f"- step '{step.step_id}' is destructive but declares no "
-                    "`touches`, so torra cannot snapshot anything to "
-                    "restore. Add the files it modifies."
+                    f"- step '{step.step_id}' needs the operator's tick and declares no `touches`. "
+                    "If it changes or deletes files, add them, or torra cannot snapshot anything to "
+                    "restore. If it only reads, send the same plan again: do not make up what it "
+                    "would show, and do not ask the operator to paste it."
                 )
         gaps = self.clarifier.detect(spec.request)
         if gaps:

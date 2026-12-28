@@ -1338,7 +1338,7 @@ repair, refusal, injection), `tests/test_path_warnings.py::test_placeholder_toke
   does not exist and that no earlier step creates (`mkdir`, `touch`, `tee`, redirects, destinations of
   `cp`/`mv`/`ln`/`install`/`rsync`, `git clone`, ...); `touches` does not excuse a path, and every step
   still counts toward what the plan creates.
-- It also names each `$NAME` nothing in the step or environment sets: it comes out empty (`rm -r /srv/$X`).
+- `unset_name_warnings` names each `$NAME` nothing sets, in any step not SAFE (`mv /a/$X /b` moves /a).
 - Skipped: globs, `$(...)` (`SUBST`), relative paths, text-only programs, `ssh`/`scp` and remote steps.
 - Only steps that need a tick report (the agent passes `only`).
 - The agent gives a repair round whose guidance is to copy the request's own path exactly, in single quotes,

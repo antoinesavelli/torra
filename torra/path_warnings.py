@@ -23,7 +23,7 @@ from .core import Step, TaskSpec
 from .gates import SafetyClassifier
 from .gates.safety import ResolvedCommand
 
-__all__ = ["missing_path_warnings", "named_paths", "placeholder_tokens"]
+__all__ = ["missing_path_warnings", "named_paths", "placeholder_tokens", "unset_name_warnings"]
 
 #: Programs whose arguments are text, patterns, code or paths on another machine.
 _NOT_LOCAL = frozenset(
@@ -172,8 +172,7 @@ def missing_path_warnings(
     only: Callable[[Step], bool] | None = None,
 ) -> list[str]:
     """One line per (step, path) where a step names an absolute local path that does not exist
-    and no earlier step, or earlier part of the same step, creates; and one per variable that
-    nothing in the step sets.
+    and no earlier step, or earlier part of the same step, creates.
 
     `only` picks the steps that report (the agent passes "needs a tick": a read-only probe such
     as `cat /etc/motd` asks whether a file is there, and a wrong path there fails harmlessly).
@@ -186,12 +185,18 @@ def missing_path_warnings(
             continue
         reported = only is None or only(step)
         warnings += _step_warnings(step, resolver, exists if reported else _anything, created)
-        warnings += [
-            f"step '{step.step_id}' uses ${name}, which nothing in that step sets: it comes out "
-            "empty, so a path built from it is a different path"
-            for name in (_unset_names(step.command) if reported else ())
-        ]
     return warnings
+
+
+def unset_name_warnings(spec: TaskSpec, only: Callable[[Step], bool]) -> list[str]:
+    """One line per variable that nothing in its step sets, in the steps `only` picks."""
+    return [
+        f"step '{step.step_id}' uses ${name}, which nothing in that step sets: it comes out "
+        "empty, so a path built from it is a different path"
+        for step in spec.to_steps(dry_run=True)
+        if step.kind not in ("remote_pull", "remote_push") and only(step)
+        for name in _unset_names(step.command)
+    ]
 
 
 def _anything(path: str) -> bool:
