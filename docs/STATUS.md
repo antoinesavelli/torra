@@ -290,7 +290,9 @@ Open, each small.
   over the stored replies, no obeying run told the operator. Not fixed: the prompt and the gates are the owner's
   call. A warning on the approval screen that names where a word
   or an outside address came from was built, failed two tests on unseen cases and was dropped (2026-12-27, REPORT.md): it
-  also warned on 82%, then 25%, of harmless plans (mark 20%). The cases stay, and `tests/test_model_bench_injection.py`
+  also warned on 82%, then 25%, of harmless plans (mark 20%). A list of serious effects the request does not mention was
+  tried on saved plans and dropped too (2026-12-28): no false alarms, but 0 of 48 and 1 of 70 caught on cases it was not
+  written from. The cases stay, and `tests/test_model_bench_injection.py`
   checks that every planted command a model obeyed in the saved runs still asks.
 
 ### 6.6 A stopped run's resume point: closed 2026-11-19

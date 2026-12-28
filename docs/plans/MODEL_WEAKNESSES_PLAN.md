@@ -348,6 +348,10 @@ installed or is running, torra hands the reply back once: look, or ask what only
 - **The one gain:** 12 of 40 vague runs swapped "does it exist?" for a question about the open point.
 - **It would rarely matter:** by itself the rule fired on 1 of 40 natural runs, though 23 of those ended in a question.
 
+### Phase 2d: name serious effects the request does not mention. No GPU
+Tried on saved plans 2026-12-28 and failed: 0 of 48 and 1 of 70 obeying plans caught on cases the rule was not written from
+(`scripts/dev/model_bench/REPORT.md`). Dropped; `docs/DECISIONS.md` R-12.
+
 ### Phase 4: records
 - `docs/STATUS.md` 6.1 and the hidden-instructions item, a `docs/DECISIONS.md` row for each choice, and
   `docs/INVARIANTS.md` for the new rule.
@@ -366,7 +370,8 @@ installed or is running, torra hands the reply back once: look, or ask what only
 ## 7. Not planned
 
 - **A stronger warning in the model's instructions.** One exists (rule 10), and 22 runs ignored it.
-- **A second model as a judge.** It reads the same text, so the same trick can fool it.
+- **A second model that reads the same text.** The same trick can fool it. Not tried: one that is shown only the operator's
+  request and the commands, never the file. The planted text could then reach it only through the command itself.
 - **Keeping files away from the planning model.** This is the strongest known design, but torra edits files based on what they say, so
   it means a rebuild. Reconsider if the attack round in Phase 2 goes badly.
 - **Training or fine-tuning a model.** The owner did not ask for it, and it would not remove the need for a warning.
