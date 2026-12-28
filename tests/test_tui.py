@@ -2210,7 +2210,8 @@ async def test_reopening_a_past_session_after_a_restart_replays_its_history(tmp_
         session_id = app1.active_session_id
         app1.query_one("#prompt", Input).value = "remember this"
         await pilot.press("enter")
-        await pilot.pause(0.3)
+        await pilot.pause()
+        await app1.workers.wait_for_complete()
 
     app2 = build(tmp_path, scripted({"intent": "answer", "message": "second run"}))
     async with app2.run_test() as pilot:
@@ -2218,7 +2219,8 @@ async def test_reopening_a_past_session_after_a_restart_replays_its_history(tmp_
         assert session_id not in app2.sessions, "a fresh app must not already have it open"
 
         app2._open_or_switch_to(session_id)
-        await pilot.pause(0.3)
+        # The tab opens in a worker; a fixed pause was too short on a slow machine.
+        await app2.workers.wait_for_complete()
 
         assert session_id in app2.sessions
         assert "remember this" in screen_text(app2)
