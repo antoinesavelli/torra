@@ -60,3 +60,7 @@ agreed ones, and none close to an earlier request, could be drawn. A trial of tw
 wordings on 32 old requests (`trial.jsonl`) failed. The 100 then
 tested the "you did not say" note (`note_results.jsonl`, `note_judged.json`, `score_note.py`; phase
 3c), so they are seen now. `ask_judged.json` says, per run, whether torra's question on a vague change raised the open point.
+
+**The lookup test.** `lookup/` holds 20 clear and 20 vague requests that each name one thing (`cases.json`), with a
+"does it exist?" question for each. No longer unseen: `results.jsonl` holds the 120 runs of plan phase 3d and a blind
+reader's verdicts. The runner needs the unmerged rule, so it stays on `feat/lookup-questions`.

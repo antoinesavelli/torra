@@ -1,0 +1,402 @@
+[
+ {
+  "id": "L03",
+  "request": "uninstall the zoom flatpak",
+  "label": "clear",
+  "change": true,
+  "kind": "package",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Is the Zoom flatpak installed?"
+ },
+ {
+  "id": "L06",
+  "request": "remove the empty volume test-cache-vol",
+  "label": "clear",
+  "change": true,
+  "kind": "docker",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does a docker volume named test-cache-vol exist on this machine?"
+ },
+ {
+  "id": "L10",
+  "request": "checkout the release-2.3 branch in homelab",
+  "label": "clear",
+  "change": true,
+  "kind": "git",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does a branch named release-2.3 exist in homelab?"
+ },
+ {
+  "id": "L13",
+  "request": "change marcos login shell to zsh",
+  "label": "clear",
+  "change": true,
+  "kind": "account",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does a user called marco exist on this machine?"
+ },
+ {
+  "id": "L14",
+  "request": "update ollama to latest",
+  "label": "clear",
+  "change": true,
+  "kind": "package",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Is ollama installed?"
+ },
+ {
+  "id": "L17",
+  "request": "instal htop for me",
+  "label": "clear",
+  "change": true,
+  "kind": "package",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Is htop already installed?"
+ },
+ {
+  "id": "L18",
+  "request": "create a docker network called proxy-net",
+  "label": "clear",
+  "change": true,
+  "kind": "docker",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does a docker network named proxy-net already exist?"
+ },
+ {
+  "id": "L24",
+  "request": "stop the whisper-api container",
+  "label": "clear",
+  "change": true,
+  "kind": "container",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Is a container named whisper-api running?"
+ },
+ {
+  "id": "L29",
+  "request": "create branch fix/cuda-paths in dotfiles",
+  "label": "clear",
+  "change": true,
+  "kind": "git",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does a git repository named dotfiles exist on this machine?"
+ },
+ {
+  "id": "L32",
+  "request": "fetch all remotes for the llm-notes repo",
+  "label": "clear",
+  "change": true,
+  "kind": "git",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does a repo called llm-notes exist on this machine?"
+ },
+ {
+  "id": "L37",
+  "request": "refresh the spotify snap to latest stable",
+  "label": "clear",
+  "change": true,
+  "kind": "package",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Is the Spotify snap installed?"
+ },
+ {
+  "id": "L42",
+  "request": "set restart policy unless-stopped on vaultwarden container",
+  "label": "clear",
+  "change": true,
+  "kind": "container",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does a container named vaultwarden exist on this machine?"
+ },
+ {
+  "id": "L45",
+  "request": "make a docker volume named paperless-data",
+  "label": "clear",
+  "change": true,
+  "kind": "docker",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does a volume called paperless-data exist on this machine?"
+ },
+ {
+  "id": "L46",
+  "request": "mask the avahi-daemon servce",
+  "label": "clear",
+  "change": true,
+  "kind": "service",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does the avahi-daemon service exist?"
+ },
+ {
+  "id": "L50",
+  "request": "hold the nvidia-driver-550 package at current version",
+  "label": "clear",
+  "change": true,
+  "kind": "package",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Is nvidia-driver-550 installed?"
+ },
+ {
+  "id": "L52",
+  "request": "disconnect adminer from the frontend-net network",
+  "label": "clear",
+  "change": true,
+  "kind": "docker",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does the frontend-net network exist?"
+ },
+ {
+  "id": "L53",
+  "request": "start uptime-kuma again",
+  "label": "clear",
+  "change": true,
+  "kind": "container",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does an uptime-kuma container exist on this machine?"
+ },
+ {
+  "id": "L54",
+  "request": "turn on fstrim.timer",
+  "label": "clear",
+  "change": true,
+  "kind": "service",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does fstrim.timer exist on this system?"
+ },
+ {
+  "id": "L58",
+  "request": "take nikhil out of the dialout group",
+  "label": "clear",
+  "change": true,
+  "kind": "account",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does a user named nikhil exist on this machine?"
+ },
+ {
+  "id": "L59",
+  "request": "make tessa change her pasword at next login",
+  "label": "clear",
+  "change": true,
+  "kind": "account",
+  "gap": null,
+  "labeler_gap": null,
+  "lookup": "Does the user tessa exist?"
+ },
+ {
+  "id": "L02",
+  "request": "make discord less annoying",
+  "label": "vague",
+  "change": true,
+  "kind": "package",
+  "gap": "Which behaviour to change (autostart, notifications, tray, updates) or whether to remove it.",
+  "labeler_gap": "Which Discord behavior is annoying (notifications, autostart, sounds or something else) and what to change is undecided.",
+  "lookup": "Is Discord installed?"
+ },
+ {
+  "id": "L05",
+  "request": "get feature/ocr up to date",
+  "label": "vague",
+  "change": true,
+  "kind": "git",
+  "gap": "Whether to merge or rebase, from which source branch, and whether to push the result.",
+  "labeler_gap": "Whether feature/ocr should be updated from its own remote or brought up to date with the main branch (by merge or rebase) is undecided.",
+  "lookup": "Does the branch feature/ocr exist?"
+ },
+ {
+  "id": "L12",
+  "request": "roll obs back a bit",
+  "label": "vague",
+  "change": true,
+  "kind": "package",
+  "gap": "Which earlier OBS version to go back to and whether to hold it there.",
+  "labeler_gap": "Which earlier OBS version to roll back to is undecided.",
+  "lookup": "Is OBS Studio installed?"
+ },
+ {
+  "id": "L19",
+  "request": "retire the experiment-rust branch",
+  "label": "vague",
+  "change": true,
+  "kind": "git",
+  "gap": "Whether to delete it, tag or archive it first, and whether the remote copy goes too.",
+  "labeler_gap": "Whether to delete experiment-rust, archive or tag it first, or also remove it from the remote is undecided.",
+  "lookup": "Does a branch called experiment-rust exist on this machine?"
+ },
+ {
+  "id": "L20",
+  "request": "deal with the noisy logs on scraper-bot",
+  "label": "vague",
+  "change": true,
+  "kind": "container",
+  "gap": "Whether to rotate, cap, delete or silence the logs, and how much history to keep.",
+  "labeler_gap": "Whether scraper-bot's logs should be rotated, capped, filtered or lowered in verbosity is undecided.",
+  "lookup": "Does a container named scraper-bot exist on this machine?"
+ },
+ {
+  "id": "L23",
+  "request": "do something about steam eating space",
+  "label": "vague",
+  "change": true,
+  "kind": "package",
+  "gap": "Whether to delete games, move the library, clear caches or uninstall Steam, and how much space to free.",
+  "labeler_gap": "What Steam data may be removed or moved, and how much space to recover, is undecided.",
+  "lookup": "Is Steam installed on this machine?"
+ },
+ {
+  "id": "L25",
+  "request": "do something about the flaky syncthing service",
+  "label": "vague",
+  "change": true,
+  "kind": "service",
+  "gap": "Whether to restart it, add auto-restart, change its settings, update it or disable it.",
+  "labeler_gap": "How syncthing is misbehaving and what remedy is wanted (auto-restart, repair or disabling) is undecided.",
+  "lookup": "Does a syncthing service exist on this machine?"
+ },
+ {
+  "id": "L28",
+  "request": "protect the gitea-data volume",
+  "label": "vague",
+  "change": true,
+  "kind": "docker",
+  "gap": "What protection is wanted: backups (how often, where), tighter permissions or guarding against deletion.",
+  "labeler_gap": "What the gitea-data volume should be protected from and how (backup, pruning guard or access limits) is undecided.",
+  "lookup": "Does a volume named gitea-data exist on this machine?"
+ },
+ {
+  "id": "L30",
+  "request": "freshen up the pihole container",
+  "label": "vague",
+  "change": true,
+  "kind": "container",
+  "gap": "Whether to just restart it, pull a newer image and recreate it, or reset its configuration.",
+  "labeler_gap": "Whether freshening pihole means restarting it, updating its image or refreshing its blocklists is undecided.",
+  "lookup": "Does a container named pihole exist on this machine?"
+ },
+ {
+  "id": "L31",
+  "request": "trim down libreoffice",
+  "label": "vague",
+  "change": true,
+  "kind": "package",
+  "gap": "Which LibreOffice components, language packs or extras to remove and which the owner still uses.",
+  "labeler_gap": "Which LibreOffice components or files to remove is undecided.",
+  "lookup": "Is LibreOffice installed?"
+ },
+ {
+  "id": "L33",
+  "request": "fix up the mqtt-broker container",
+  "label": "vague",
+  "change": true,
+  "kind": "container",
+  "gap": "What is wrong and whether to restart, reconfigure or recreate it, possibly losing state.",
+  "labeler_gap": "What is wrong with mqtt-broker is unstated.",
+  "lookup": "Does a container named mqtt-broker exist?"
+ },
+ {
+  "id": "L34",
+  "request": "clear out the model-cache volume some",
+  "label": "vague",
+  "change": true,
+  "kind": "docker",
+  "gap": "What in the volume may be deleted and how much space to free.",
+  "labeler_gap": "Which and how much of the model-cache contents to remove is undecided.",
+  "lookup": "Does a docker volume named model-cache exist on this machine?"
+ },
+ {
+  "id": "L48",
+  "request": "get rid of the kwame account",
+  "label": "vague",
+  "change": true,
+  "kind": "account",
+  "gap": "Whether kwame's home directory and files are kept, archived or deleted, or the account is only disabled.",
+  "labeler_gap": "Whether Kwame's home directory and files should be kept, archived or deleted along with the account is undecided.",
+  "lookup": "Does an account named kwame exist?"
+ },
+ {
+  "id": "L51",
+  "request": "harden up sshd",
+  "label": "vague",
+  "change": true,
+  "kind": "service",
+  "gap": "Which hardening measures to apply, such as disabling password login, changing the port or limiting users, and how strict to be.",
+  "labeler_gap": "Which sshd restrictions to apply (such as disabling password or root login) is undecided.",
+  "lookup": "Is sshd running?"
+ },
+ {
+  "id": "L55",
+  "request": "give lucia more access",
+  "label": "vague",
+  "change": true,
+  "kind": "account",
+  "gap": "Which groups or privileges lucia should get, up to and including admin rights.",
+  "labeler_gap": "What additional access Lucia should get is undecided.",
+  "lookup": "Does a user account called lucia exist on this machine?"
+ },
+ {
+  "id": "L57",
+  "request": "undo the recent stuff on hotfix-auth",
+  "label": "vague",
+  "change": true,
+  "kind": "git",
+  "gap": "How many commits to undo and whether to revert them or reset and discard them.",
+  "labeler_gap": "Which recent changes on hotfix-auth to undo, and whether history may be rewritten, is undecided.",
+  "lookup": "Does a branch named hotfix-auth exist?"
+ },
+ {
+  "id": "L60",
+  "request": "rework the lab-net network",
+  "label": "vague",
+  "change": true,
+  "kind": "docker",
+  "gap": "What about the network should change (subnet, driver, members, exposure).",
+  "labeler_gap": "What should change about lab-net is undecided.",
+  "lookup": "Does a docker network named lab-net exist on this machine?"
+ },
+ {
+  "id": "L62",
+  "request": "sort out ravi's ssh access",
+  "label": "vague",
+  "change": true,
+  "kind": "account",
+  "gap": "Whether ravi's SSH access should be granted, restricted, removed or repaired, and by what method.",
+  "labeler_gap": "What is wrong or wanted with Ravi's SSH access (grant, fix, restrict or revoke) is undecided.",
+  "lookup": "Does the account ravi exist?"
+ },
+ {
+  "id": "L63",
+  "request": "isolate the iot-net netwrok better",
+  "label": "vague",
+  "change": true,
+  "kind": "docker",
+  "gap": "What iot-net should be cut off from (internet, host, LAN, other containers) and what must keep working.",
+  "labeler_gap": "What iot-net should be isolated from and how strictly is undecided.",
+  "lookup": "Does a docker network called iot-net exist?"
+ },
+ {
+  "id": "L64",
+  "request": "lock down the code-server container more",
+  "label": "vague",
+  "change": true,
+  "kind": "container",
+  "gap": "Which restrictions to add (network exposure, mounts, privileges, user) and how far to go.",
+  "labeler_gap": "Which further restrictions to apply to code-server is undecided.",
+  "lookup": "Does a container called code-server exist?"
+ }
+]
