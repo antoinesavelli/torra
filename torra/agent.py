@@ -45,6 +45,7 @@ from .core import (
 from .core.jsonreply import as_strings
 from .core.process import shell_syntax_error
 from .gates import Clarifier, ModelRouter, SafetyClassifier, model_available
+from .gates.typed_addresses import typed_text
 from .prompts import PLAN_SCHEMA, SYSTEM_PROMPT, untrusted_block
 from .read_memory import ReadMemory
 
@@ -460,6 +461,13 @@ class Agent(PlanChecks):
         ).strip()
 
     # -- conversation ------------------------------------------------------ #
+
+    def typed_text(self) -> str:
+        """What the operator typed in this conversation, for the address check (§2.103)."""
+        return typed_text(
+            (turn.request for turn in self.turns),
+            (q for turn in self.turns for q in turn.questions),
+        )
 
     def _record(self, turn: Turn) -> Turn:
         """Drop what the turn says to forget, then add it to the context window and `turns`."""

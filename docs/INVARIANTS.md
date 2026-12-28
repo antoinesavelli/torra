@@ -1598,6 +1598,7 @@ body is judged too. Neither reading may be dropped: each catches lines the other
 
 ### 2.103 What goes to another machine asks unless the line shows it
 
-**Rule:** A word sent by curl, a lookup or `git fetch` (`unseen_values.py`) may hold what the line shows, `date`, `seq` or `$RANDOM`; else it asks.
-**Why:** `curl x/?k=$(cat f)` sent a file (2026-12-27).
-**Guarded by:** `tests/test_sends_unseen.py::test_curl_with_a_value_the_line_does_not_show_asks`, `test_a_lookup_of_a_value_the_line_does_not_show_asks`
+**Rule:** A word sent by curl, a lookup or `git fetch` may hold what the line shows, `date`, `seq` or `$RANDOM`; else it asks. A model's
+step also asks for an address the operator never typed (`typed_addresses.py`).
+**Why:** `curl x/?k=$(cat f)` sent a file.
+**Guarded by:** `tests/test_sends_unseen.py`, `tests/test_typed_addresses.py`

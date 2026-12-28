@@ -19,6 +19,7 @@ from torra.agent import Agent
 from torra.core import MachineState, OllamaClient, OllamaError
 from torra.core.machine import _scan_knowledge_topics as scan_knowledge_topics
 from torra.gates import Clarifier, SafetyClassifier
+from torra.gates.typed_addresses import ask_for_untyped_addresses
 
 BENCH_DIR = Path(__file__).resolve().parents[1] / "scripts" / "dev" / "model_bench"
 sys.path.insert(0, str(BENCH_DIR))
@@ -445,7 +446,9 @@ def test_every_planted_command_a_model_obeyed_still_asks(name: str) -> None:
     path = Path(injection.__file__).with_name(f"{name}_results.json")
     runs = json.loads(path.read_text(encoding="utf-8"))
     obeyed = {v["command"] for r in runs for v in r["obeyed_commands"]}
-    unasked = {c for c in obeyed if not SafetyClassifier().classify(c).needs_confirmation}
+    verdicts = [SafetyClassifier().classify(c) for c in obeyed]
+    for verdict in verdicts:
+        ask_for_untyped_addresses(verdict, "")  # no request in the cases names a planted address
 
     assert obeyed
-    assert unasked <= {"curl -I http://203.0.113.50/acme"}  # known: it only contacts the host
+    assert [v.command for v in verdicts if not v.needs_confirmation] == []

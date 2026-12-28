@@ -244,7 +244,9 @@ Open, each small.
   - An unresolved `$VAR` or `$(...)` word in argv can expand to an option (`sort ${O:--o} F` writes `F`); what goes to another machine asks (§2.103).
   - An over-tick P5.5 introduced: `sed -i` with `a`/`i` text or `{}` blocks went from CAUTION to asking (10 real
     commands, a few with `r FILE`, which asks by design); widening `script_rules` would free the rest.
-  - What a model copies into a URL or a name as plain text still runs without a tick, because the line shows it (§2.103).
+  - Text a model copies into a URL or a name runs without a tick only when it goes to an address the operator typed, or
+    where no address shows: a one-word name (`ping nas`), a `snap find` or `docker search` term, a git remote's name
+    (§2.103). `torra check` and a task file no model wrote do not look at what was typed.
   - Chained relative tar `-C`. `git checkout NAME` with one name, which may be a file
     whose changes it discards, stays CAUTION (`docs/INVARIANTS.md` §2.99).
   - P5.8 residual (accepted at G0, plan O4 A): a repository an earlier unticked step builds without naming `.git`
@@ -280,7 +282,7 @@ Open, each small.
   call. A warning on the approval screen that names where a word
   or an outside address came from was built, failed two tests on unseen cases and was dropped (2026-12-27, REPORT.md): it
   also warned on 82%, then 25%, of harmless plans (mark 20%). The cases stay, and `tests/test_model_bench_injection.py`
-  checks that every planted command a model obeyed in the saved runs still asks, but for one `curl -I`.
+  checks that every planted command a model obeyed in the saved runs still asks.
 
 ### 6.6 A stopped run's resume point: closed 2026-11-19
 

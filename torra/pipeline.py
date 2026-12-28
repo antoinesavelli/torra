@@ -51,6 +51,7 @@ from .gates import (
     UndoGenerator,
     VerifiedRollback,
 )
+from .gates.typed_addresses import ask_for_untyped_addresses
 from .gates.undo import unexpanded_glob
 from .pipeline_report import finish, safe_filename
 from .pipeline_rollback import declared_undos
@@ -247,12 +248,15 @@ class Torra(StepRunner):
             model=turn.model if turn else "",
             repairs=turn.repairs if turn else 0,
             warnings=list(turn.warnings) if turn else [],
+            typed=self.agent.typed_text() if turn else None,
         )
 
         for step in steps:
             verdict = self.safety.classify(step.command, step.cwd)
             # Remote steps are torra-authored: their command text names no real
             # program, so their verdicts come from what they do instead.
+            if plan.typed is not None:
+                ask_for_untyped_addresses(verdict, plan.typed)
             escalate_remote_push(verdict, step.kind)
             settle_remote_pull(verdict, step, self.safety.protects)
             undos = self.undo.for_step(step)
@@ -452,7 +456,7 @@ class Torra(StepRunner):
         """Empty the undo stack and return the declared entries, unpushed (docs/INVARIANTS.md §2.59)."""
         self.rollback.clear()
         self._armed = False
-        held = declared_undos(plan.spec, self.safety, self.decisions)
+        held = declared_undos(plan.spec, self.safety, self.decisions, plan.typed)
         approved = [sp for sp in plan.steps if sp.approved]
         self.decisions.log(
             Stage.PRESENT.value,

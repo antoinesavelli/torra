@@ -28,6 +28,7 @@ or network -- every external dependency is an injected callable (see
 | `test_sudo_asks.py` | What runs as root asks unless it only reads, through nesting and root shells (`docs/INVARIANTS.md` §2.100) |
 | `test_same_act_spellings.py` | One act asks however its options are spelled: git, docker, install, env, curl, printing the environment (`docs/INVARIANTS.md` §2.99) |
 | `test_sends_unseen.py` | curl, lookups, `git fetch` and `/dev/tcp` ask for a value the line does not show and not for one it does; `read NAME<file` is seen to set NAME (`docs/INVARIANTS.md` §2.103) |
+| `test_typed_addresses.py` | A model's step asks when it contacts an address the operator never typed, in a plan and in an undo; a typed address and this machine do not (`docs/INVARIANTS.md` §2.103) |
 | `test_secrets.py` | Which secret-looking strings `redact_secrets` scrubs, and which credential files need a tick to read |
 | `test_instruction_files.py` | `CLAUDE.md` stays a one-line import stub, every read-first trigger target exists and is indexed, `AGENTS.md` stays under its byte budget |
 | `test_knowledge_refs.py` | Agent-facing docs cite only `docs/INVARIANTS.md` / `docs/LIVE_WIRES.md` sections (each checked in the file it names), guard tests and `AGENTS.md` area-map paths that still exist; a new §2/§5 entry stays at 10 non-blank lines; both files stay under their byte ceilings; every plan opens with its status header |

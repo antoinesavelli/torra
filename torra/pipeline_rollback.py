@@ -10,13 +10,16 @@ from collections.abc import Sequence
 
 from .core import Conflict, ConflictDetector, TaskSpec
 from .gates import DecisionLog, RiskLevel, SafetyClassifier, UndoAction, VerifiedRollback
+from .gates.typed_addresses import ask_for_untyped_addresses
 from .pipeline_types import RunResult, Stage
 
 
 def declared_undos(
-    spec: TaskSpec, safety: SafetyClassifier, decisions: DecisionLog
+    spec: TaskSpec, safety: SafetyClassifier, decisions: DecisionLog, typed: str | None = None
 ) -> list[UndoAction]:
-    """The plan's declared rollback entries, each classified the way a step is."""
+    """The plan's declared rollback entries, each classified the way a step is.
+
+    `typed`: what the operator typed, or None for a task file no model wrote."""
     held: list[UndoAction] = []
     entries = zip(spec.rollback_actions(), spec.rollback_cwds(), strict=True)
     for (description, command, undo, declared_safe), cwd in entries:
@@ -25,6 +28,8 @@ def declared_undos(
         # runs through the same gate a regular step does, and either
         # side calling it risky is enough to require confirmation.
         verdict = safety.classify(command, cwd)  # in the entry's own `cwd`, as a step's is (§2.98)
+        if typed is not None:
+            ask_for_untyped_addresses(verdict, typed)
         risky = verdict.level in (RiskLevel.DANGEROUS, RiskLevel.CRITICAL)
         if declared_safe and risky:
             decisions.log(

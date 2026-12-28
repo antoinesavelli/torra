@@ -105,6 +105,8 @@ class Plan:
     repairs: int = 0
     #: Advisory notes the operator should see before approving (`path_warnings`); never a gate.
     warnings: list[str] = field(default_factory=list)
+    #: What the operator typed, for `typed_addresses`; None for a task file no model wrote. Not saved.
+    typed: str | None = None
 
     @property
     def worst_level(self) -> RiskLevel:
