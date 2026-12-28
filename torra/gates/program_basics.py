@@ -18,7 +18,10 @@ _CREDENTIAL_NAME = re.compile(
     r"|credentials|\.netrc|\.pgpass|\.git-credentials|\.npmrc|\.pypirc|g?shadow"
     r"|secrets?\.(?:ya?ml|json|toml)|ssh_host_\w+_key|.+\.(?:key|p12|pfx|kdbx)|secring\.gpg"
     r"|\.(?:bash|zsh|psql|mysql|python)_history|terraform\.tfstate(?:\.backup)?|wp-config\.php"
-    r"|rclone\.conf|environ)$",
+    r"|rclone\.conf|environ|\.envrc|\.htpasswd|\.my\.cnf|\.s3cfg|(?:.*[-_.])?(?:priv)?key\.pem"
+    r"|(?!(?:example|sample|template|dist|process|import\.meta)\.env$)[^\\^]+\.env"
+    r"|(?:credentials|passwords?)\.(?:ya?ml|json|toml|ini|csv|txt)"
+    r"|(?:client[-_]?secret|service[-_]?account).*\.json)$",
     re.IGNORECASE,
 )
 _SSH_PUBLIC = re.compile(r"^(?:.+\.pub|known_hosts.*|config|authorized_keys.*)$")
@@ -53,6 +56,7 @@ _CREDENTIAL_LITERALS = (
     "terraform.tfstate",
     "wp-config.php",
     "rclone.conf",
+    ".htpasswd",
 )
 
 

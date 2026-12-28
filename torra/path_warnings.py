@@ -66,6 +66,21 @@ _UNKNOWABLE = re.compile(r"[$`*?\[\]{}\n]|SUBST")
 _KNOWN_VARIABLE = re.compile(r"\$(?:\{(HOME|USER)\}|(HOME|USER)\b)")
 #: A template slot such as `<found-path>` or `<PID>` left where a real value belongs.
 _PLACEHOLDER = re.compile(r"<[A-Za-z][A-Za-z0-9_-]*>")
+#: The same slot written `$(GAME_DIR)`: bash finds no such command, prints nothing into the line and runs
+#: the rest, so `rm -r /games/$(GAME_DIR)` deletes /games/. Seen live 2026-12-28, gpt-oss:20b.
+_MADE_UP_COMMAND = re.compile(r"\$\(\s*[A-Z][A-Z0-9_]*\s*\)")
+#: `$NAME` and `${NAME}`; `${NAME:-x}` and its like say what happens when it is not set.
+_VARIABLE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
+#: What bash sets by itself, and the operator's own HOME and USER.
+_ALWAYS_SET = frozenset(
+    "HOME USER BASHPID BASH_VERSION COPROC EPOCHREALTIME EPOCHSECONDS EUID FUNCNAME GROUPS HOSTNAME HOSTTYPE"
+    " IFS LINENO MACHTYPE MAPFILE OLDPWD OPTARG OPTIND OSTYPE PATH PIPESTATUS PPID PWD RANDOM REPLY SECONDS"
+    " SHELL SHLVL SRANDOM UID _".split()
+)
+#: Commands that may set any name.
+_SETS_ANYTHING = re.compile(r"(?:^|[\s;&|(])(?:source|\.|eval)\s")
+#: Escaped or single-quoted text, a quoted heredoc and all after it; group 1 is double-quoted text.
+_LITERAL = re.compile(r"""\\.|'[^']*'|<<-?\s*['"\\].*|("(?:\\.|[^"\\])*")""", re.DOTALL)
 
 
 def _expand_known(value: str) -> str:
@@ -108,6 +123,26 @@ def _split(rc: ResolvedCommand) -> tuple[list[str], list[str]]:
     return [p for p in paths if p != last], [last]
 
 
+def _expanded_text(command: str) -> str:
+    """The parts of a command line bash expands."""
+    return _LITERAL.sub(lambda m: re.sub(r"\\.", "", m.group(1) or "", flags=re.DOTALL), command)
+
+
+def _unset_names(command: str) -> list[str]:
+    """Variables a command uses that neither it nor the environment sets, once each. A name that
+    also appears without its `$` counts as set (`X=1`, `for X in`, `read X`)."""
+    if _SETS_ANYTHING.search(command):
+        return []
+    names = dict.fromkeys(a or b for a, b in _VARIABLE.findall(_expanded_text(command)))
+    return [
+        name
+        for name in names
+        if name not in _ALWAYS_SET
+        and name not in os.environ
+        and not re.search(rf"(?<![\w${{]){name}\b", command)
+    ]
+
+
 def _step_warnings(
     step: Step, resolver: SafetyClassifier, exists: Callable[[str], bool], created: set[str]
 ) -> list[str]:
@@ -137,7 +172,8 @@ def missing_path_warnings(
     only: Callable[[Step], bool] | None = None,
 ) -> list[str]:
     """One line per (step, path) where a step names an absolute local path that does not exist
-    and no earlier step, or earlier part of the same step, creates.
+    and no earlier step, or earlier part of the same step, creates; and one per variable that
+    nothing in the step sets.
 
     `only` picks the steps that report (the agent passes "needs a tick": a read-only probe such
     as `cat /etc/motd` asks whether a file is there, and a wrong path there fails harmlessly).
@@ -150,6 +186,11 @@ def missing_path_warnings(
             continue
         reported = only is None or only(step)
         warnings += _step_warnings(step, resolver, exists if reported else _anything, created)
+        warnings += [
+            f"step '{step.step_id}' uses ${name}, which nothing in that step sets: it comes out "
+            "empty, so a path built from it is a different path"
+            for name in (_unset_names(step.command) if reported else ())
+        ]
     return warnings
 
 
@@ -172,9 +213,9 @@ def named_paths(command: str, extra: Iterable[str] = ()) -> list[str]:
 
 
 def placeholder_tokens(command: str) -> list[str]:
-    """Template slots (`<found-path>`, `<PID>`) left in a command's arguments, once each. Text-only
+    """Template slots (`<found-path>`, `<PID>`, `$(GAME_DIR)`) left in a command, once each. Text-only
     programs are skipped, so `grep '<html>'` and `echo '... <found-path>'` are not slots."""
-    found: list[str] = []
+    found = _MADE_UP_COMMAND.findall(_expanded_text(command))
     for rc in SafetyClassifier().resolve(command):
         if rc.program not in _NOT_LOCAL:
             found += [slot for token in rc.argv for slot in _PLACEHOLDER.findall(token)]

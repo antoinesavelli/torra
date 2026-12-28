@@ -214,8 +214,10 @@ Open, each small.
   Also open: a `$VAR` or `{a,b}` in `touches` is taken literally; a dangling symlink or a loop is snapshotted as
   absent, so its undo deletes the link and verifies as "undone" (`not target.exists()` is then true); `remote_edit`
   reads a `remote_push` step's `reads` file with no regular-file or size check (after approval).
-- **`cat /secret.env` is SAFE (found 2026-10-14, security call).** Only a file named exactly `.env` counts as a
-  credential read; re-checked 2026-10-27, still SAFE.
+- **Files that hold a secret are known by name** (`docs/INVARIANTS.md §2.74`): `secret.env`, `credentials.json` and
+  their like ask since 2026-12-28; a password in `notes.txt` or `config.yml`, and a `.pem` not named as a key, do not.
+- **A made-up name in small letters is not caught**: `$(game_dir)` runs as an unknown command, which
+  asks but carries no warning that it comes out empty.
 - **`unzip` false positive (found 2026-10-14).** As a `known_programs` writer, `unzip /home/user/archive.zip -d /tmp`
   is DANGEROUS because every operand counts as a destination (`docs/INVARIANTS.md §2.54`); re-checked 2026-10-27.
 - **Stale comment.** `torra/gates/router.py:92` says `muse-glimmer:30b` is still pulled; it is not (`ollama list`).

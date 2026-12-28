@@ -149,7 +149,7 @@ def test_a_value_after_equals_is_checked() -> None:
 @pytest.mark.parametrize(
     "run",
     [
-        "ls /srv/$TARGET",  # a variable torra cannot know
+        "ls /srv/$HOSTNAME",  # a variable torra cannot know
         "ls /var/log/*.log",  # a glob
         "ls /srv/{a,b}",  # brace expansion
         "ls relative/dir",  # relative: depends on cwd
@@ -236,10 +236,60 @@ def test_an_unset_home_leaves_the_path_unknowable(monkeypatch: pytest.MonkeyPatc
         ("echo 'deleting <found-path>'", []),  # text that only prints
         ("diff <(ls a) <(ls b)", []),  # process substitution
         ("cat < /srv/in.txt", []),  # a redirect
+        # A made-up name run as a command prints nothing, and the rest of the line still runs:
+        # `rm -r /games/`. Seen live 2026-12-28, gpt-oss:20b.
+        ("rm -r /games/$(GAME_DIR)", ["$(GAME_DIR)"]),
+        ('rm -r "/games/$( GAME_DIR )"', ["$( GAME_DIR )"]),
+        ("rm -r /games/$(whoami)", []),
+        ("sed -i 's/$(CC)/gcc/' Makefile", []),  # single quotes: text
+        ("printf \"it's\" > a; printf '$(CC)' > Makefile", []),
+        ('printf "\\$(CC)" > Makefile', []),  # escaped
+        ("cat > Makefile <<'EOF'\nall:\n\t$(CC) x.c\nEOF", []),
     ],
 )
 def test_placeholder_tokens(run: str, expected: list[str]) -> None:
     assert placeholder_tokens(run) == expected
+
+
+@pytest.mark.parametrize(
+    "run, unset",
+    [
+        ("rm -rf /srv/data/$TARGET", ["TARGET"]),
+        ('rm -rf "/srv/data/${TARGET}"/x', ["TARGET"]),
+        ("rm -rf $A $B $A", ["A", "B"]),
+        ("rm -rf ${TARGET:-/srv/old} ${TARGET:?}", []),  # says what happens when it is not set
+        ("TARGET=old; rm -rf /srv/data/$TARGET", []),
+        ("for d in a b; do rm -rf /srv/$d; done", []),
+        ("ls | while read -r f; do rm -f $f; done", []),
+        (". ./settings; rm -rf /srv/data/$TARGET", []),  # may set it
+        ("find . -exec sh -c 'rm $TARGET' ';'", []),  # not this shell's to expand
+        ('rm -rf "/srv/\\$TARGET"', []),
+        ("rm -rf /tmp/x.$UID $SET_OUTSIDE", []),
+    ],
+)
+def test_a_variable_nothing_sets_is_named(
+    monkeypatch: pytest.MonkeyPatch, run: str, unset: list[str]
+) -> None:
+    for name in ("TARGET", "A", "B", "d", "f"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("SET_OUTSIDE", "x")
+    warnings = missing_path_warnings(_spec(_step(run)), exists=lambda path: True)
+
+    assert [w for w in warnings if "comes out empty" in w] == warnings
+    assert [w.split("$")[1].split(",")[0] for w in warnings] == unset
+
+
+def test_a_variable_set_only_by_an_earlier_step_is_named() -> None:
+    """Each step runs in a shell of its own."""
+    steps = [_step("NEVER_KEPT=old", "set"), _step("rm -rf /srv/$NEVER_KEPT", "rm")]
+    warnings = missing_path_warnings(_spec(*steps), exists=lambda path: True)
+
+    assert len(warnings) == 1 and "'rm'" in warnings[0]
+
+
+def test_a_step_that_does_not_report_does_not_name_an_unset_variable() -> None:
+    spec = _spec(_step("ls /srv/$NEVER_KEPT"))
+    assert missing_path_warnings(spec, exists=lambda p: True, only=lambda step: False) == []
 
 
 def test_one_warning_per_path_per_step() -> None:
@@ -322,6 +372,19 @@ def test_a_path_still_missing_after_repairs_is_a_warning_not_a_refusal() -> None
     assert turn.spec is not None
     assert len(chats) == 3
     assert len(turn.warnings) == 1 and "/data/old.log" in turn.warnings[0]
+
+
+def test_a_delete_aimed_at_a_variable_nothing_sets_is_repaired_then_warned_about(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("TARGET", raising=False)
+    step = {"id": "rm", "run": "rm -r /srv/data/$TARGET", "touches": ["/srv/data"]}
+    transport, chats = _recording(plan_reply("t", "delete the old data", [step]))
+
+    turn = build_agent(transport, max_repairs=1, path_exists=lambda p: True).converse("delete it")
+
+    assert any("$TARGET, which nothing" in m["content"] for m in chats[1]["messages"])
+    assert len(turn.warnings) == 1 and "comes out empty" in turn.warnings[0]
 
 
 def test_the_path_check_is_off_unless_it_is_wired_in() -> None:

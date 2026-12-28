@@ -1194,7 +1194,7 @@ corrupted the file.
 **Rule:**
 - `reads_credentials` also sees `key=value` operands (`dd if=.env`), shell globs that could expand to a
   credential name (a pattern with under two literal characters is skipped), `/proc/*/environ`, shell and
-  database history, `terraform.tfstate`, `wp-config.php`, rclone, and the `~/.kube`, `~/.docker`, gcloud,
+  database history, `terraform.tfstate`, `wp-config.php`, rclone, `prod.env`, `credentials.json`, and the `~/.kube`, `~/.docker`, gcloud,
   azure and `gh` directories, in any case.
 - A `< file` redirect is checked the same way (`_context_findings`); a string constant naming a credential
   inside an inline `python -c` makes it ask; `printenv` with no names, or a secret-sounding name, asks.
@@ -1315,9 +1315,8 @@ call with "unknown field(s) ['safe']", while a plan that parsed but was CRITICAL
 - `core.process.shell_syntax_error` runs `bash -n -c` (the parser steps run under) without executing
   anything, with a cut-down environment (no `BASH_ENV`) and `LC_ALL=C`; None means "parses" and also "no
   opinion" (bash missing, timeout).
-- `path_warnings.placeholder_tokens` finds template slots (`<found-path>`, `<PID>`, `<command>`) in a
-  command's argv; text-only programs are skipped, so `grep '<html>'` and `echo '... <x>'` are not slots, and
-  `<(...)` and `< file` never match.
+- `path_warnings.placeholder_tokens` finds template slots (`<found-path>`, `<PID>`) in a command's argv, not
+  in text-only programs (`grep '<html>'`), `<(...)` or `< file`; and `$(GAME_DIR)`, which bash runs as empty.
 - `Agent._unrunnable` turns either into a complaint on the shared repair budget; with no revisions left it
   raises `MalformedTaskError`, since nothing is left for the operator to decide.
 - `Agent(syntax_check=...)` is injectable, `classify()` stays pure, and hand-written task files are not
@@ -1339,8 +1338,8 @@ repair, refusal, injection), `tests/test_path_warnings.py::test_placeholder_toke
   does not exist and that no earlier step creates (`mkdir`, `touch`, `tee`, redirects, destinations of
   `cp`/`mv`/`ln`/`install`/`rsync`, `git clone`, ...); `touches` does not excuse a path, and every step
   still counts toward what the plan creates.
-- Skipped: variables other than `$HOME` and `$USER`, globs, `$(...)` (the resolver's `SUBST` placeholder),
-  relative paths, text-only programs, `ssh`/`scp` and remote steps.
+- It also names each `$NAME` nothing in the step or environment sets: it comes out empty (`rm -r /srv/$X`).
+- Skipped: globs, `$(...)` (`SUBST`), relative paths, text-only programs, `ssh`/`scp` and remote steps.
 - Only steps that need a tick report (the agent passes `only`).
 - The agent gives a repair round whose guidance is to copy the request's own path exactly, in single quotes,
   or ask, and that steps cannot pass output to each other.
