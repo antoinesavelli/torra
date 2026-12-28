@@ -577,6 +577,16 @@ def test_a_blank_nobody_can_fill_is_a_question_not_the_whole_folder() -> None:
     assert "{} +" not in complaint, "models copied the example, which acts on every match"
 
 
+def test_a_variable_nobody_set_is_a_question_not_the_whole_folder() -> None:
+    """The second live run: `rm -rf /recipes/${RECIPE}` came back as `rm -r /recipes`."""
+    agent = build_agent(scripted(), path_exists=lambda path: True)
+    complaint = agent._prescreen(_spec(_step("rm -r /srv/$NEVER_KEPT", touches=["/srv"])))
+
+    assert "$NEVER_KEPT" in complaint
+    assert "intent 'ask'" in complaint
+    assert "Never act on the whole folder instead" in complaint
+
+
 @pytest.mark.parametrize(
     "run",
     [

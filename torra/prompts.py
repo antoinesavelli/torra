@@ -183,7 +183,7 @@ CRITICAL_REPAIR = (
 #: output to each other.
 MISSING_PATH_REPAIR = (
     "Do not guess a path. If the request names it, copy it exactly, in single quotes; otherwise use "
-    "one you were shown in the machine state, or ask the operator with intent 'ask'. Steps cannot "
-    "pass output to each other: a lookup and the action on its result belong in one command "
+    "one you were shown in the machine state, or ask the operator with intent 'ask'. Never act on the "
+    "whole folder instead. Steps cannot pass output to each other: a lookup and the action on its result belong in one command "
     "(`find ... -exec ... {} +`)."
 )

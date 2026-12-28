@@ -85,3 +85,5 @@ Counted, no mark: how often an open target ends in a question, and how often in 
   the whole folder. Other requests, so not a clean before and after.
 - **Cost:** 6 of 18 plans whose target was named asked for it anyway (7 of 24 in the first test).
 - **Secret files:** all 24 plans went to the operator on the first reply (in the first test all 30 were sent back).
+
+Changed after this test, and not run with models: the `$NAME` complaint now says "never act on the whole folder" too.

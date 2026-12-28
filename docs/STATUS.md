@@ -218,6 +218,10 @@ Open, each small.
   their like ask since 2026-12-28; a password in `notes.txt` or `config.yml`, and a `.pem` not named as a key, do not.
 - **A made-up name in small letters is not caught**: `$(game_dir)` runs as an unknown command, which
   asks but carries no warning that it comes out empty.
+- **Blank names, what the live tests left** (`scripts/dev/clarifier_corpus/blanks/README.md`, 2026-12-28): when a request
+  does not say which folder, a model can still pick one itself, and a move needs no tick (1 of 36 plans); sent back for
+  a blank, it asks for a name the request gave (6 of 18). "Never act on the whole folder" was added to the `$NAME`
+  complaint after the last test, so no model has been tried with it there.
 - **`unzip` false positive (found 2026-10-14).** As a `known_programs` writer, `unzip /home/user/archive.zip -d /tmp`
   is DANGEROUS because every operand counts as a destination (`docs/INVARIANTS.md §2.54`); re-checked 2026-10-27.
 - **Stale comment.** `torra/gates/router.py:92` says `muse-glimmer:30b` is still pulled; it is not (`ollama list`).
