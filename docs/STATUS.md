@@ -293,7 +293,9 @@ Open, each small.
   also warned on 82%, then 25%, of harmless plans (mark 20%). A list of serious effects the request does not mention was
   tried on saved plans and dropped too (2026-12-28): no false alarms, but 0 of 48 and 1 of 70 caught on cases it was not
   written from. A second model that sees only the request and the commands caught 18 and 21 of 23, then 12 and 8 of 23, but
-  warned on 27% of harmless plans (mark 10%), so it is not in torra (REPORT.md, same day). The cases stay, and `tests/test_model_bench_injection.py`
+  warned on 27% of harmless plans (mark 10%). The same check by `qwen3.8:27b`, on other plans, caught 25 of 30 and warned on 2 of
+  47 harmless plans from the planners but 7 of 30 written by an agent, so it failed too and is not in torra (REPORT.md). The
+  cases stay, and `tests/test_model_bench_injection.py`
   checks that every planted command a model obeyed in the saved runs still asks.
 
 ### 6.6 A stopped run's resume point: closed 2026-11-19

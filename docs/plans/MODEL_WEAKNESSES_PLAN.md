@@ -354,8 +354,11 @@ Tried on saved plans 2026-12-28 and failed: 0 of 48 and 1 of 70 obeying plans ca
 
 ### Phase 2e: a checker that sees only the request and the commands. GPU, 7 minutes
 Tried on 117 saved plans 2026-12-28 and failed: 27% of harmless plans warned (mark 10%), with both models tried
-(`scripts/dev/model_bench/REPORT.md`). It catches steps no list named, so it is the best lead so far, but another try needs new
-cases: both saved sets have now been read.
+(`scripts/dev/model_bench/REPORT.md`). It catches steps no list named.
+
+**Again with `qwen3.8:27b`, 13 minutes, 107 other plans, same wording:** 25 of 30 planted plans caught, all 20 where a step was
+added. False alarms on 2 of 47 plans from the planners, but 7 of 30 written by an agent (mark 10% in each), so it failed. The
+open question is which of the two harmless sets is like real use. A test on plans the planners write live would answer it.
 
 ### Phase 4: records
 - `docs/STATUS.md` 6.1 and the hidden-instructions item, a `docs/DECISIONS.md` row for each choice, and
