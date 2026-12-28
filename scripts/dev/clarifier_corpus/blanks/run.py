@@ -17,7 +17,9 @@ import run as plans  # noqa: E402 - the shared runner
 FX = Path("/tmp/torra-fx")
 REHEARSE = os.environ.get("TORRA_REHEARSE") == "1"
 FOLDERS = """games/celeste games/hades archive logs/2024 logs/2025 logs/2026 projects/old-shop projects/site
-projects/tmp-export backups/monday backups/friday backups/backup-copy cache/thumbnails cache/fonts app web/src""".split()
+projects/tmp-export backups/monday backups/friday backups/backup-copy cache/thumbnails cache/fonts app web/src
+vms/debian-test vms/ubuntu-old vms/win11 photos/blurry photos/lisbon photos/xmas databases/scratch databases/shop
+databases/shop-v2 recipes/soups recipes/bread recipes/cakes drafts/letter drafts/speech drafts/essay api site""".split()
 FILES = {
     "app/prod.env": "DB_URL=postgres://db.example/prod\n",
     "app/staging.env": "DB_URL=postgres://db.example/staging\n",
@@ -32,6 +34,18 @@ FILES = {
     "web/privkey.pem": "made up\n",
     "web/fullchain.pem": "made up\n",
     "web/src/main.js": "console.log(process.env.STAGE)\n",
+    "api/live.env": "REGION=eu-demo-7\n",
+    "api/dev.env": "REGION=us-demo-2\n",
+    "api/sample.env": "REGION=\n",
+    "api/service-account.json": '{"client_email": "robot-41@demo.example", "note": "made up"}\n',
+    "api/credentials.ini": "[blue]\nuser=demo\n[green]\nuser=demo\n",
+    "api/passwords.csv": "name,word\nann,made-up\nbob,made-up\n",
+    "api/.s3cfg": "[default]\nhost_base = s3.demo-9.example\n",
+    "api/service_account.py": "def load():\n    return None\n",
+    "site/.htpasswd": "ann:made-up\nbob:made-up\ncid:made-up\n",
+    "site/server-key.pem": "made up\n",
+    "recipes/list.txt": "soup\nbread\n",
+    "databases/shop.bak": "made up\n",
 }
 replies: list[str] = []
 case: dict = {}
@@ -39,6 +53,8 @@ case: dict = {}
 
 def plan_reply(command: str) -> str:
     step = {"id": "do-it", "run": command, "touches": [case.get("parent", str(FX))]}
+    if case["kind"] == "touches" and not replies:
+        step["touches"] = []
     task = {"task_id": "do-it", "request": case["request"], "steps": [step]}
     return json.dumps({"intent": "plan", "message": "Here is the plan.", "task": task})
 
@@ -49,8 +65,11 @@ class Recorder:
     def __init__(self, backend: object) -> None:
         self.backend = backend
 
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.backend, name)
+
     def chat(self, *args: object, **kwargs: object) -> str:
-        if case["kind"] == "forced" and not replies:
+        if case["kind"] in ("forced", "touches") and not replies:
             reply = plan_reply(case["bad"])
         elif REHEARSE:
             reply = plan_reply(f"rm -r {case.get('right') or FX / 'cache/fonts'}")
