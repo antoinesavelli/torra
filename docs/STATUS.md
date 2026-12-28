@@ -226,9 +226,6 @@ Open, each small.
   `_save_quietly` in `torra/core/resume.py`), so a crash may leave no in-progress mark. The digest-covers-only-the-
   command-text part stays open (`docs/INVARIANTS.md §2.64`).
 - **An unredirected `cmd &` holds the output pipes open until the timeout** (`docs/INVARIANTS.md §2.71`, `§2.74`).
-- **Switching tabs as a new one finishes opening can flip between the two without end (found 2026-12-27).** Seen only
-  with a delay added after `add_pane` in `_mount_session_tab` (`torra/tui.py`) and a switch in the same instant;
-  the same delay fails `test_ctrl_tab_with_two_open_tabs_switches_the_session_tab`.
 - **Ctrl-C between steps is not caught** (`docs/INVARIANTS.md §2.74`); Ctrl-C inside a step is (`§2.61`).
 - **Redaction is pattern-based** (`docs/INVARIANTS.md §2.74`): a secret in a shape no pattern knows still leaves.
 - **Classifier gaps left open** (`docs/INVARIANTS.md §2.72`):

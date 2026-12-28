@@ -12,6 +12,7 @@ constructs a RunResult directly rather than round-tripping the whole pipeline.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from pathlib import Path
@@ -1762,6 +1763,33 @@ async def test_ctrl_tab_with_two_open_tabs_switches_the_session_tab(tmp_path: Pa
         app.action_next_tab()
         await pilot.pause(0.2)
         assert app.active_session_id == second_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("beats", [0, 1, 2, 3, 5])
+@pytest.mark.parametrize("presses", [1, 2, 3])
+async def test_switching_as_a_new_tab_opens_ends_on_the_tab_asked_for(
+    tmp_path: Path, presses: int, beats: int
+) -> None:
+    """The two tabs used to take turns without end when the switch came in the same instant."""
+    app = build(tmp_path, scripted({"intent": "answer", "message": "ok"}))
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        first_id = app.active_session_id
+        app.action_new_tab()
+        await app.workers.wait_for_complete()
+        second_id = next(i for i in app.sessions if i != first_id)
+        for _ in range(beats):
+            await asyncio.sleep(0)
+
+        for _ in range(presses):
+            app.action_prev_tab()
+        await pilot.pause(0.2)
+
+        wanted = first_id if presses % 2 else second_id
+        assert app.active_session_id == wanted
+        assert app.query_one("#sessions", TabbedContent).active == f"tab-{wanted}"
+        assert app.focused is app._prompt(wanted)
 
 
 class _FakeBackend:

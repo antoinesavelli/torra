@@ -1632,7 +1632,7 @@ class TorraApp(App[None]):
                 self._greet(meta.session_id, self.ollama.last_status)
             else:
                 self._replay_transcript(meta.session_id)
-            self._prompt(meta.session_id).focus()
+            self._focus_prompt(meta.session_id)
 
         self.run_worker(_mount_and_activate(), exclusive=False)
 
@@ -1744,7 +1744,13 @@ class TorraApp(App[None]):
             self._tick_spinner(session_id)
         else:
             self._status(session_id, "")
-        self._prompt(session_id).focus()
+        self._focus_prompt(session_id)
+
+    def _focus_prompt(self, session_id: str) -> None:
+        """Focus an active tab's prompt without the pane then activating itself: with two switches
+        in flight, each activation would bring back the other tab, without end."""
+        with self.prevent(TabPane.Focused):
+            self._prompt(session_id).focus()
 
     @on(TabbedContent.TabActivated, "#sidebar", pane="#sidebar-evidence")
     def _sidebar_evidence_activated(self, event: TabbedContent.TabActivated) -> None:
