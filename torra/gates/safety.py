@@ -2,7 +2,7 @@
 
 Depends on: torra.gates.safety_resolve (resolution), torra.gates.safety_judge (per-program rules),
 torra.gates.safety_types (the value types, re-exported here), torra.gates.safety_tables,
-torra.gates.program_basics (`names_git_dir`), torra.gates.unseen_values (what a curl line does not show).
+torra.gates.program_basics (`names_git_dir`), torra.gates.unseen_values (what a line sends without showing it).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from .safety_judge import _GIT_DIR_WHY, CommandJudge
 from .safety_resolve import CommandResolver
 from .safety_tables import ANSI_C_QUOTED, EXPANSION, SAFE_REDIRECT_TARGETS, WORD_ENDS
 from .safety_types import ORDER, ResolvedCommand, RiskLevel, Verdict
-from .unseen_values import LineValues
+from .unseen_values import LineValues, sent_words
 
 #: Why a verdict came from a second reading of the text after `<<` (docs/INVARIANTS.md §2.97).
 _HEREDOC_READINGS = {
@@ -25,7 +25,10 @@ _HEREDOC_READINGS = {
     "data": "the lines after the heredoc are judged on their own as well",
 }
 
-_SENDS_UNSEEN = "curl sends a value this line does not show: a file's contents, a command's output or a variable"
+_SENDS_UNSEEN = (
+    "sends another machine a value this line does not show: a file's contents, "
+    "a command's output or a variable"
+)
 
 _NESTED_READING = "read with the quotes inside each `$(...)` or backtick span nested as bash does"
 
@@ -216,7 +219,7 @@ class SafetyClassifier(CommandResolver, CommandJudge):
             )
 
         context = self._context_findings(resolved, levels, text) + self._cwd_findings(levels)
-        context += self._curl_findings(resolved)
+        context += self._sent_findings(resolved)
         for level_, why in context:
             levels.append(level_)
             reasons.append(f"{level_.value.upper()}: {why}")
@@ -239,13 +242,18 @@ class SafetyClassifier(CommandResolver, CommandJudge):
             found.append((RiskLevel.DANGEROUS, f"runs in {where} and writes: {_GIT_DIR_WHY}"))
         return found
 
-    def _curl_findings(self, resolved: list[ResolvedCommand]) -> list[tuple[RiskLevel, str]]:
-        """A curl word that holds a value the line does not show, or that xargs adds (§2.103)."""
-        unseen = "curl" in self.line.fed
-        for words in (self._tokenize(rc.source) for rc in resolved if rc.program == "curl"):
-            at = next((i for i, w in enumerate(words) if w.rsplit("/", 1)[-1] == "curl"), 0)
-            unseen = unseen or not all(map(self.line.shows, words[at:]))
-        return [(RiskLevel.DANGEROUS, _SENDS_UNSEEN)] if unseen else []
+    def _sent_findings(self, resolved: list[ResolvedCommand]) -> list[tuple[RiskLevel, str]]:
+        """What would send another machine a value the line does not show, or that xargs adds (§2.103)."""
+        line = self.line
+        names = [
+            rc.program
+            for rc in resolved
+            if line.sends_unseen(rc.program, self._tokenize(rc.source), rc.argv)
+        ]
+        names += [program for program, argv in line.fed if sent_words(program, argv)]
+        if not all(map(line.shows, line.sockets)):
+            names.append("a /dev/tcp redirect")
+        return [(RiskLevel.DANGEROUS, f"{n} {_SENDS_UNSEEN}") for n in dict.fromkeys(names)]
 
     def _context_findings(
         self, resolved: list[ResolvedCommand], levels: list[RiskLevel], text: str

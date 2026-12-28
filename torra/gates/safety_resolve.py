@@ -545,6 +545,7 @@ class CommandResolver:
             written = self._strip(words, env)
             self.line.note(values_given(written))
             argv = self._substitute(written, env)
+            self.line.note_sockets(argv)
             if not argv:
                 continue
             self._note_builtin_assignments(argv)  # before the skip: `for PATH in /x` assigns
@@ -553,7 +554,7 @@ class CommandResolver:
             # read first: a payload's own segments reset them
             root, fed = self.became_root, self.through_xargs
             commands = self._unwrap(argv, segment, depth)
-            self.line.fed.update(rc.program for rc in commands if fed)
+            self.line.fed += [(rc.program, rc.argv) for rc in commands if fed]
             resolved += [replace(rc, as_root=True) for rc in commands] if root else commands
         return resolved
 
