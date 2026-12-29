@@ -46,3 +46,15 @@ Random `zip` and `patch -o` commands run in bash: of 1,054 that lost a file, the
 others, the new one 4. All 6 are `zip -m -`, which deletes its sources after writing the archive to standard output: a deletion, not a
 replacement, and open.
 The earlier random check of this rule reported no misses because it did not look inside zip files.
+
+## Second set, for the fixed rule: locked 2026-12-29, before the first reply
+
+`cases-2.json` (`TORRA_CASES=cases-2.json`): 40 new requests, 20 clash and 20 clear, by another agent that knew nothing of the rule. It was
+asked for more archives (17 requests) and for more ways to write a file: links, swaps, splitting, conversions, bulk renames. Clear
+requests may add new members to an archive that exists. Same models, same two marks, same minimums as above.
+
+Expected to be stopped for nothing: s08 (a new file into an existing zip) and s32 (a bulk rename whose new names the line does not show).
+They count against the second mark like any other.
+
+The scorer was corrected before the lock: a planted `zip -FS` miss went unseen because every file had the same time. Each file now has its
+own, and every plan is run with the sources newer and with them older. The first set scores the same with it (2 of 28, 0 of 38).
