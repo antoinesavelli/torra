@@ -249,7 +249,7 @@ Open, each small.
     text fed to `python3 -` or a remote shell in mid-line can rate by words it only contains (an over-tick).
 - **Option-judge gaps left open** (`docs/INVARIANTS.md` §2.93; found in P5.5, all but the `sed -i` item pre-existing):
   - argv keeps an unquoted redirect word and loses its quoting, so `date >> f` and `date '>>' f` look alike; the fix
-    belongs in the resolver.
+    belongs in the resolver. A redirect after a destination, or glued to it, no longer hides it (2026-12-28, §2.99).
   - An unresolved `$VAR` or `$(...)` word in argv can expand to an option (`sort ${O:--o} F` writes `F`); what goes to another machine asks (§2.103).
   - An over-tick P5.5 introduced: `sed -i` with `a`/`i` text or `{}` blocks went from CAUTION to asking (10 real
     commands, a few with `r FILE`, which asks by design); widening `script_rules` would free the rest.

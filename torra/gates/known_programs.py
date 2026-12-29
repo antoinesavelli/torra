@@ -209,6 +209,28 @@ def _flag_destinations(argv: Sequence[str]) -> list[str]:
     return found
 
 
+#: A redirect, which stays in argv as words: `2>&1`, `>log`, or `>` with its file in the next word.
+_REDIRECT_WORD = re.compile(r"(?:\d*|&|\{\w+\})[<>]")
+
+
+def _last_operands(argv: Sequence[str]) -> list[str]:
+    """The words that may be the last operand, the destination of `cp a b` and its like. After it can
+    come a redirect or an option with a value (`install a b -m 644 2>&1`), and argv does not say which
+    words those are, so each is taken too, back to the first that can only be the operand."""
+    operands = _operands(argv)
+    found: list[str] = []
+    for i in range(len(argv) - 1, 0, -1):
+        word, before = argv[i], argv[i - 1]
+        if not word.startswith("-"):
+            found.append(word)
+            if not (
+                _REDIRECT_WORD.match(word) or before.startswith("-") or _REDIRECT_WORD.match(before)
+            ):
+                break
+    # The first operand is a source, or the only one.
+    return found[:-1] if len(found) == len(operands) > 1 else found
+
+
 def _destinations(program: str, argv: Sequence[str]) -> list[str]:
     if program == "tar":
         return _tar_paths(argv)
@@ -216,7 +238,7 @@ def _destinations(program: str, argv: Sequence[str]) -> list[str]:
         return [a[3:] for a in argv[1:] if a.startswith("of=")]
     operands = _operands(argv)
     return (
-        operands[-1:] if program in LAST_OPERAND_DESTINATION else operands
+        _last_operands(argv) if program in LAST_OPERAND_DESTINATION else operands
     ) + _flag_destinations(argv)
 
 

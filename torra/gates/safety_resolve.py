@@ -21,7 +21,7 @@ from dataclasses import replace
 from .assignments import UNSEEN, assigned_names, exported_names
 from .heredocs import outside, surely_data
 from .nesting import heredocs, join_lines, spans
-from .quoting import join_continued_lines, quote_states
+from .quoting import join_continued_lines, part_redirects, quote_states
 from .safety_tables import (
     CONTROL_PREFIXES,
     HEREDOC_OPEN,
@@ -151,10 +151,8 @@ class CommandResolver:
     def _tokenize(self, segment: str) -> list[str]:
         """Tokenize one segment, recording rather than swallowing failures."""
         # shlex's own `comments=True` starts one at any `#`: `mv a#b /etc/passwd` lost its target.
-        states = quote_states(segment)
-        code = "".join(ch for ch, state in zip(segment, states, strict=True) if not state.comment)
         try:
-            return shlex.split(code)
+            return shlex.split(part_redirects(segment))
         except ValueError as exc:
             self.parse_failures.append(f"{segment!r}: {exc}")
             return segment.split()

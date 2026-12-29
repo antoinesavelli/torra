@@ -724,10 +724,8 @@ hazard.
 source (`_repeated_path_literal`) is DANGEROUS ("reopens this path, no declared backup"); it matches the
 repeated literal itself, not per-library save method names (refined by §2.55 so a plain double read is not
 flagged).
-**Why:** `python3 -c "openpyxl.load_workbook('budget.xlsx') ... wb.save('budget.xlsx')"` classified SAFE with
-no backup or rollback and no TUI checkbox, since `_judge`/BACKSTOP only knew shell-idiom overwrites and named
-destructive programs, and CAUTION alone renders no checkbox. Enumerating save spellings per library is the
-losing "list of things to detect" shape (`docs/DECISIONS.md` R-2, R-3).
+**Why:** A script that loaded `budget.xlsx` and saved over it was SAFE: only shell overwrites were known. A list of
+save spellings per library is the losing shape (`docs/DECISIONS.md` R-2, R-3).
 **Guarded by:**
 `tests/test_gates.py::TestSafety::test_an_interpreter_overwriting_a_file_it_also_read_is_not_silently_safe`
 **See:** §2.55, §2.54, `docs/DECISIONS.md` "Rejected"
@@ -766,31 +764,28 @@ visibility. Undo runs only in a `_sweep_rollback` within the same `execute()`: `
 `tests/test_pipeline.py::TestRemotePushEscalation`
 **See:** §2.52
 
-### 2.54 `zip` repacking a document over its own path was the sibling gap to §2.51 -- xlsx/odt are both zip containers, and `zip` had no dispatch rule at all
+### 2.54 `zip` onto a protected path asks
 
 **Rule:** `zip` is dispatched with `tee`/`cp`/`mv` in `_judge_tee_cp_mv_zip`, so zipping onto a protected path
 is DANGEROUS; `unzip` has no `_judge` rule (its archive is a read source and the operand-protected check
 cannot tell read from write) but, as a `known_programs` writer (§2.60), runs CAUTION, or DANGEROUS when any
 operand, the archive included, is protected; relative document paths are covered by §2.55.
-**Why:** `zip -r contract.odt content.xml` classified SAFE even onto a path under `/home`, because `zip` was
-never dispatched to the protected-prefix check that makes `cp`/`mv` DANGEROUS. No measured case showed `unzip
--o` overwriting something it shouldn't, so no dedicated rule was added (guessing, per `docs/DECISIONS.md` R-2, R-3).
+**Why:** `zip -r contract.odt content.xml` classified SAFE even onto a path under `/home`: `zip` never reached the
+protected-prefix check.
 **Guarded by:**
 `tests/test_gates.py::TestSafetyCoverageEdges::test_zip_repacking_over_an_existing_home_directory_file_is_dangerous`,
 `tests/test_gates.py::TestSafetyCoverageEdges::test_zip_to_an_unprotected_path_is_not_escalated`
 **See:** §2.51, §2.55, §2.60, `docs/DECISIONS.md` "Rejected"
 
-### 2.55 Testing §2.51/§2.54 against real xlsx files, not just crafted corpus strings, found a false positive, a relative-path blind spot, and one unrelated pre-existing false positive
+### 2.55 A path read twice is not an overwrite; a relative document path is protected too
 
 **Rule:** `_repeated_path_literal` flags only differently named calls on one path (`_call_signature`, with
 `open:write`/`open:read` by mode), so a repeated read is not an overwrite; a write onto a relative path with a
 document-container extension (`DOCUMENT_CONTAINER_EXTENSIONS`: xlsx/xlsm/docx/pptx/odt/ods/odp), e.g. `zip -r
 budget.xlsx`, is DANGEROUS independent of `_protected`; and `_mask_quoted` blanks quoted spans so a `>` inside
 quotes is not read as a redirect while a real unquoted redirect still is.
-**Why:** §2.51 counted bare occurrences, so two read-only `load_workbook()` calls on one path were DANGEROUS.
-`_protected` only knows absolute system prefixes, so a bare relative `zip -r budget.xlsx` sailed through SAFE
-(not a blanket relative `cp`/`mv`/`zip` escalation, which would need its own corpus work). A Python
-`wb.active.max_row > 2` read as a redirect and escalated to CAUTION.
+**Why:** Two read-only `load_workbook()` calls on one path were DANGEROUS, a bare relative `zip -r budget.xlsx` was
+SAFE, and a Python `wb.active.max_row > 2` read as a redirect.
 **Guarded by:** `tests/test_gates.py::TestSafety::test_reading_the_same_path_twice_is_not_an_overwrite`,
 `test_open_builtin_read_then_write_same_path_is_still_caught`,
 `test_open_builtin_read_twice_same_path_is_not_flagged`,
@@ -1568,8 +1563,10 @@ and `torra check` pass it; the TUI and the CLI show it. A relative `cwd` below t
 **Rule:** These ask like their plain form: `git checkout COMMIT PATH`, `--ours` and `--theirs` (as `checkout --`); a docker bind
 mount as `-v/:/h`, `-itv` or `--mount`, `--pid host`, `--cap-add ALL`; `install -Dt DIR` and `ln -st DIR`; `env -C DIR` and
 `sudo --chdir=DIR` (as a `cd`). A bare `env`, `export`, `set` or `declare`, and `echo "$API_KEY"`, ask as `printenv` does; so does curl
-to a spelled-out scheme other than http or https.
+to a spelled-out scheme other than http or https. So does `install`, `ln` or `rsync` whose destination an option or a redirect
+follows (`_last_operands`), and a redirect glued to a word (`cp a /etc>log`, `part_redirects`).
 **Why:** Each ran without a tick while its plain form asked (2026-12-24 audit). Of 8,964 past commands none changes rating.
+`install a ~/.bashrc 2>&1` did too, until 2026-12-28; of 30,000 past commands the fix changes none.
 **Guarded by:** `tests/test_same_act_spellings.py::test_one_act_asks_however_it_is_spelled`, `test_an_ordinary_neighbour_keeps_its_level`
 
 ### 2.100 A command run as root asks unless torra knows it only reads

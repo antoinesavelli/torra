@@ -7,9 +7,13 @@ Depends on: stdlib only.
 
 from __future__ import annotations
 
+import re
 from typing import NamedTuple
 
-__all__ = ["Char", "join_continued_lines", "quote_states"]
+__all__ = ["Char", "join_continued_lines", "part_redirects", "quote_states"]
+
+#: A descriptor before a redirect belongs to it: `2>log`, `{fd}>log`.
+_DESCRIPTOR = re.compile(r"\d+|\{\w+\}")
 
 
 class Char(NamedTuple):
@@ -73,3 +77,29 @@ def join_continued_lines(text: str) -> str:
         for ch, here, before in zip(text, joins, [False, *joins], strict=False)
         if not (here or before)
     )
+
+
+def part_redirects(text: str) -> str:
+    """`text` without its comments and with a space before a redirect glued to an argument, which bash
+    reads as two words: `cp a /etc>log` writes into /etc (docs/INVARIANTS.md §2.99)."""
+    out: list[str] = []
+    word = ""
+    words = 0  # finished ones: the program's own word is left as it is
+    in_operator = False
+    for i, (ch, state) in enumerate(zip(text, quote_states(text), strict=True)):
+        if state.comment:
+            continue
+        opens = state.plain and (
+            (ch in "<>" and text[i + 1 : i + 2] != "(") or text[i : i + 2] == "&>"
+        )
+        if opens and not in_operator and word and words and not _DESCRIPTOR.fullmatch(word):
+            out.append(" ")
+            word = ""
+        in_operator = state.plain and ch in "<>&"
+        if state.plain and ch.isspace():
+            words += bool(word)
+            word = ""
+        else:
+            word += ch
+        out.append(ch)
+    return "".join(out)

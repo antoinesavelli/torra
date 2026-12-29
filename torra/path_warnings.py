@@ -224,4 +224,6 @@ def placeholder_tokens(command: str) -> list[str]:
     for rc in SafetyClassifier().resolve(command):
         if rc.program not in _NOT_LOCAL:
             found += [slot for token in rc.argv for slot in _PLACEHOLDER.findall(token)]
+            # Bash, and so argv, reads `/home/<user>/x` as two redirects: `<user` and `>/x`.
+            found += [s for s in _PLACEHOLDER.findall(rc.source) if s[:-1] in rc.argv]
     return list(dict.fromkeys(found))
