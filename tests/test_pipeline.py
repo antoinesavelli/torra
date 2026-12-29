@@ -636,7 +636,9 @@ def test_a_declined_steps_undo_is_not_staged_for_a_later_rollback_sweep(
     )
 
     planned = torra.plan("mixed run")
-    done = torra.execute(planned, approvals={"rm-declined": False, "will-fail": True})
+    done = torra.execute(
+        planned, approvals={"write": True, "rm-declined": False, "will-fail": True}
+    )
 
     assert done.outcome is Outcome.FAILED
     assert declined_victim.exists(), "the declined step's file must be untouched"
@@ -900,7 +902,7 @@ def test_a_failed_step_reverts_a_file_nobody_registered(make_torra, tmp_path: Pa
         )
     )
 
-    done = torra.execute(torra.plan(f"rewrite {conf} and verify"), {})
+    done = torra.execute(torra.plan(f"rewrite {conf} and verify"), {"write": True})
 
     assert done.outcome is Outcome.FAILED
     assert conf.read_text(encoding="utf-8") == "ORIGINAL\n"
@@ -931,7 +933,7 @@ def test_a_successful_run_cleans_up_its_shadow_copies(make_torra, tmp_path: Path
         )
     )
 
-    done = torra.execute(torra.plan(f"rewrite {conf}"), {})
+    done = torra.execute(torra.plan(f"rewrite {conf}"), {"write": True})
 
     assert done.outcome is Outcome.COMPLETED
     assert not any(torra.undo.shadow_dir.iterdir()), "a completed run left its shadow copies behind"
@@ -960,7 +962,7 @@ def test_a_dry_run_keeps_its_shadow_copies(make_torra, tmp_path: Path) -> None:
         )
     )
 
-    done = torra.execute(torra.plan(f"rewrite {conf}"), {}, dry_run=True)
+    done = torra.execute(torra.plan(f"rewrite {conf}"), {"write": True}, dry_run=True)
 
     assert done.outcome is Outcome.COMPLETED
     assert any(torra.undo.shadow_dir.iterdir()), (
@@ -1802,7 +1804,7 @@ def test_a_block_before_step_two_reverts_step_one_and_never_step_two(
     )
 
     planned = torra.plan("write a then b")
-    done = torra.execute(planned, {})
+    done = torra.execute(planned, {"one": True, "two": True})
 
     assert done.outcome is Outcome.BLOCKED
     assert a.read_text(encoding="utf-8") == "a-original", "step one is reversed"
@@ -1912,7 +1914,7 @@ def test_a_conflict_after_a_step_ran_does_not_overwrite_the_edited_file(
 
     torra.conflicts.detect = detect_with_a_human_edit_landing_between_the_steps  # type: ignore[method-assign]
 
-    done = torra.execute(torra.plan("write a then a marker"), {})
+    done = torra.execute(torra.plan("write a then a marker"), {"one": True})
 
     assert done.outcome is Outcome.BLOCKED
     assert a.read_text(encoding="utf-8") == "HUMAN EDIT"
@@ -3133,7 +3135,7 @@ class TestTheSweepNeverOverwritesAnEditItCanSee:
             verifier=verifier,
         )
 
-        done = torra.execute(torra.plan("two steps"), {})
+        done = torra.execute(torra.plan("two steps"), {"one": True})
 
         assert done.outcome is Outcome.BLOCKED
         assert a.read_text(encoding="utf-8") == "HUMAN EDIT"
@@ -3163,7 +3165,7 @@ class TestTheSweepNeverOverwritesAnEditItCanSee:
             )
         )
 
-        done = torra.execute(torra.plan("write then fail"), {})
+        done = torra.execute(torra.plan("write then fail"), {"one": True, "two": True})
 
         assert done.outcome is Outcome.FAILED
         assert a.read_text(encoding="utf-8") == "HUMAN EDIT"
@@ -3191,7 +3193,7 @@ class TestTheSweepNeverOverwritesAnEditItCanSee:
             )
         )
 
-        done = torra.execute(torra.plan("partial write then fail"), {})
+        done = torra.execute(torra.plan("partial write then fail"), {"one": True})
 
         assert done.outcome is Outcome.FAILED
         assert a.read_text(encoding="utf-8") == "original", "its own change is still undone"

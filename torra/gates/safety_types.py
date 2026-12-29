@@ -62,6 +62,8 @@ class Verdict:
     reasons: list[str] = field(default_factory=list)
     resolved: list[ResolvedCommand] = field(default_factory=list)
     approved: bool | None = None
+    #: Files a redirect writes from the start; stays out of the audit record (docs/INVARIANTS.md §2.104).
+    redirects: list[str] = field(default_factory=list)
 
     @property
     def needs_confirmation(self) -> bool:

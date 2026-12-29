@@ -1,0 +1,246 @@
+"""A model's step asks when it replaces a file that already holds something.
+
+Every command here is also run by bash in a scratch folder, so what torra says is compared with what
+happened to the files, not with what the test's author expects.
+
+Depends on: torra.gates.overwrites, torra.gates.safety, torra.pipeline (docs/INVARIANTS.md §2.104).
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+from conftest import scripted
+
+from torra.agent import Agent
+from torra.core import MachineState, OllamaClient, TaskSpec
+from torra.gates import SafetyClassifier, StateVerifier
+from torra.gates.overwrites import ask_before_replacing
+from torra.pipeline import Torra
+
+REPLACES = [
+    "echo x > old",
+    "echo x >| old",
+    "echo x &> old",
+    "echo x >& old",
+    "echo x 1> old",
+    ": > old",
+    "bash -c 'echo x > old'",
+    "cat new | tee old",
+    "tee sub/none old < new",
+    "cp new old",
+    "cp -a new ./old",
+    "cp new dir",
+    "cp new dir/",
+    "cp -t dir new",
+    "cp --target-directory=dir new",
+    "cp *.txt dir",
+    "cp -r tree/. dir",
+    "cp -r tree sub",
+    "bash -c 'cp new old'",
+    "for i in 1; do cp new old; done",
+    "cd sub && cp ../new ../old",
+    "cd sub && echo x > inner",
+    "cd sub && cd deep && echo x > ../inner",
+    "mv new old",
+    "mv -n -f new old",
+    "mv new a.txt dir",
+    "install -m 644 new old",
+    "install new dir",
+    "ln -sf new old",
+    "ln -f new old",
+    "rsync -a new old",
+    "rsync -a tree/ dir/",
+    "rsync -a tree sub",
+    "dd if=new of=old",
+    "tar czf old new",
+    "tar -cf old new",
+    "gzip -f packed",
+    "gunzip -f unpacked.gz",
+    "gzip -df unpacked.gz",
+    "cp new link",
+    "tar xf old.tar",
+    "tar -xf old.tar -C .",
+    "cd sub && tar xf ../sub.tar",
+    "unzip -o old.zip",
+    "unzip -qo old.zip -d .",
+    # spellings that hide the destination or undo a protection
+    "cp -d new old",
+    "cp -vt dir new",
+    "cp -tdir new",
+    "cp --target=dir new",
+    "mv --no-clobber --force new old",
+    "cp -b --backup=none new old",
+    "rsync -t new old",
+    "rsync -rt tree/ dir",
+    "env cp new old",
+    "timeout 5 cp new old",
+    "echo old | xargs cp new",
+    "mv 'new' \"old\"",
+    "cp -- new old",
+    "cp new old 2>&1",
+    "mv new old > fresh",
+    "ln -sf new old 2>/dev/null",
+    "cp new old>fresh",
+    "tee old > fresh < new",
+    "install new old -m 600",
+    "rsync -a new old --exclude x",
+    "true && { cp new old; }",
+    "(cd sub; cp ../new ../old)",
+    "if true; then cp new old; fi",
+    "echo $(cp new old)",
+    "x=old; cp new sub/../$x",
+    "cp new {old,}",
+    "cp new o?d",
+    "echo x > o\\ld",
+]
+
+KEEPS = [
+    "echo x > fresh",
+    "echo x >> old",
+    "echo x > empty",
+    "echo x > /dev/null",
+    "ls old 2>&1",
+    "cat new | tee -a old",
+    "cat new | tee fresh",
+    "cp new fresh",
+    "cp -n new old",
+    "cp --backup new old",
+    "cp -b new old",
+    "cp -r tree fresh",
+    "cp new sub",
+    "mv new fresh",
+    "mv -n new old",
+    "mv tree sub/deep",
+    "ln -s new fresh",
+    "ln -sfn new link",
+    "ln -s new old",
+    "rsync -a tree/ fresh/",
+    "rsync --ignore-existing new old",
+    "rsync -n new old",
+    "tar czf fresh new",
+    "tar tf old.tar",
+    "tar -xOf old.tar",
+    "tar --skip-old-files -xf old.tar",
+    "mkdir out && tar xf old.tar -C out",
+    "unzip -l old.zip",
+    "unzip -p old.zip",
+    "gzip packed",
+    "cp new old.bak",
+    "touch old",
+    "mkdir -p sub",
+    "echo a > fresh && cp new fresh",
+]
+
+
+@pytest.fixture
+def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """`old` and its like hold work; `new`, `tree` and `*.txt` are what the commands put there."""
+    files = ["old", "new", "a.txt", "dir/new", "dir/a.txt", "tree/a.txt", "tree/b", "sub/inner"]
+    files += ["sub/tree/a.txt", "sub/deep/x", "packed", "packed.gz", "unpacked"]
+    for name in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{name} before" + " more" * files.index(name) + "\n")
+    (tmp_path / "empty").touch()
+    (tmp_path / "link").symlink_to("old")
+    pack = "echo z | gzip > unpacked.gz; mkdir t; cd t; echo other > old; cp old inner; "
+    pack += "tar cf ../old.tar old; tar cf ../sub.tar inner; python3 -m zipfile -c ../old.zip old; rm old inner; cd ..; rmdir t"
+    subprocess.run(["bash", "-c", pack], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def _asks(command: str, cwd: str | None = None) -> bool:
+    verdict = SafetyClassifier().classify(command, cwd)
+    assert not verdict.needs_confirmation, "the text alone already asks, so this shows nothing"
+    ask_before_replacing(verdict, cwd)
+    return verdict.needs_confirmation
+
+
+def _lost(folder: Path, command: str) -> bool:
+    """Whether running it leaves some file's old contents nowhere in the folder."""
+
+    def contents() -> list[bytes]:
+        return [p.read_bytes() for p in folder.rglob("*") if p.is_file() and not p.is_symlink()]
+
+    before = contents()
+    subprocess.run(["bash", "-c", command], cwd=folder, capture_output=True, timeout=20)
+    after = b"".join(contents())
+    return any(text not in after for text in before if text and b"before" in text)
+
+
+@pytest.mark.parametrize("command", REPLACES)
+def test_a_step_that_replaces_a_file_asks(folder: Path, command: str) -> None:
+    assert _asks(command)
+    assert _lost(folder, command), "bash lost nothing: the case is wrong"
+
+
+@pytest.mark.parametrize("command", KEEPS)
+def test_a_step_that_replaces_nothing_runs_without_a_tick(folder: Path, command: str) -> None:
+    assert not _asks(command)
+    if command != "gzip packed":  # packs the text, which this check cannot read back
+        assert not _lost(folder, command), "bash lost a file: the case is wrong"
+
+
+def test_a_relative_path_is_read_from_the_steps_own_folder(folder: Path) -> None:
+    os.chdir("/")
+    assert _asks("cp new old", str(folder))
+    assert not _asks("cp new fresh", str(folder))
+
+
+def test_a_folder_too_big_to_compare_asks(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("torra.gates.overwrites._MOST_FILES", 2)
+    (folder / "sub/tree/c").write_text("only here\n")
+    (folder / "sub/tree/a.txt").unlink()
+    assert _asks("cp -r tree sub")
+
+
+def test_a_loop_that_writes_names_torra_cannot_read_asks(folder: Path) -> None:
+    assert _asks("for i in old; do echo x > ./$i; done")
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can list any folder")
+def test_a_folder_torra_cannot_list_asks(folder: Path) -> None:
+    (folder / "dir").chmod(0o300)
+    try:
+        assert _asks("tar xf old.tar -C dir")
+    finally:
+        (folder / "dir").chmod(0o700)
+
+
+def test_a_rating_that_already_asks_is_left_alone(folder: Path) -> None:
+    verdict = SafetyClassifier().classify("rm old; cp new old")
+    level, reasons = verdict.level, list(verdict.reasons)
+    ask_before_replacing(verdict)
+    assert (verdict.level, verdict.reasons) == (level, reasons)
+
+
+def _torra(folder: Path, *replies: dict[str, object]) -> Torra:
+    agent = Agent(
+        ollama=OllamaClient(transport=scripted(*replies), probe_timeout=0.1),
+        observer=lambda: MachineState(hostname="h"),
+    )
+    return Torra(workdir=folder / "state", agent=agent, verifier=StateVerifier())
+
+
+def _task(folder: Path) -> dict[str, object]:
+    steps = [{"id": "s", "run": f"cp {folder}/new {folder}/old", "touches": [f"{folder}/old"]}]
+    return {"task_id": "t", "request": f"put {folder}/new in {folder}/old", "steps": steps}
+
+
+def test_a_model_plan_that_replaces_a_file_waits_for_a_tick(folder: Path) -> None:
+    torra = _torra(folder, {"intent": "plan", "message": "", "task": _task(folder)})
+    result = torra.plan(f"put {folder}/new in {folder}/old")
+    assert result.plan is not None and result.plan.needs_confirmation
+    assert result.plan.steps[0].verdict.reasons[0].startswith(f"replaces {folder}/old")
+    before = (folder / "old").read_text()
+    torra.execute(result)
+    assert (folder / "old").read_text() == before
+
+
+def test_a_task_file_no_model_wrote_runs_as_before(folder: Path) -> None:
+    assert not _torra(folder)._gate(TaskSpec(**_task(folder))).needs_confirmation

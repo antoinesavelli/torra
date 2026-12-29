@@ -51,6 +51,7 @@ from .gates import (
     UndoGenerator,
     VerifiedRollback,
 )
+from .gates.overwrites import ask_before_replacing
 from .gates.typed_addresses import ask_for_untyped_addresses
 from .gates.undo import unexpanded_glob
 from .pipeline_report import finish, safe_filename
@@ -257,6 +258,8 @@ class Torra(StepRunner):
             # program, so their verdicts come from what they do instead.
             if plan.typed is not None:
                 ask_for_untyped_addresses(verdict, plan.typed)
+                if step.kind not in ("remote_pull", "remote_push"):
+                    ask_before_replacing(verdict, step.cwd)
             escalate_remote_push(verdict, step.kind)
             settle_remote_pull(verdict, step, self.safety.protects)
             undos = self.undo.for_step(step)

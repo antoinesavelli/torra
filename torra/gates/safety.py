@@ -110,6 +110,8 @@ class SafetyClassifier(CommandResolver, CommandJudge):
                 end = self._masked_word_end(masked, redirect.end())
                 masked = masked[: redirect.start()] + " " * (end - redirect.start()) + masked[end:]
                 continue
+            if op != ">>":
+                self.overwritten.append(target)
             found = self._judge_redirect_target(op, target)
             if found:
                 return [found]
@@ -145,6 +147,7 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         strictest verdict of every way its heredocs (§2.97) and substitutions (§2.102) may be read."""
         text = (command or "").strip()
         self._declare_cwd(cwd)
+        self.overwritten: list[str] = []
         try:
             verdict = self._classify_heredocs(text)
             self.nested = any(opener in text for opener in ("$(", "`", "<(", ">("))
@@ -156,6 +159,7 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         finally:
             # what a direct `resolve()` call reads
             self.heredoc_reading, self.nested = "rule", False
+        verdict.redirects = list(dict.fromkeys(self.overwritten))
         return verdict
 
     def _classify_heredocs(self, text: str) -> Verdict:

@@ -219,7 +219,8 @@ Open, each small.
 - **A made-up name in small letters is not caught**: `$(game_dir)` runs as an unknown command, which
   asks but carries no warning that it comes out empty.
 - **Blank names, what the live tests left** (`scripts/dev/clarifier_corpus/blanks/README.md`, 2026-12-28): when a request
-  does not say which folder, a model can still pick one itself, and a move needs no tick (1 of 36 plans); sent back for
+  does not say which folder, a model can still pick one itself, and a move needs no tick unless it replaces a file
+  (§2.104; 1 of 36 plans); sent back for
   a blank, it asks for a name the request gave (6 of 18). "Never act on the whole folder" was added to the `$NAME`
   complaint after the last test, so no model has been tried with it there.
 - **`unzip` false positive (found 2026-10-14).** As a `known_programs` writer, `unzip /home/user/archive.zip -d /tmp`
