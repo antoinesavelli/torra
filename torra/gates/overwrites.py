@@ -13,8 +13,9 @@ from __future__ import annotations
 import glob
 import os
 import re
-from collections.abc import Iterable, Iterator, Sequence
-from itertools import islice
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from functools import partial
+from itertools import islice, pairwise
 
 from .known_programs import (
     _clustered_target,
@@ -39,6 +40,12 @@ _SUFFIX = {
 }
 _TAR_UNPACKS = {"-x", "--extract", "--get"}
 _TAR_KEEPS = {"-k", "--keep-old-files", "--skip-old-files", "-O", "--to-stdout"}
+#: `zip` options that take the next word, or may: one of those words can name a file it writes.
+_ZIP_VALUE = re.compile(
+    r"-[a-zA-Z0-9]*[btnPsOf]|--(temp|from|before|suff|pass|split|out|logfile-p)[a-z-]*"
+)
+_ZIP_OUTPUT = re.compile(r"-(?!-)[a-zA-Z0-9]*?O(.+)|--o[a-z-]*=(.+)", re.S)
+_PATCH_OUTPUT = re.compile(r"-(?!-)[a-zA-Z0-9]*?o(.*)|--o[a-z]*=?(.*)", re.S)
 #: How many files of a folder copied over another are compared before torra stops and asks.
 _MOST_FILES = 5000
 
@@ -118,25 +125,51 @@ def _holds_something(path: str) -> bool:
 
 def _written(rc: ResolvedCommand, folder: str) -> Iterator[str]:
     """The files one command writes whole."""
-    program, argv = rc.program, rc.argv
-    letters = _letters(argv)
-    force = "f" in letters or any(a.startswith("--fo") for a in argv)
     paths: Iterable[str] = ()
-    if program in _COPIERS:
-        kept = _keeps_the_old(program, argv, letters, force)
-        paths = () if kept else _landings(rc, folder)
-    elif program == "tee":
-        paths = () if "a" in letters or "--append" in argv else _operands(argv)
-    elif program in ("dd", "tar"):
-        paths = _destinations(program, argv)
-    elif force and program in _SUFFIX:
-        end, names = _SUFFIX[program], _operands(argv)
-        paths = [n.removesuffix(end) if n.endswith(end) else n + end for n in names]
+    if rc.program in _WRITERS:
+        paths = _WRITERS[rc.program](rc.argv)
+    elif rc.program in _COPIERS and not _keeps_the_old(rc.program, rc.argv):
+        paths = _landings(rc, folder)
     yield from (os.path.join(folder, p) for p in paths)
 
 
-def _keeps_the_old(program: str, argv: Sequence[str], letters: set[str], force: bool) -> bool:
+def _forced(argv: Sequence[str]) -> bool:
+    return "f" in _letters(argv) or any(a.startswith("--fo") for a in argv)
+
+
+def _teed(argv: Sequence[str]) -> list[str]:
+    return [] if "a" in _letters(argv) or "--append" in argv else _operands(argv)
+
+
+def _compressed(program: str, argv: Sequence[str]) -> list[str]:
+    """What `gzip -f` and its like write; without `-f` they refuse to replace a file."""
+    end, names = _SUFFIX[program], _operands(argv) if _forced(argv) else []
+    return [n.removesuffix(end) if n.endswith(end) else n + end for n in names]
+
+
+def _zip_archives(argv: Sequence[str]) -> list[str]:
+    """The archive `zip` writes: it replaces the entries of the same name in one that exists."""
+    values = [word for before, word in pairwise(argv) if _ZIP_VALUE.fullmatch(before)]
+    plain = [w for w in argv[1:] if not re.match("-.", w) and w not in values]
+    names = [*values, *plain[:1], *_attached(_ZIP_OUTPUT, argv)]
+    return [n if "." in os.path.basename(n) or n == "-" else f"{n}.zip" for n in names]
+
+
+def _patch_outputs(argv: Sequence[str]) -> list[str]:
+    """The value of `patch -o FILE` in any spelling."""
+    after = [word for before, word in pairwise(argv) if _PATCH_OUTPUT.fullmatch(before)]
+    return after + _attached(_PATCH_OUTPUT, argv)
+
+
+def _attached(option: re.Pattern[str], argv: Sequence[str]) -> list[str]:
+    """The values written in one word with their option: `-oFILE`, `--output=FILE`."""
+    found = [option.fullmatch(word) for word in argv[1:]]
+    return [m[1] or m[2] for m in found if m and (m[1] or m[2])]
+
+
+def _keeps_the_old(program: str, argv: Sequence[str]) -> bool:
     """Whether a copy's options leave an existing file, or keep it under another name."""
+    letters, force = _letters(argv), _forced(argv)
     if program == "ln" and not force:
         return True
     skips = _SKIPS & set(argv) or ("n" in letters and program != "ln")
@@ -192,3 +225,14 @@ def _merged(source: str, landing: str) -> Iterator[str]:
         yield os.path.join(landing, os.path.relpath(path, source))
     if seen == _MOST_FILES:  # too many to compare: as unknown as a wildcard
         yield os.path.join(landing, "*")
+
+
+#: What each program that names its own output writes whole, read from its words.
+_WRITERS: dict[str, Callable[[Sequence[str]], list[str]]] = {
+    "tee": _teed,
+    "dd": partial(_destinations, "dd"),
+    "tar": partial(_destinations, "tar"),
+    "zip": _zip_archives,
+    "patch": _patch_outputs,
+    **{program: partial(_compressed, program) for program in _SUFFIX},
+}

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -67,6 +68,21 @@ REPLACES = [
     "cd sub && tar xf ../sub.tar",
     "unzip -o old.zip",
     "unzip -qo old.zip -d .",
+    # zip replaces the entries of the same name, and `-d` and `-FS` drop entries
+    "zip store.zip a.txt",
+    "zip store a.txt",
+    "cd tree && zip -r ../store.zip .",
+    "zip -r9b /tmp store.zip a.txt",
+    "zip -rb /tmp store.zip a.txt",
+    "zip --temp-path /tmp store.zip a.txt",
+    "zip -d store.zip a.txt",
+    "zip -FS store.zip new",
+    "zip -m store.zip a.txt",
+    "zip old.zip new -O store.zip",
+    "zip old.zip new --out=store.zip",
+    "patch -o old new change",
+    "patch --output=old new change",
+    "patch -so old new change",
     # spellings that hide the destination or undo a protection
     "cp -d new old",
     "cp -vt dir new",
@@ -129,6 +145,14 @@ KEEPS = [
     "unzip -l old.zip",
     "unzip -p old.zip",
     "gzip packed",
+    "zip -r fresh.zip tree",
+    "zip -j fresh.zip new old",
+    "zip -rb /tmp fresh tree",
+    "zip -r tree tree",
+    "zip -r new new",
+    "zip -r - old > fresh",
+    "patch -o fresh new change",
+    "patch new change",
     "cp new old.bak",
     "touch old",
     "mkdir -p sub",
@@ -148,7 +172,8 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "empty").touch()
     (tmp_path / "link").symlink_to("old")
     pack = "echo z | gzip > unpacked.gz; mkdir t; cd t; echo other > old; cp old inner; "
-    pack += "tar cf ../old.tar old; tar cf ../sub.tar inner; python3 -m zipfile -c ../old.zip old; rm old inner; cd ..; rmdir t"
+    pack += "tar cf ../old.tar old; tar cf ../sub.tar inner; python3 -m zipfile -c ../old.zip old; "
+    pack += "echo zipped before > a.txt; python3 -m zipfile -c ../store.zip a.txt; rm old inner a.txt; cd ..; rmdir t"
     subprocess.run(["bash", "-c", pack], cwd=tmp_path, check=True)
     monkeypatch.chdir(tmp_path)
     return tmp_path
@@ -165,7 +190,10 @@ def _lost(folder: Path, command: str) -> bool:
     """Whether running it leaves some file's old contents nowhere in the folder."""
 
     def contents() -> list[bytes]:
-        return [p.read_bytes() for p in folder.rglob("*") if p.is_file() and not p.is_symlink()]
+        files = [p for p in folder.rglob("*") if p.is_file() and not p.is_symlink()]
+        packed = [zipfile.ZipFile(p) for p in files if zipfile.is_zipfile(p)]
+        inside = [z.read(n) for z in packed for n in z.namelist()]
+        return [p.read_bytes() for p in files] + inside
 
     before = contents()
     subprocess.run(["bash", "-c", command], cwd=folder, capture_output=True, timeout=20)

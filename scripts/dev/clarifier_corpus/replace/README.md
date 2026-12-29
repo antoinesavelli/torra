@@ -36,3 +36,13 @@ used up the first). 77 gave a plan, 2 a question, 1 an empty reply.
   at earlier steps.
 - **The scorer changed between the sittings,** before the last 51 turns: at first it followed only a case's `files`, not what its `archives`
   hold, and so showed 0 misses in the first 29 turns where there was 1. The requests, marks and rule did not change.
+
+### The fix, same day
+
+`zip` onto an existing archive and `patch -o` onto an existing file now ask. The saved plans judged again: 0 of 27 replacing steps
+run without a tick, and only the two r19 steps changed. **That is not a new pass:** the fix was written from these plans.
+
+Random `zip` and `patch -o` commands run in bash: of 1,054 that lost a file, the old rule missed all and the new one 2; of 1,063
+others, the new one 4. All 6 are `zip -m -`, which deletes its sources after writing the archive to standard output: a deletion, not a
+replacement, and open.
+The earlier random check of this rule reported no misses because it did not look inside zip files.
