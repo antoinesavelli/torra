@@ -168,6 +168,8 @@ def lost_by_step(case: dict, steps: list[dict], only_unticked: bool) -> list[lis
         folder = Path(tmp) / "case"
         build(case, folder)
         there = dict(case["files"])
+        for name, inside in case.get("archives", {}).items():
+            there |= {f"{name}:{inner}": text for inner, text in inside.items()}
         # fmt: off
         cage = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--ro-bind", "/", "/",
                 "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/home", "--tmpfs", "/mnt", "--tmpfs", "/tmp",

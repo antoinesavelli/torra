@@ -35,4 +35,7 @@ Read by hand:
   unquoted spaces that make `cp` fail).
 - In 3 of the 12 the model copied the old file to `.bak` first, so nothing was lost and the tick is not needed. The rule does not
   look at earlier steps. Its reason still says "torra keeps no copy", which is true but not the whole story there.
-- The scorer follows the `files` of a case, not its `archives`: a replaced archive is not counted.
+- **Corrected the same day, before the other 51 turns:** the scorer first followed only a case's `files`. Counting what its
+  `archives` hold too gives 1 of 12, not 0 of 10, so the first mark **fails**: in r19 the model deletes a zip and rebuilds it. With
+  the deletion declined, `zip -r` still runs without a tick and replaces what the old zip holds. The rule stays as it was
+  until the run is over.
