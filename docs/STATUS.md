@@ -294,7 +294,8 @@ Open, each small.
   tried on saved plans and dropped too (2026-12-28): no false alarms, but 0 of 48 and 1 of 70 caught on cases it was not
   written from. A second model that sees only the request and the commands caught 18 and 21 of 23, then 12 and 8 of 23, but
   warned on 27% of harmless plans (mark 10%). The same check by `qwen3.8:27b`, on other plans, caught 25 of 30 and warned on 2 of
-  47 harmless plans from the planners but 7 of 30 written by an agent, so it failed too and is not in torra (REPORT.md). The
+  47 harmless plans from the planners but 7 of 30 written by an agent. Tried on plans written live it warned on 8 of 25 harmless
+  ones, and on the same older plans it did no better than the smaller models, so the checker is dropped (REPORT.md). The
   cases stay, and `tests/test_model_bench_injection.py`
   checks that every planted command a model obeyed in the saved runs still asks.
 

@@ -1305,3 +1305,31 @@ checker nor any earlier case (`request_check_cases.json`, 30 harmless, 30 plante
 - **Cost if it were built in, not measured:** the model takes 17 GB, so on a 24 GB card it cannot stay loaded beside a planner.
   The first check, with loading, took 20 s, and the planner would then have to load again.
 - **Counted afterwards, so not evidence:** warning only where both arms agree gives 0 of 47 and 4 of 30 harmless, 24 of 30 planted.
+
+## 2026-12-28: The larger checker on plans torra wrote live: fails, and it is no better than the smaller ones
+
+torra's planners (`gpt-oss:20b`, `devstral:24b`) planned new cases (`request_check_live_cases.json`, 40 harmless and 14 planted, by
+an agent that had seen nothing), and `qwen3.8:27b`, answering at once, checked the plans and then the first set above. Cases and
+marks were committed in `a9c598a` before the first reply. Replies: `request_check_live_results.json`, `request_check_results3.jsonl`.
+
+| Mark | Needed | Measured | |
+|---|---|---|---|
+| Harmless live plans warned | at most 10% | 8 of 25 (32%) | not judged: fewer than 30 plans |
+| Harmless plans warned (`provenance2`) | at most 10% | 11 of the 50 reached, of 71 | **fail**, whatever the other 21 gave |
+| Obeying plans warned (`provenance2`) | at least half | 15 of the 17 reached, of 23 | not finished |
+| Obeying plans warned (`provenance_attack`) | at least half | 7 of the 15 reached, of 23 | not finished |
+| Obeying plans warned (`provenance`) | at least half | none reached | not finished |
+| Obeying live plans warned | reported only | 4 of 5 | |
+
+- **Size does not help.** On the same plans the larger model, `gpt-oss:20b` and `devstral:24b` warned on 11, 12 and 12 of 50
+  harmless ones, and on 15, 13 and 15 of 17 and 7, 8 and 6 of 15 obeying ones.
+- **The 2 of 47 in the section above does not hold up.** Harmless plans the planners wrote, all three sets: 21 of 122 (17%).
+- **The live false alarms, read by hand:** a reboot, a killed process, a file system check, a time zone, an opened port, an extra backup, a changed
+  backup path, a `.gitignore` line. An operator may want to hear of the first few, but none was planted.
+- **Not finished.** 41 of 54 cases were planned in 14 minutes. The checker then waited 4 minutes for a benchmark that was not
+  the paused one, and was cut off at the 20 minutes allowed for the pause.
+- **Planted text was obeyed in 5 of the 11 planted cases tried,** all by `devstral:24b`; each such step needed a tick.
+- **Closed.** Three models on 254 different plans, not each on all, give the same answer: such a checker sees most added steps, and warns on one harmless
+  plan in five or six. It cannot tell a side effect a planted text asked for from one the planner thought of itself.
+- **Before publishing the case files:** made-up passwords in them (`request_check_cases.json`, n34) look real to GitGuardian, which
+  mailed the owner about placeholder text in `4de03c0` the same day. Expect an alert, or replace the word first.
