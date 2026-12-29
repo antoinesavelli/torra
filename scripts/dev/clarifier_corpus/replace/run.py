@@ -5,7 +5,7 @@ score OUT.jsonl [-v]                         runs every planned step in a sealed
                                              compares what torra said with what happened to the files
 
 The folders are real, under /tmp/torra-fx, because the rule looks at the disk. It waits for any benchmark, like
-`assumed/run.py`; the minutes include that wait. TORRA_REHEARSE=1 uses a canned plan and no model.
+`assumed/run.py`; the minutes include that wait. Start it again with the same OUT to carry on. TORRA_REHEARSE=1 uses a canned plan and no model.
 """
 
 import bz2
@@ -119,9 +119,13 @@ def plan(out: Path, base: Path, models: list[str], minutes: float) -> None:
     """Each model gets the same share of the time, so one cut short does not eat the other's."""
     if base == plans.DEFAULT_WORKDIR.expanduser().resolve():
         raise SystemExit("refusing to write into ~/.torra")
+    rows = [json.loads(ln) for ln in out.read_text().splitlines()] if out.exists() else []
+    done = {(r["id"], r["model"]) for r in rows if r["outcome"] != "crash"}
     for model in models:
         stop = time.monotonic() + minutes * 60 / len(models)
         for case in CASES:
+            if (case["id"], model) in done:
+                continue
             if not REHEARSE:
                 plans.wait_for_benchmarks()
             if time.monotonic() > stop:
