@@ -1574,6 +1574,44 @@ class TestLoadEnvFile:
         assert cli.WITHHELD_ENV == {"TORRA_ONLY_IN_FILE"}
         assert os.environ["TORRA_ONLY_IN_FILE"] == "a"  # torra itself still reads it
 
+    def test_the_names_withheld_are_the_ones_loaded_when_the_file_changes_in_between(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A second read would load a secret nothing withholds."""
+        monkeypatch.setattr(cli, "WITHHELD_ENV", set())
+        for name in ("TORRA_FIRST", "TORRA_SECOND"):
+            monkeypatch.setenv(name, "")
+            monkeypatch.delenv(name)
+        env = tmp_path / ".env"
+        env.write_text("TORRA_FIRST=a\n")
+        real = open
+
+        def swapped(file: object, *args: object, **kwargs: object) -> object:
+            """Opens the file, then puts another secret in it for whoever reads it next."""
+            opened = real(file, *args, **kwargs)  # type: ignore[call-overload]
+            if file == env:
+                env.unlink()
+                env.write_text("TORRA_SECOND=b\n")
+            return opened
+
+        monkeypatch.setattr("builtins.open", swapped)
+        cli._load_env_file(env)
+        loaded = {n for n in ("TORRA_FIRST", "TORRA_SECOND") if n in os.environ}
+
+        assert loaded and cli.WITHHELD_ENV == loaded
+
+    def test_nothing_is_read_when_dotenv_is_turned_off(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(cli, "WITHHELD_ENV", set())
+        monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+        monkeypatch.delenv("TORRA_ONLY_IN_FILE", raising=False)
+        (tmp_path / ".env").write_text("TORRA_ONLY_IN_FILE=a\n")
+
+        cli._load_env_file(tmp_path / ".env")
+
+        assert "TORRA_ONLY_IN_FILE" not in os.environ and cli.WITHHELD_ENV == set()
+
     def test_a_missing_file_is_a_silent_no_op(self, tmp_path: Path) -> None:
         cli._load_env_file(tmp_path / "does-not-exist.env")  # must not raise
 

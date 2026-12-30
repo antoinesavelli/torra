@@ -79,6 +79,12 @@ _ALWAYS_SET = frozenset(
 )
 #: Commands that may set any name.
 _SETS_ANYTHING = re.compile(r"(?:^|[\s;&|(])(?:source|\.|eval)\s")
+#: What gives NAME a value. The bare word does not: `mv /a/$X /b/X`, `export X`.
+_GIVES_A_VALUE = (
+    r"(?<![\w$/.{-])NAME(?:\[[^\]]*\])?\+?=|\$\{NAME:?=|(?<!\$)\{NAME\}[<>]"
+    r"|\b(?:for|select)\s+NAME\b|\bprintf\s+-v\s*NAME\b|(?<!\$)\(\([^)]*\bNAME\b"
+    r"|\b(?:read|mapfile|readarray|getopts)\s(?:[^;|&\n]*\s)?NAME(?![\w/.=-])"
+)
 #: Escaped or single-quoted text, a quoted heredoc and all after it; group 1 is double-quoted text.
 _LITERAL = re.compile(r"""\\.|'[^']*'|<<-?\s*['"\\].*|("(?:\\.|[^"\\])*")""", re.DOTALL)
 
@@ -129,8 +135,7 @@ def _expanded_text(command: str) -> str:
 
 
 def _unset_names(command: str) -> list[str]:
-    """Variables a command uses that neither it nor the environment sets, once each. A name that
-    also appears without its `$` counts as set (`X=1`, `for X in`, `read X`)."""
+    """Variables a command uses that neither it nor the environment sets, once each."""
     if _SETS_ANYTHING.search(command):
         return []
     names = dict.fromkeys(a or b for a, b in _VARIABLE.findall(_expanded_text(command)))
@@ -139,7 +144,7 @@ def _unset_names(command: str) -> list[str]:
         for name in names
         if name not in _ALWAYS_SET
         and name not in os.environ
-        and not re.search(rf"(?<![\w${{]){name}\b", command)
+        and not re.search(_GIVES_A_VALUE.replace("NAME", name), command)
     ]
 
 

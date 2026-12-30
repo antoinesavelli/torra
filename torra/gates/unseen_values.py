@@ -5,14 +5,18 @@ what the operator can read. A value is shown when it is written in the line, how
 passes through; what a command prints, `read` takes in, or the environment holds is not. Unsure means
 not shown.
 
+`ShellNames` holds what each name of one shell text may stand for, for redirects and arguments (§2.89).
+
 Depends on: torra.gates.assignments (which names a call assigns), standard library otherwise.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import product
+from math import prod
 
 from .assignments import DECLARING, REDIRECT, assigned_names
 
@@ -28,6 +32,10 @@ _A_DATE = re.compile(
 #: `seq 1 30`: numbers the line holds.
 _NUMBERS = re.compile(r"\s*seq(?:\s+-?\d+){1,3}\s*")
 _GLOB = re.compile(r"[*?\[]")
+#: `$NAME` and `${NAME}`: the expansions whose value torra puts in their place.
+_REFERENCE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
+#: Above this many readings of one redirect target, torra does not vouch for it.
+_MOST_READINGS = 64
 
 #: Programs torra runs without a tick that send their arguments to another machine, or look them up there.
 _ASKS_OUT = frozenset(
@@ -135,3 +143,61 @@ class LineValues:
         if not given or name in seen:  # inherited, or built from itself
             return False
         return all(v is not None and self.shows(v, seen | {name}) for v in given)
+
+
+def _expand(word: str, values: Mapping[str, str | None]) -> str:
+    """`word` with each `$NAME` whose value is known replaced; any other expansion stays as it is."""
+
+    def value(match: re.Match[str]) -> str:
+        known = values.get(match.group(1) or match.group(2))
+        return match.group(0) if known is None else known
+
+    return _REFERENCE.sub(value, word)
+
+
+@dataclass
+class ShellNames:
+    """What the names of one shell text stand for (docs/INVARIANTS.md §2.89)."""
+
+    now: dict[str, str] = field(default_factory=dict)  # the last `NAME=value` read so far
+    #: Every value the whole text gives a name; None stands for one it does not show.
+    ever: dict[str, set[str | None]] = field(default_factory=dict)
+    unsettled: set[str] = field(default_factory=set)  # a loop or builtin may have replaced `now`
+
+    def assign(self, name: str, value: str) -> None:
+        """`NAME=value`."""
+        self.now[name] = value
+        self.ever.setdefault(name, set()).add(value)
+        self.unsettled.discard(name)
+
+    def note(self, argv: Sequence[str]) -> None:
+        """`for`, `read`, `declare` and the like, which may run no times or fail, and `unset`."""
+        gone = [(name, "") for name in argv[1:]] if argv[:1] == ["unset"] else []
+        for name, value in [*values_given(argv), *gone]:
+            self.ever.setdefault(name, set()).update({value, None})
+            self.unsettled.add(name)
+
+    def argvs(self, words: Sequence[str]) -> list[list[str]]:
+        """The argv bash may build here: with every value read so far, and with the unsettled ones left out."""
+        settled = {k: v for k, v in self.now.items() if k not in self.unsettled}
+        shown, sure = ([_expand(w, values) for w in words] for values in (self.now, settled))
+        return [shown] if shown == sure else [shown, sure]
+
+    def _set_in(self, before: str, name: str) -> bool:
+        """Whether `NAME=value` is a command of its own in `before`, not an argument (`echo NAME=`) or the
+        text of a heredoc this shell never runs."""
+        assigns = rf"(?:^|[;&|({{]|\b(?:do|then|else)\s)\s*(?:\w+=\S*\s+)*{name}="
+        return name in self.now and re.search(assigns, before, re.MULTILINE) is not None
+
+    def targets(self, word: str, before: str) -> list[str] | None:
+        """Every path a redirect to `word` may write, `before` being the text ahead of it. A later value
+        counts, as a loop or a function may reach the redirect again. None when there are too many."""
+        names = dict.fromkeys(a or b for a, b in _REFERENCE.findall(word))
+        given = [
+            self.ever.get(name, set()) | (set() if self._set_in(before, name) else {None})
+            for name in names
+        ]
+        if prod(map(len, given)) > _MOST_READINGS:
+            return None
+        found = {_expand(word, dict(zip(names, values, strict=True))) for values in product(*given)}
+        return sorted(found)

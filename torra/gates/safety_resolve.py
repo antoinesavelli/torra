@@ -34,7 +34,7 @@ from .safety_tables import (
     WRAPPERS,
 )
 from .safety_types import ResolvedCommand
-from .unseen_values import LineValues, values_given
+from .unseen_values import LineValues, ShellNames, values_given
 
 __all__ = ["CommandResolver"]
 
@@ -96,8 +96,8 @@ class CommandResolver:
         self.nested = False
         self.heredocs_run = self.heredocs_unsure = False  # what the text just resolved held
         #: Every shell text resolve() parsed (the line, each `sh -c`/`eval`/`$(...)`/base64 payload) with
-        #: its own `NAME=value` assignments, so classify() checks the redirects of each (docs/INVARIANTS.md §2.89).
-        self.shell_texts: list[tuple[str, dict[str, str]]] = []
+        #: its own names, so classify() checks the redirects of each (docs/INVARIANTS.md §2.89).
+        self.shell_texts: list[tuple[str, ShellNames]] = []
         self.line = LineValues()  # §2.103
         self.through_xargs = False  # the segment being resolved runs its command through xargs
 
@@ -187,7 +187,7 @@ class CommandResolver:
             out.pop(0)
         return True
 
-    def _strip(self, argv: list[str], env: dict[str, str]) -> list[str]:
+    def _strip(self, argv: list[str], names_given: ShellNames) -> list[str]:
         """Remove leading VAR=value assignments and wrapper programs."""
         # Repeats until nothing changes because wrappers nest: `env FOO=bar
         # sudo timeout 5 rm -rf /x` has an assignment, then a wrapper, then
@@ -202,7 +202,7 @@ class CommandResolver:
             changed = False
             while out and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", out[0]):
                 name, _, value = out[0].partition("=")
-                env[name] = value
+                names_given.assign(name, value)
                 self.line.note([(name, value)])
                 names.append(name)
                 out.pop(0)
@@ -275,16 +275,6 @@ class CommandResolver:
         while segment.endswith(")") and segment.count(")") > segment.count("("):
             segment = segment[:-1].rstrip()
         return segment
-
-    @staticmethod
-    def _substitute(argv: list[str], env: dict[str, str]) -> list[str]:
-        """Expand $VAR and ${VAR} from assignments seen earlier in the line."""
-        out = []
-        for token in argv:
-            for name, value in env.items():
-                token = token.replace(f"${{{name}}}", value).replace(f"${name}", value)
-            out.append(token)
-        return out
 
     def _decode_base64(self, command: str, require_pipe_to_shell: bool = True) -> str | None:
         """Decode a literal base64 blob piped into a shell.
@@ -527,22 +517,21 @@ class CommandResolver:
             ]
         resolved += self._resolve_substitutions(joined, depth)
 
-        env: dict[str, str] = {}
-        # env is filled below. A payload's data-only heredoc bodies are dropped first, so the message
+        given = ShellNames()
+        # `given` is filled below. A payload's data-only heredoc bodies are dropped first, so the message
         # in `git commit -m "$(cat <<'EOF' ... EOF)"` is not read as shell. The line itself is checked whole
         # too, but not only whole: an apostrophe in a body would hide the redirects after it.
-        self.shell_texts.append((stripped, env))
+        self.shell_texts.append((stripped, given))
         if depth == 0:
-            self.shell_texts.append((command, env))
+            self.shell_texts.append((command, given))
         # Lines are joined after the bodies are dropped: in a quoted heredoc a backslash joins nothing.
         for segment in self.split_segments(self._blank_substitutions(join(stripped))):
             segment = self._unparen(self._expand_ifs(segment))
             self.became_root = self.through_xargs = False
             words = self._tokenize(segment)
             resolved += self._resolve_words(words, depth)
-            written = self._strip(words, env)
-            self.line.note(values_given(written))
-            argv = self._substitute(written, env)
+            readings = self._readings(words, given)
+            argv = readings[0]
             self.line.note_sockets(argv)
             if not argv:
                 continue
@@ -551,10 +540,23 @@ class CommandResolver:
                 continue
             # read first: a payload's own segments reset them
             root, fed = self.became_root, self.through_xargs
-            commands = self._unwrap(argv, segment, depth)
+            commands = self._unwrap_each(readings, segment, depth)
             self.line.fed += [(rc.program, rc.argv) for rc in commands if fed]
             resolved += [replace(rc, as_root=True) for rc in commands] if root else commands
         return resolved
+
+    def _readings(self, words: list[str], given: ShellNames) -> list[list[str]]:
+        """Each argv bash may build from one segment's `words`, whose assignments `given` takes in."""
+        written = self._strip(words, given)
+        self.line.note(values_given(written))
+        given.note(written)
+        return given.argvs(written)
+
+    def _unwrap_each(
+        self, readings: list[list[str]], segment: str, depth: int
+    ) -> list[ResolvedCommand]:
+        """What the segment runs under each reading of its names."""
+        return [rc for argv in readings for rc in self._unwrap(argv, segment, depth)]
 
     def _unwrap(self, argv: list[str], segment: str, depth: int) -> list[ResolvedCommand]:
         """The commands one segment runs: its `eval` or `sh -c` payload, or itself."""

@@ -20,7 +20,7 @@ from .safety_tables import ANSI_C_QUOTED, EXPANSION, SAFE_REDIRECT_TARGETS, WORD
 from .safety_types import ORDER, ResolvedCommand, RiskLevel, Verdict
 from .saved_lists import reads_what_a_list_names
 from .secret_folders import reads_from_inside, reads_listed_names
-from .unseen_values import LineValues, sent_words
+from .unseen_values import LineValues, ShellNames, sent_words
 from .whole_home import reads_all_of_home
 
 #: Why a verdict came from a second reading of the text after `<<` (docs/INVARIANTS.md §2.97).
@@ -85,11 +85,11 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         quoted in the line that carries it, so the line's own scan never sees its `>`."""
         return list(
             dict.fromkeys(
-                f for text, env in self.shell_texts for f in self._check_redirect(text, env)
+                f for text, given in self.shell_texts for f in self._check_redirect(text, given)
             )
         )
 
-    def _check_redirect(self, text: str, env: dict[str, str]) -> list[tuple[RiskLevel, str]]:
+    def _check_redirect(self, text: str, given: ShellNames) -> list[tuple[RiskLevel, str]]:
         """Redirect-target risk: a concern neither _judge nor BACKSTOP looks
         at. Captures the operator (`>`/`>>`) alongside the target -- found
         in a full-file audit: classification was already correct for `>>`,
@@ -108,34 +108,37 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         # Only an unquoted `>`, `>>`, `>|` or `>&` redirects, but its target is read from the original
         # text the way bash reads the word: `> "/etc/passwd"` writes /etc/passwd (docs/INVARIANTS.md §2.86-§2.88).
         for redirect in re.finditer(r">[>|&]?", masked):
-            op, target = redirect.group(), self._redirect_word(text[redirect.end() :])
-            if target is None:
+            op, word = redirect.group(), self._redirect_word(text[redirect.end() :])
+            targets = None if word is None else given.targets(word, masked[: redirect.start()])
+            if targets is None:
                 return [(RiskLevel.DANGEROUS, "redirect target torra cannot read")]
-            target = self._expand(target, env)
-            if op == ">&" and re.fullmatch(r"\d*-?", target):
-                continue  # `2>&1`, `>&2`, `>&-`: a descriptor, not a file
-            if target in SAFE_REDIRECT_TARGETS:
-                # A stream sink or documented no-op; nothing is overwritten. Blanked so the
-                # generic check below ignores it too, while a later redirect is still judged.
+            targets = [t for t in targets if not self._writes_no_file(op, t)]
+            if not targets:
+                # Nothing is overwritten. Blanked so the generic check below ignores it too,
+                # while a later redirect is still judged.
                 end = self._masked_word_end(masked, redirect.end())
                 masked = masked[: redirect.start()] + " " * (end - redirect.start()) + masked[end:]
                 continue
             if op != ">>":
-                self.overwritten.append(target)
-            found = self._judge_redirect_target(op, target)
+                self.overwritten += targets
+            found = self._judge_redirect_targets(op, targets)
             if found:
-                return [found]
+                return found
             writes_a_file = writes_a_file or op == ">&"
         if writes_a_file or re.search(r">(?!&)\s*[^>\s]", masked):
             return [(RiskLevel.CAUTION, "output redirect that overwrites")]
         return []
 
     @staticmethod
-    def _expand(word: str, env: dict[str, str]) -> str:
-        """`$NAME` and `${NAME}` replaced by a value the line assigned; any other expansion is left as it is."""
-        return re.sub(
-            r"\$(?:\{(\w+)\}|(\w+))", lambda m: env.get(m.group(1) or m.group(2), m.group(0)), word
-        )
+    def _writes_no_file(op: str, target: str) -> bool:
+        """A stream sink, a documented no-op, or a descriptor: `2>&1`, `>&2`, `>&-`."""
+        descriptor = op == ">&" and re.fullmatch(r"\d*-?", target) is not None
+        return descriptor or target in SAFE_REDIRECT_TARGETS
+
+    def _judge_redirect_targets(self, op: str, targets: list[str]) -> list[tuple[RiskLevel, str]]:
+        """The worst finding among the paths one redirect may write; empty when none has one."""
+        found = [f for t in targets if (f := self._judge_redirect_target(op, t))]
+        return sorted(found, key=lambda f: ORDER.index(f[0]))[-1:]
 
     def _judge_redirect_target(self, op: str, target: str) -> tuple[RiskLevel, str] | None:
         """CRITICAL for a system path, DANGEROUS for a target only known at run time, else None."""
@@ -219,9 +222,9 @@ class SafetyClassifier(CommandResolver, CommandJudge):
                 levels.append(level)
 
         unparsed = bool(self.parse_failures) or self.unwrap_limit_hit
-        backstop = [
-            f for t in (text, join_continued_lines(text)) for f in self._check_backstop(t, unparsed)
-        ]
+        # Joined after the bodies torra reads as text are dropped: bash joins no line of a quoted one (§2.95).
+        joined = join_continued_lines(self._strip_heredocs(text))
+        backstop = [f for t in (text, joined) for f in self._check_backstop(t, unparsed)]
         for level, why in dict.fromkeys(backstop + self._check_redirects()):
             levels.append(level)
             reasons.append(f"{level.value.upper()}: {why}")

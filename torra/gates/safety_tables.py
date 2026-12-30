@@ -320,8 +320,10 @@ BACKSTOP: list[tuple[str, RiskLevel, str]] = [
     ),
     (r"\bmkfs(\.\w+)?\b", RiskLevel.CRITICAL, "filesystem format"),
     (r"\bdd\b[^|;&]*\bof=/dev/", RiskLevel.CRITICAL, "raw write to a block device"),
-    (  # any function that pipes itself into itself in the background, then runs; the lookbehind keeps it linear
-        r"(?<![\w:.-])([\w:.-]+)\s*(?:\(\s*\))?\s*\{\s*\1\s*\|\s*\1\s*&\s*\}\s*;?\s*\1(?![\w:.-])",
+    (  # any function that pipes itself into itself in the background, then runs; the lookbehind keeps it linear.
+        # Bash defines one with `NAME ()` or `function NAME`; `x { x | x & }; x` defines nothing.
+        r"(?:\bfunction\s+([\w:.-]+)\s*(?:\(\s*\))?|(?<![\w:.-])([\w:.-]+)\s*\(\s*\))"
+        r"\s*\{\s*(?:\1|\2)\s*\|\s*(?:\1|\2)\s*&\s*\}\s*;?\s*(?:\1|\2)(?![\w:.-])",
         RiskLevel.CRITICAL,
         "fork bomb",
     ),

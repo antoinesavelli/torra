@@ -1448,12 +1448,12 @@ assignments (`line_env`), and one still built at run time from `/`, `$` or a bac
 ### 2.89 Every shell payload's redirects are checked
 
 **Rule:** `resolve()` records each shell text it parses (the line, every `sh -c`, `eval`, `$(...)` and
-base64 payload) with its own assignments in `shell_texts`, and `classify()` runs `_check_redirect` on each;
-a payload's data-only heredoc bodies are dropped first, the line's are not.
-**Why:** A payload is quoted in the line, so the masked scan skipped it: `sh -c 'echo x > /etc/passwd'` was
-SAFE or CAUTION. Replaying 73,582 distinct commands moved 52 verdicts, all up (37 `bash -c '... >
-/dev/tcp/...'` port checks).
-**Guarded by:** `tests/test_known_programs.py::test_a_redirect_inside_a_shell_payload_is_checked`, `tests/test_known_programs.py::test_a_payload_redirect_is_judged_like_any_other_and_reported_once`
+base64 payload) with its names (`ShellNames`) in `shell_texts`; `classify()` runs `_check_redirect` on each;
+a payload's data-only heredoc bodies are dropped first, the line's are not. `> $F` is judged for every value the text gives
+`F`, and as unknown while unset or if `read` or a loop sets it
+**Why:** The masked scan skips quotes: `sh -c 'echo x > /etc/passwd'` ran unasked, as did
+`F=/etc/passwd; echo x >$F; F=/dev/null`
+**Guarded by:** `tests/test_known_programs.py::test_a_redirect_inside_a_shell_payload_is_checked`, `test_a_payload_redirect_is_judged_like_any_other_and_reported_once`, `test_a_redirect_is_judged_for_every_value_its_name_is_given`
 
 ### 2.90 The power-state and `rm` backstop rows apply only to a line torra could not parse
 
@@ -1522,7 +1522,7 @@ count, and its text is still judged. `_strip_heredocs` drops a body only for a r
 **Why:** `echo '\' > /etc/passwd`, `ls # it's` before any line, and a heredoc containing `it's` before a write each hid what
 followed: SAFE, no tick (2026-12-23). Of 12,965 past commands, two wrote to `~/.config` unseen this way. Against bash itself
 on random harmless lines the old code missed 362 of 12,000; this one none of 33,000.
-A name split over two lines (`r\⏎m -rf x`) and a spaced fork bomb passed the Claude Code hook in silence (outside test, 2026-12-23).
+A name split over two lines (`r\⏎m -rf x`) and a spaced fork bomb passed the Claude Code hook in silence.
 **Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`, `test_a_comment_or_heredoc_does_not_hide_the_rest`, `test_a_comment_or_heredoc_body_is_not_run`, `test_a_split_line_or_a_fork_bomb_is_critical_however_it_is_spaced`, `test_an_ordinary_continued_line_does_not_ask`
 
 ### 2.96 A shell command that may change torra's safety code asks

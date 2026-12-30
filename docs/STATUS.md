@@ -1,6 +1,6 @@
 # torra: status
 
-Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-12-27.
+Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-12-30.
 
 **Phase: built, in use on the owner's workstation, in progress.** `main` is public on GitHub, with history since
 2026-07-28. Moved to the corsu layout and standard on 2026-10-25 (`docs/DECISIONS.md` D-008 to D-013).
@@ -23,13 +23,20 @@ running unticked; closed on 2026-10-23 (`docs/INVARIANTS.md` §2.83, §2.84). It
 The plan checks added on 2026-10-11 and 2026-10-12 (`docs/INVARIANTS.md` §2.78-2.81) have
 met real models only in plan-only runs. All of it was pushed on 2026-10-13.
 
+Seven faults an outside review of real changes left open were fixed on 2026-12-30, each with a test that failed before. A
+redirect or argument through a name given more than one value is judged for each (§2.89), and `$F` is no longer read inside
+`$FILE`. A quoted heredoc's split lines and `x { x | x & }; x` no longer ask. The blank-name warning is no longer silenced by
+the bare word elsewhere in the line. `.env` is read once, and not at all under `PYTHON_DOTENV_DISABLED`. Of 180,464 past
+commands three moved: two up, one down that a misread `$NF` had raised. Still open: an argument whose name gets its harmful
+value later in the same loop (`for i in 1 2; do tee $F < a; F=/etc/passwd; done`) is judged by the value before it.
+
 ## Code health
 
 Measured 2026-10-25 at commit `57a4f04`, from the repo root with `uv run`.
 
 | Result | Measured how |
 |---|---|
-| 5,094 tests pass and 10 are expected failures on Linux (Python 3.12, bash 5.2; 2026-12-27; the rows below are from 2026-10-25). On macOS 52 fail, on Linux-only behaviour | `uv run pytest -q` |
+| 6,092 tests pass and 7 are expected failures on Linux (Python 3.12, bash 5.2; 2026-12-30; the rows below are from 2026-10-25). On macOS 52 fail, on Linux-only behaviour | `uv run pytest -q` |
 | `ruff check`, `ruff format --check` and `mypy --strict` clean | `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy` |
 | Branch coverage 98% overall (floor 96) and 99% on the safety path (floor 97) | `.github/workflows/ci.yml`'s two `coverage report` lines |
 | Defensive-coding scorecard strong (band mean 3.83), with 0 decision-path files over 500 functional LOC | `uv run python scripts/dev/defensive_coding_report.py --verbose --enforce` |

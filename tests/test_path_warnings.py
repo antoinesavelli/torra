@@ -266,6 +266,21 @@ def test_placeholder_tokens(run: str, expected: list[str]) -> None:
         ("find . -exec sh -c 'rm $TARGET' ';'", []),  # not this shell's to expand
         ('rm -rf "/srv/\\$TARGET"', []),
         ("rm -rf /tmp/x.$UID $SET_OUTSIDE", []),
+        # The bare word elsewhere in the line sets nothing (2026-12-30).
+        ("mv /srv/drafts/$TARGET /srv/archive/TARGET", ["TARGET"]),
+        ("mv /srv/$TARGET /srv/old # TARGET", ["TARGET"]),
+        ("export TARGET; rm -rf /srv/$TARGET", ["TARGET"]),
+        ("make --TARGET=x; rm -rf /srv/$TARGET", ["TARGET"]),
+        ("export TARGET=old && rm -rf /srv/$TARGET", []),
+        ("A=x TARGET+=y; rm -rf /srv/$TARGET", []),
+        ("printf -v TARGET %s x; rm -rf /srv/$TARGET", []),
+        ("select TARGET in a b; do rm -rf /srv/$TARGET; done", []),
+        ("mapfile -t TARGET < list; rm -rf /srv/$TARGET", []),
+        ("while getopts ab TARGET; do rm -rf /srv/$TARGET; done", []),
+        (': "${TARGET:=old}"; rm -rf /srv/$TARGET', []),
+        ("(( TARGET = 5 )); rm -rf /srv/$TARGET", []),
+        ("IFS=: read -r A TARGET < list; rm -rf /srv/$TARGET", []),
+        ("exec {TARGET}>/tmp/x; echo a >&$TARGET", []),
     ],
 )
 def test_a_variable_nothing_sets_is_named(
