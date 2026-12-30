@@ -78,6 +78,7 @@ def reads_credentials(path: str) -> bool:
     Reading one puts the secret in front of the model, and from there possibly a remote one."""
     if "=" in path and not path.startswith(("/", "~", ".")):
         path = path.split("=", 1)[1]  # dd if=.env
+    path = path.removeprefix("(").rstrip(")")  # `declare -a F=(a ~/.env)`
     name = path.rstrip("/").rsplit("/", 1)[-1]
     if any(d in path for d in _CREDENTIAL_DIRS):
         return True

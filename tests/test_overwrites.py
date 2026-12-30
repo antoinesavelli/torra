@@ -123,6 +123,14 @@ REPLACES = [
     "rsync --write-batch=b a.txt fresh",
     "rsync --write-batch b a.txt fresh",
     "zip --dot-size 1m store.zip a.txt",
+    # a value glued to its option may end in `x` or `i`, which start a list
+    "zip -Pabcx store.zip a.txt",
+    "zip -q -Pabci store.zip a.txt",
+    "zip -m -Psecretx store.zip a.txt",
+    "zip -n.gzx store.zip a.txt",
+    "git --git-dir=repo/.git --work-tree=repo checkout ./k",
+    "git --git-dir repo/.git --work-tree repo checkout -q s/m",
+    "git -C repo --git-dir=.git --work-tree=. checkout k",
     # spellings that hide the destination or undo a protection
     "cp -d new old",
     "cp -vt dir new",
@@ -199,6 +207,7 @@ KEEPS = [
     "zip -r store.zip tree",
     "zip -j store.zip tree/b",
     "zip -r fresh.zip tree -x '*.log' b",
+    "zip -Pabcx fresh.zip a.txt",
     "cd tree && zip ../store.zip b",
     "mkdir out && tar xf old.tar -C out old",
     "git -C repo checkout side",
@@ -278,7 +287,8 @@ def _lost(folder: Path, command: str) -> bool:
     def contents() -> list[bytes]:
         files = [p for p in folder.rglob("*") if p.is_file() and not p.is_symlink()]
         packed = [zipfile.ZipFile(p) for p in files if zipfile.is_zipfile(p)]
-        inside = [z.read(n) for z in packed for n in z.namelist()]
+        # what is stored with a password cannot be read back
+        inside = [z.read(i) for z in packed for i in z.infolist() if not i.flag_bits & 1]
         return [p.read_bytes() for p in files] + inside
 
     before = contents()

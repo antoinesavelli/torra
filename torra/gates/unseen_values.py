@@ -7,18 +7,20 @@ not shown.
 
 `ShellNames` holds what each name of one shell text may stand for, for redirects and arguments (§2.89).
 
-Depends on: torra.gates.assignments (which names a call assigns), standard library otherwise.
+Depends on: torra.gates.assignments (which names a call assigns), torra.gates.expansions (what `$NAME` and
+`${NAME%x}` become), standard library otherwise.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from itertools import product
+from itertools import chain, product
 from math import prod
 
 from .assignments import DECLARING, REDIRECT, assigned_names
+from .expansions import REFERENCE, expand, work_out
 
 _NAME = re.compile(r"\$(?:\{([A-Za-z_]\w*)[^${}`]*\}|([A-Za-z_]\w*))")
 _OTHER_EXPANSION = re.compile(r"\$[^\s\"'%/.,;:=&|)\]]|`")
@@ -32,8 +34,8 @@ _A_DATE = re.compile(
 #: `seq 1 30`: numbers the line holds.
 _NUMBERS = re.compile(r"\s*seq(?:\s+-?\d+){1,3}\s*")
 _GLOB = re.compile(r"[*?\[]")
-#: `$NAME` and `${NAME}`: the expansions whose value torra puts in their place.
-_REFERENCE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
+#: The name in any expansion of one: `$NAME`, `${NAME}`, `${NAME%x}`.
+_NAMED = re.compile(r"\$\{?(\w+)")
 #: What makes a line run some of its commands not at all, in a shell of their own, or again.
 _BRANCHES = re.compile(r"[&|(]|\b(?:if|case|for|select|while|until)\b")
 _LOOPS = re.compile(r"\b(?:for|select|while|until)\b")
@@ -148,16 +150,6 @@ class LineValues:
         return all(v is not None and self.shows(v, seen | {name}) for v in given)
 
 
-def _expand(word: str, values: Mapping[str, str | None]) -> str:
-    """`word` with each `$NAME` whose value is known replaced; any other expansion stays as it is."""
-
-    def value(match: re.Match[str]) -> str:
-        known = values.get(match.group(1) or match.group(2))
-        return match.group(0) if known is None else known
-
-    return _REFERENCE.sub(value, word)
-
-
 @dataclass
 class ShellNames:
     """What the names of one shell text stand for (docs/INVARIANTS.md §2.89)."""
@@ -167,16 +159,21 @@ class ShellNames:
     ever: dict[str, set[str | None]] = field(default_factory=dict)
     unsettled: set[str] = field(default_factory=set)  # a loop or builtin may have replaced `now`
     code: str = ""  # the shell text, its quoted characters blank
+    #: `for p in ~/.ssh/*.pub`: the names are not shown, but `${p%.pub}` of the pattern tells enough.
+    globs: list[tuple[str, str]] = field(default_factory=list)
 
     def assign(self, name: str, value: str) -> None:
-        """`NAME=value`."""
+        """`NAME=value`; `NAME=(value)` makes a list, of which `$NAME` is the first."""
         self.now[name] = value
-        self.ever.setdefault(name, set()).add(value)
+        first = value[1:-1] if value.startswith("(") and value.endswith(")") else value
+        self.ever.setdefault(name, set()).update({value, first})
         self.unsettled.discard(name)
 
     def note(self, argv: Sequence[str]) -> None:
         """`for`, `read`, `declare` and the like, which may run no times or fail, and `unset`."""
         gone = [(name, "") for name in argv[1:]] if argv[:1] == ["unset"] else []
+        if argv[:1] == ["for"]:
+            self.globs += [(argv[1], w) for w in argv[3:] if _GLOB.search(w)]
         for name, value in [*values_given(argv), *gone]:
             # `for f in $(ls)`: a name the text does not show, not one called SUBST.
             self.ever.setdefault(name, set()).update({None if value == "SUBST" else value, None})
@@ -187,23 +184,35 @@ class ShellNames:
         """Whether a command may run again after a later one has changed a name."""
         return _LOOPS.search(self.code) is not None
 
-    def argvs(self, words: Sequence[str]) -> list[list[str]]:
+    def argvs(self, words: Sequence[str], bare: str) -> list[list[str]]:
         """The argv bash may build here: from the last values read, without the unsettled ones and, in a line
-        that branches, from every value read so far, as any assignment may have been skipped."""
+        that branches, from every value read so far, as any assignment may have been skipped. Each also with
+        `${NAME%x}` worked out, and with the values of names in `bare`, the segment without its quoted
+        text, cut at their spaces."""
         settled = {k: v for k, v in self.now.items() if k not in self.unsettled}
         readings: list[Mapping[str, str | None]] = [self.now, settled, *self._branched(words)]
+        bare_names = set(_NAMED.findall(bare))
+        cut = [not bare_names.isdisjoint(_NAMED.findall(w)) for w in words]
         out: list[list[str]] = []
-        for values in readings:
-            argv = [_expand(w, values) for w in words]
-            if argv not in out:
-                out.append(argv)
-        return out
+        for built in chain.from_iterable(self._built(words, values) for values in readings):
+            pieces = [b.split() if c else [b] for b, c in zip(built, cut, strict=True)]
+            out += [built, list(chain.from_iterable(pieces))]
+        # `X=; $X` runs nothing, so only the reading as written is kept.
+        return [argv for i, argv in enumerate(out) if i == 0 or (argv and argv not in out[:i])]
+
+    def _built(self, words: Sequence[str], values: Mapping[str, str | None]) -> Iterator[list[str]]:
+        """`words` with plain names replaced, then with `${NAME%x}` worked out from these values and from each
+        pattern a loop gives its name."""
+        argv = [expand(w, values) for w in words]
+        yield argv
+        for given in [values, *({name: pattern} for name, pattern in self.globs)]:
+            yield [work_out(w, given) for w in argv]
 
     def _branched(self, words: Sequence[str]) -> list[dict[str, str | None]]:
         """The values the names in `words` may have in a line that branches; none known if too many to try."""
         if not _BRANCHES.search(self.code):
             return []
-        names = dict.fromkeys(a or b for w in words for a, b in _REFERENCE.findall(w))
+        names = dict.fromkeys(name for w in words for name in _NAMED.findall(w))
         given = {n: self.ever[n] for n in names if len(self.ever.get(n, ())) > 1}
         if prod(map(len, given.values())) > _MOST_READINGS:
             return [{k: v for k, v in self.now.items() if k not in given}]
@@ -220,12 +229,12 @@ class ShellNames:
     def targets(self, word: str, before: str) -> list[str] | None:
         """Every path a redirect to `word` may write, `before` being the text ahead of it. A later value
         counts, as a loop or a function may reach the redirect again. None when there are too many."""
-        names = dict.fromkeys(a or b for a, b in _REFERENCE.findall(word))
+        names = dict.fromkeys(a or b for a, b in REFERENCE.findall(word))
         given = [
             self.ever.get(name, set()) | (set() if self._set_in(before, name) else {None})
             for name in names
         ]
         if prod(map(len, given)) > _MOST_READINGS:
             return None
-        found = {_expand(word, dict(zip(names, values, strict=True))) for values in product(*given)}
+        found = {expand(word, dict(zip(names, values, strict=True))) for values in product(*given)}
         return sorted(found)

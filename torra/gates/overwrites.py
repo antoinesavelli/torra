@@ -59,7 +59,8 @@ _ZIP_VALUE = re.compile(
 _ZIP_OUTPUT = re.compile(r"-(?!-)[a-zA-Z0-9]*?O(.+)|--o[a-z-]*=(.+)", re.S)
 #: With one of these for sure, the archive named first is only read.
 _ZIP_ELSEWHERE = re.compile(r"-O.*|--o[a-z-]*(=.*)?", re.S)
-_ZIP_LIST = re.compile(r"-(?!-)[a-zA-Z0-9]*[xi]|--(?:ex|in)[a-z-]*")
+#: No letter before the `x` or `i` takes a value: `-Pabcx` is a password.
+_ZIP_LIST = re.compile(r"-(?!-)[^\WbnPsOtZ]*[xi]|--(?:ex|in)[a-z-]*")
 #: `zip` options that only choose what is added and how: with any other the archive's names are not compared.
 _ZIP_ADDS = re.compile(r"-[rqujvmyoDX0-9]+")
 _PATCH_OUTPUT = re.compile(r"-(?!-)[a-zA-Z0-9]*?[or](.*)|--(?:o|rej)[a-z-]*=?(.*)", re.S)
@@ -285,12 +286,29 @@ def _checked_out(rc: ResolvedCommand, folder: str) -> list[str]:
     end = given.index("--") if "--" in given else len(given)
     if words[at] != "checkout" or "-b" in given[:end]:
         return []
-    top = os.path.join("", *_flag_destinations(words[:at]))
     plain = [word for word in given[:end] if not word.startswith("-")]
-    names = [os.path.join(top, word) for word in plain + given[end + 1 :]]
+    names = [
+        os.path.join(top, word) for top in _tops(words[:at]) for word in plain + given[end + 1 :]
+    ]
     # `:/` and its like are git's own way to name paths, and a folder's files are not listed.
     many = [n for n in names if ":" in n or os.path.isdir(os.path.join(folder, n))]
     return names + [f"{name}/*" for name in many]
+
+
+def _git_folders(options: Sequence[str]) -> Iterator[tuple[str, str]]:
+    """The global options of git that name a folder, each with its value."""
+    for option, after in pairwise([*options, ""]):
+        name, glued, value = option.partition("=")
+        if name in ("-C", "--work-tree"):
+            yield name, value if glued else after
+
+
+def _tops(options: Sequence[str]) -> list[str]:
+    """The folders names may start from: the one `-C` leads to, and any work tree seen from it, as git takes
+    `./a` from there when it runs outside the tree."""
+    folders = list(_git_folders(options))
+    top = os.path.join("", *(value for option, value in folders if option == "-C"))
+    return [top, *(os.path.join(top, value) for option, value in folders if option != "-C")]
 
 
 def _zipped(rc: ResolvedCommand, folder: str) -> list[str]:

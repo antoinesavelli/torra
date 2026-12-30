@@ -3,8 +3,8 @@
 `grep -r KEY ~` and `find ~ -type f | xargs cat` name no key, yet print every one. A search limited to
 names no key has (`find ~ -name '*.py' | xargs cat`), and one that only lists names, still runs.
 
-Depends on: torra.gates.secret_folders, torra.gates.safety_types (`ResolvedCommand`), the redirect
-patterns of torra.gates.assignments and torra.gates.known_programs.
+Depends on: torra.gates.secret_folders, torra.gates.safety_types (`ResolvedCommand`), torra.gates.program_basics
+(brace lists), the redirect patterns of torra.gates.assignments and torra.gates.known_programs.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from itertools import dropwhile, pairwise, takewhile
 
 from .assignments import REDIRECT
 from .known_programs import REDIRECT_WORD
+from .program_basics import _brace_words
 from .safety_types import ResolvedCommand
 from .secret_folders import LOOP_WORDS, READS_NO_FILE, WHOLE_HOME, takes_unseen_names
 
@@ -35,8 +36,10 @@ _GREPS = frozenset({"grep", "egrep", "fgrep", "zgrep"})
 #: The second form has a value glued on (`-rnC2`, `-re'a.b'`), so no letter before the `r` takes one.
 _RECURSES = re.compile(
     r"-(?!-)(?:[a-zA-Z]*[rR][a-zA-Z]*|[^efABCmdD]*[rR].*)"
-    r"|--(?:dereference-)?recursive|--directories=recurse"
+    r"|--rec[a-z]*|--der[a-z-]*|--dir[a-z]*=rec[a-z]*"
 )
+#: `-d recurse`: the option, with the action in the next word.
+_RECURSES_NEXT = re.compile(r"-(?!-)[^\WefABCmD]*d|--dir[a-z]*")
 #: Options that make a search show names or counts and no text. One letter can mean another thing to
 #: another program (`rg -L`, `diff -c`), and letters after `e` are a pattern (`grep -rel ~`).
 _ONLY_NAMES = {
@@ -51,11 +54,28 @@ _NAMES = _LISTS | {"find", "fd", "fdfind"}
 _TAKES_COUNT = re.compile(
     r"-(?!-)[a-zA-Z\d]*[ABCmMjd]|--(?:(?:after-|before-)?context|(?:max|min|exact)-[a-z]+|threads)"
 )
-#: What takes the next word whatever it is (`grep -r -e KEY`); to `diff` and `fd` these mean other things.
-_TAKES_WORD = re.compile(r"-(?!-)[^ef]*[ef]|--(?:regexp|file|exclude(?:-dir|-from)?)")
+#: What takes the next word whatever it is (`grep -r -e KEY`), unless a letter before it has taken the rest
+#: (`rg -g'!*.pdf'`). To `diff` and `fd` these mean other things.
+_GREP_TAKES = re.compile(
+    r"-(?!-)[^\WefABCmdD]*[efABCmdD]|--file"
+    r"|--(?:reg|inc|exc|aft|bef|con|max|dir|dev|binary-|lab|group)[a-z-]*"
+)
+_TAKES_WORD = {
+    "rg": re.compile(
+        r"-(?!-)[^\WefgtTrABCmMjEd]*[efgtTrABCmMjEd]"
+        r"|--(?:regexp|file|i?glob|type(?:-not|-add|-clear)?|replace|encoding|sortr?|colors?|engine|pre(?:-glob)?"
+        r"|threads|(?:after-|before-)?context(?:-separator)?|max-(?:count|depth|columns|filesize)|ignore-file"
+        r"|path-separator|(?:dfa|regex)-size-limit)"
+    ),
+    "git": re.compile(r"-(?!-)[^\WefABCmdD]*[ef]|--(?:regexp|file)"),
+}
 #: Before the search pattern, these are likely redirects; `<html>` is more likely the pattern itself.
 _LIKELY_REDIRECT = re.compile(r">|[\d&]+[<>]|</dev/null")
-_PATTERN_OPTION = re.compile(r"-(?!-)[a-zA-Z\d]*[ef]|--(?:regexp|file=|files$)")
+_PATTERN_OPTION = re.compile(
+    r"-(?!-)[^\WABCdDgjmMrtTE]*[ef]|-(?!-)[^\WefABCmdD]*r[^\WefABCmdD]*[ef]|--(?:regexp|file=|file$|files$)"
+)
+#: An escape, a brace that is no list, or `[[:alpha:]]`.
+_ODD_PATTERN = re.compile(r"[\\{]|\[[.:=]")
 _FIND_BY = ("-name", "-iname", "-path", "-ipath", "-wholename")
 _FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
 _FIND_PRINTS = ("-print", "-print0", "-printf", "-ls", "-fprint", "-fprint0", "-fprintf", "-fls")
@@ -109,12 +129,22 @@ class _Find:
             return found
         if word in _FIND_BY and self.words:
             path = self.path.rsplit("/", 1)[-1] if word in ("-name", "-iname") else self.path
-            hit = fnmatchcase(path, _ANY_HOME.sub("/home/me", self.words.popleft().lower()))
-            return hit, not hit
+            return _matches(path, self.words.popleft(), word.startswith("-i"))
         self.shown |= reached and word in _FIND_ACTS
         while word in _FIND_RUNS and self.words and self.words.popleft() not in (";", "+"):
             pass
         return True, word not in _FIND_HOLDS
+
+
+def _matches(path: str, pattern: str, any_case: bool = False) -> tuple[bool, bool]:
+    """Whether a name pattern may match a key's path, and whether it may not. In other capitals it may do
+    either, and so may one Python reads in another way than these programs."""
+    if _ODD_PATTERN.search(pattern):
+        return True, True
+    exact, lower = (
+        fnmatchcase(path, _ANY_HOME.sub("/home/me", p)) for p in (pattern, pattern.lower())
+    )
+    return exact or lower, not (lower if any_case else exact)
 
 
 def _glob_takes_keys(path: str) -> bool:
@@ -138,12 +168,19 @@ def _placed(folder: str, word: str) -> str:
     return _ANY_HOME.sub("/home/me", os.path.normpath(os.path.join(folder, word)))
 
 
+#: `grep --include=X` and `rg -g X`, with X glued on or in the next word.
+_KEEPS_BY = re.compile(r"(?:--inc[a-z]*|--i?glob|-(?!-)[^\WefgtTrABCmMjEd]*g)(?:$|=?(.+))", re.S)
+#: `grep`'s two ways to choose files; the first on the line settles what happens to the rest.
+_CHOOSES = re.compile(r"--(inc|exc)(?![a-z]*-d)[a-z-]*(?:=|$)")
+
+
 def _patterns(argv: Sequence[str]) -> Iterator[str]:
     """Each pattern a `grep` or `rg` keeps names by."""
-    for option, value in zip(argv, [*argv[1:], ""], strict=True):
-        name, _, attached = option.partition("=")
-        if name in ("--include", "-g", "--glob") and not (attached or value).startswith("!"):
-            yield (attached or value).rsplit("/", 1)[-1].lower()
+    for option, after in pairwise([*argv, ""]):
+        if keeps := _KEEPS_BY.fullmatch(option):
+            value = keeps[1] or after
+            if not value.startswith("!"):
+                yield from (p.rsplit("/", 1)[-1] for p in _brace_words(value))
 
 
 def _narrowed(rc: ResolvedCommand) -> bool:
@@ -153,7 +190,10 @@ def _narrowed(rc: ResolvedCommand) -> bool:
         return not any(_Find(tests, f"{home}/{key}").shown for home in _HOMES for key in KEY_FILES)
     names = {key.rsplit("/", 1)[-1] for key in KEY_FILES}
     patterns = list(_patterns(rc.argv))
-    return bool(patterns) and not any(fnmatchcase(n, p) for n in names for p in patterns)
+    # A `grep` told first what to leave out reads all the rest, whatever `--include` adds.
+    if not patterns or [m[1] for m in map(_CHOOSES.match, rc.argv) if m][:1] == ["exc"]:
+        return False
+    return not any(_matches(n, p)[0] for n in names for p in patterns)
 
 
 def _no_redirects(words: Sequence[str], kind: re.Pattern[str] = REDIRECT_WORD) -> list[str]:
@@ -182,9 +222,16 @@ def _is_value(rc: ResolvedCommand, before: str, word: str) -> bool:
     """Whether `word` belongs to the option `before` it, so it is no folder and no pattern to look for."""
     if rc.program in _LISTS:
         return word.isdigit() and before.startswith("-")
-    if rc.program not in ("diff", "fd", "fdfind") and _TAKES_WORD.fullmatch(before):
+    takes = _TAKES_WORD.get(rc.program, _GREP_TAKES)
+    if rc.program not in ("diff", "fd", "fdfind") and takes.fullmatch(before):
         return True
     return word.isdigit() and _TAKES_COUNT.fullmatch(before) is not None
+
+
+def _recurses(argv: Sequence[str]) -> bool:
+    return any(map(_RECURSES.fullmatch, argv)) or any(
+        _RECURSES_NEXT.fullmatch(old) and w.startswith("rec") for old, w in pairwise(argv)
+    )
 
 
 def _searched(rc: ResolvedCommand) -> list[str] | None:
@@ -194,7 +241,7 @@ def _searched(rc: ResolvedCommand) -> list[str] | None:
     ]
     if rc.program == "find":
         return _find_folders(rc.argv[1:])
-    recurses = any(map(_RECURSES.fullmatch, rc.argv))
+    recurses = _recurses(rc.argv)
     if rc.program in _LISTS or (rc.program == "diff" and recurses):
         return _no_redirects(words)
     if rc.program in ("rg", "fd", "fdfind") or (rc.program in _GREPS and recurses) or _no_index(rc):

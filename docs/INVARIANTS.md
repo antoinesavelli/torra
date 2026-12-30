@@ -1447,12 +1447,12 @@ assignments (`line_env`), and one still built at run time from `/`, `$` or a bac
 
 ### 2.89 Every shell payload's redirects are checked
 
-**Rule:** `resolve()` records each shell text it parses (the line, every `sh -c`, `eval`, `$(...)` and
-base64 payload) with its names (`ShellNames`) in `shell_texts`; `classify()` runs `_check_redirect` on each;
-a payload's data-only heredoc bodies are dropped first, the line's are not. `> $F`, and `$F` in a line with a loop or branch, is judged for
-every value the text gives `F`, and as unknown while unset or once `read` or a loop sets it
-**Why:** The masked scan skips quotes: `sh -c 'echo x > /etc/passwd'` ran unasked, as did
-`F=/etc/passwd; echo x >$F; F=/dev/null`
+**Rule:** `resolve()` puts each shell text (the line, every `sh -c`, `eval`, `$(...)` and base64
+payload) with its names (`ShellNames`) in `shell_texts`; `classify()` runs `_check_redirect` on each, a
+payload's data-only heredoc bodies dropped. `> $F`, and `$F` in a line with a loop or branch, is judged for
+every value the text gives `F`, and as unknown while unset or once `read` or a loop sets it; `$F` also cut
+at spaces, `${F%x}` worked out
+**Why:** `sh -c 'echo x > /etc/passwd'` ran unasked, as did `F=/etc/passwd; echo x >$F; F=/dev/null`
 **Guarded by:** `tests/test_known_programs.py::test_a_redirect_inside_a_shell_payload_is_checked`, `test_a_payload_redirect_is_judged_like_any_other_and_reported_once`, `test_a_redirect_is_judged_for_every_value_its_name_is_given`, `test_an_argument_is_judged_for_every_value_a_loop_or_a_branch_may_leave`
 
 ### 2.90 The power-state and `rm` backstop rows apply only to a line torra could not parse

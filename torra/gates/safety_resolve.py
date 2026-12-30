@@ -544,7 +544,7 @@ class CommandResolver:
             words = self._tokenize(segment)
             resolved += self._resolve_words(words, depth)
             written = self._written(words, given)
-            readings = given.argvs(written)
+            readings = given.argvs(written, self._mask_quoted(segment))
             argv = readings[0]
             self.line.note_sockets(argv)
             if not argv:
@@ -573,7 +573,8 @@ class CommandResolver:
         """What a line with a loop runs when a command comes round again, after a later one set its names."""
         out: list[ResolvedCommand] = []
         for use in uses if given.loops else []:
-            again = [argv for argv in given.argvs(use.written) if argv not in use.judged]
+            built = given.argvs(use.written, self._mask_quoted(use.segment))
+            again = [argv for argv in built if argv not in use.judged]
             commands = self._unwrap_each(again, use.segment, depth)
             out += [replace(rc, as_root=rc.as_root or use.root) for rc in commands]
         return out

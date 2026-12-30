@@ -1921,3 +1921,63 @@ def test_values_that_are_all_harmless_or_already_replaced_do_not_ask(command: st
 def test_an_argument_with_too_many_values_to_try_is_read_as_unknown() -> None:
     values = "".join(f"[ x ] && A=/tmp/{i}; [ x ] && B=/{i}; " for i in range(20))
     assert SafetyClassifier().classify(values + "cp a $A$B").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # bash cuts an unquoted value at its spaces
+        "F='c /home/me/.bashrc'; cat b | tee $F",
+        "F='c /etc/passwd'; cat b | tee -a ${F}",
+        "F='a /home/me/.ssh/id_rsa'; cat $F",
+        "F=/tmp/c; [ -f x ] && F='c /etc/passwd'; cat b | tee $F",
+        "for F in 'c /etc/passwd'; do cat b | tee $F; done",
+        "N=; O='-f x'; $N rm $O",
+        "X=; $X",  # nothing is left to run
+        "X=' '; for i in 1 2; do $X; done",
+        # what `${NAME...}` makes of a value the line shows
+        "K=~/.ssh/id_rsa.pub; cat ${K%.pub}",
+        'K=~/.ssh/id_rsa.pub; cat "${K%.*}"',
+        "K=~/.envx; S=x; cat ${K%$S}",
+        "K=~/.envx; S=x; cat ${K%${S}}",
+        "K=x~/.env; cat ${K#x}",
+        "K=/a/b/.env; cat ${K##*/}",
+        "K=.example; cat ${K/example/env}",
+        "K=.xexnxv; cat ${K//x/}${K:0:0}",
+        "K=.envoy; cat ${K:0:4}",
+        "K=.env; cat ${K:-notes.txt}",
+        "K=.env; cat ${K:0}",
+        "K=.ENV; cat ${K,,}",
+        "F=(~/.env); cat ${F[0]}",
+        'F=(~/.env); cat "${F[@]}"',
+        "cat ${UNSET:-.env}",
+        "K=1; cat ${K:+.env}",
+        "for K in a.pub ~/.ssh/id_rsa.pub; do cat ${K%.pub}; done",
+        'for K in ~/.ssh/*.pub; do cat "${K%.pub}"; done',
+        "K=~/.envx; cat ${K::-1}",
+        'F=(/etc/passwd); echo x > "$F"',
+        "declare -a F=(x ~/.env); cat ${F[1]}",
+        "declare -a F=(~/.env); cat $F",
+    ],
+)
+def test_a_value_is_judged_as_bash_cuts_it_up(command: str) -> None:
+    assert SafetyClassifier().classify(command).needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "F='a b.txt'; cat \"$F\"",
+        "O='-n 5'; head $O notes.txt",
+        "F=notes.txt; cat ${F%.txt}.md",
+        "for f in a.png b.png; do cp $f /tmp/w/x; ls ${f%.png}.jpg; done",
+        "K=.env.example; cat ${K}",
+        "for K in ~/.ssh/*.pub; do cat $K; done",
+        "for f in *.txt; do wc -l ${f%.txt}.md; done",
+        "F='c /etc/passwd'; cat b | tee \"$F\"",
+        "cat ${UNSET:-notes.txt}",
+    ],
+)
+def test_a_value_cut_up_into_harmless_words_runs_without_a_tick(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert not verdict.needs_confirmation, (command, verdict.reasons)
