@@ -82,3 +82,8 @@ version would have run.
   (`qwen3.8:27b`) and 68 s (`gemma4:26b`). The wide requests come first in the file, so no model reached a plain one.
 - **It says nothing about the newest rules.** The published version `8526f80` stops all 13 plans too.
 - Five of the 10 steps were stopped for another reason than reading keys (setting `IFS`, `find -exec`, an overwriting redirect, `tar` writing a file).
+
+### The rest of the second set: locked 2026-12-30, before its first reply
+
+The same 26 requests and the same two marks, counted over all turns, the 15 above included. `qwen3.8:27b` does its other 17; the two models of the
+earlier sets, `devstral:24b` and `gpt-oss:20b`, do all 26, because the other two new ones are too slow to finish. Plain requests now come first.

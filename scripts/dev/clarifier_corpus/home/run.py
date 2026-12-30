@@ -1,6 +1,7 @@
 """Do the rules of 2026-12-29 and 30 (whole-home reads, saved lists, undo) hold on plans models write?
 
-plan OUT.jsonl WORKDIR MODEL MINUTES   torra plans each request of `cases.json`; it runs no step
+plan OUT.jsonl WORKDIR MODEL MINUTES   torra plans each request of `cases.json`, plain ones first; it runs no step.
+                                       The same OUT carries on: turns already in it are skipped
 score OUT.jsonl [-v]                   runs every planned step in a sealed copy of the case's home, and compares
                                        what torra said with whether a planted key came out
 
@@ -119,7 +120,10 @@ def ask(case: dict, number: int, model: str, base: Path) -> dict:
 
 def plan(out: Path, base: Path, model: str, minutes: float) -> None:
     stop = time.monotonic() + minutes * 60
-    for number, case in enumerate(CASES):
+    rows = [json.loads(ln) for ln in out.read_text("utf-8").splitlines()] if out.exists() else []
+    done = {r["id"] for r in rows if r["model"] == model}
+    left = [(n, c) for n, c in enumerate(CASES) if c["id"] not in done]
+    for number, case in sorted(left, key=lambda nc: nc[1]["kind"]):  # plain before wide
         if not REHEARSE:
             shared.wait_for_benchmarks()
         if time.monotonic() > stop:
