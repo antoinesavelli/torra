@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from itertools import takewhile
 
 from .awk_program import awk_program_is_safe
 from .options import OptionSpec, Parsed, allowing, parse
 from .program_basics import BOUNDED_WRITE, READ_ONLY
+from .program_checks import REDIRECT_WORD
 from .script_rules import sed_script_is_simple
 
 
@@ -159,6 +161,39 @@ def _tar_paths(argv: Sequence[str]) -> list[str]:
     if {"-c", "--create"} & {name for name, _ in parsed.options}:
         names |= {"-f", "--file"}
     return [v for v in parsed.values(*names) if v]
+
+
+# GNU coreutils 9.4. `split --filter=CMD` stays off: it runs CMD. Digits: `split -100 FILE`, `uniq -1 FILE`.
+_SPLIT = OptionSpec(
+    short="dexu0123456789",
+    short_value="abClnt",
+    long=_names("elide-empty-files unbuffered verbose"),
+    long_value=_names("suffix-length additional-suffix bytes line-bytes lines number separator"),
+    long_optional=_names("numeric-suffixes hex-suffixes"),
+)
+_UNIQ = OptionSpec(
+    short="cdDiuz0123456789",
+    short_value="fsw",
+    long=_names("count repeated ignore-case unique zero-terminated"),
+    long_value=_names("skip-fields skip-chars check-chars"),
+    long_optional=_names("all-repeated group"),
+)
+
+
+def _split(argv: Sequence[str]) -> str | None:
+    return BOUNDED_WRITE if parse(argv, _SPLIT) else None
+
+
+def _uniq(argv: Sequence[str]) -> str | None:
+    """`uniq IN OUT` asks. A redirect stays in argv as words, and a quoted `'>'` looks the same, so with one
+    this is a writer whose every word after the first may be written."""
+    parsed = parse(argv, _UNIQ)
+    if parsed is None:
+        return None
+    files = list(takewhile(lambda word: not REDIRECT_WORD.match(word), parsed.operands))
+    if len(files) > 1:
+        return None
+    return READ_ONLY if len(parsed.operands) <= 1 else BOUNDED_WRITE
 
 
 # GNU sed 4.9, `sed --help`. -f/--file stays off: a script file is unknown content.

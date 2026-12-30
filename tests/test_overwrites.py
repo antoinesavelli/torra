@@ -8,8 +8,10 @@ Depends on: torra.gates.overwrites, torra.gates.safety, torra.pipeline (docs/INV
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
+import tarfile
 import zipfile
 from pathlib import Path
 
@@ -134,6 +136,14 @@ REPLACES = [
     "cp new {old,}",
     "cp new o?d",
     "echo x > o\\ld",
+    # split and uniq
+    "split -l1 --additional-suffix= new pieces/p_",
+    "cd pieces && split -l1 ../new p_",
+    "cat new | split -l1 - pieces/p_",
+    "uniq new > old",
+    "sort new | uniq > old",
+    "echo x > '>'; uniq '>' old",
+    "echo new old | xargs uniq",
 ]
 
 KEEPS = [
@@ -187,6 +197,18 @@ KEEPS = [
     "touch old",
     "mkdir -p sub",
     "echo a > fresh && cp new fresh",
+    # an archive none of whose names is in the folder
+    "tar xf old.tar -C dir",
+    "tar -xzf bundle.tgz -C packs",
+    "unzip -o old.zip -d dir",
+    "unzip -qo store.zip -d packs",
+    "tar tf old.tar && tar xf sub.tar -C dir",
+    "split -l1 new pieces/q_",
+    "split -l1 --additional-suffix=.csv new pieces/p_",
+    "split -l1 new fresh_ 2>/dev/null",
+    "sort new | uniq > fresh",
+    "uniq new > fresh",
+    "uniq -c new 2>/dev/null",
 ]
 
 
@@ -195,7 +217,7 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """`old` and its like hold work; `new`, `tree` and `*.txt` are what the commands put there."""
     files = ["old", "new", "a.txt", "dir/new", "dir/a.txt", "tree/a.txt", "tree/b", "sub/inner"]
     files += ["sub/tree/a.txt", "sub/deep/x", "packed", "packed.gz", "unpacked", "suf", "suf.x"]
-    files += ["packs/a", "packs/a.gz", "bundle.tar"]
+    files += ["packs/a", "packs/a.gz", "bundle.tar", "pieces/p_aa", "pieces/p_note"]
     for name in files:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -271,8 +293,112 @@ def test_a_folder_torra_cannot_list_asks(folder: Path) -> None:
     (folder / "dir").chmod(0o300)
     try:
         assert _asks("tar xf old.tar -C dir")
+        assert _asks("split -l1 new dir/p_")
     finally:
         (folder / "dir").chmod(0o700)
+
+
+def _tar(path: str, *names: str, kind: bytes = tarfile.REGTYPE, mode: int = 0o755) -> bytes:
+    with tarfile.open(path, "w") as packed:
+        for name in names:
+            member = tarfile.TarInfo(name)
+            member.type, member.mode, member.linkname = kind, mode, "a.txt"
+            member.size = 1 if kind == tarfile.REGTYPE else 0
+            packed.addfile(member, io.BytesIO(b"x" * member.size))
+    return Path(path).read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "mode"),
+    [
+        ("../new", tarfile.REGTYPE, 0o644),
+        (".git/hooks/pre-commit", tarfile.REGTYPE, 0o755),
+        ("a/.GIT/config", tarfile.REGTYPE, 0o644),
+        ("other", tarfile.SYMTYPE, 0o777),
+        ("other", tarfile.LNKTYPE, 0o644),
+        ("a.txt/x", tarfile.REGTYPE, 0o644),
+        ("a.txt", tarfile.DIRTYPE, 0o755),
+        (".", tarfile.DIRTYPE, 0o000),
+        (".", tarfile.DIRTYPE, 0o777),
+    ],
+)
+def test_an_archive_that_could_do_more_than_add_files_asks(
+    folder: Path, name: str, kind: bytes, mode: int
+) -> None:
+    _tar("odd.tar", "fine")
+    assert not _asks("tar xf odd.tar -C dir")
+    _tar("odd.tar", name, kind=kind, mode=mode)
+    assert _asks("tar xf odd.tar -C dir")
+
+
+def test_a_tar_with_more_behind_a_broken_entry_asks(folder: Path) -> None:
+    """Python stops there, and `tar` goes on to the `a.txt` behind it."""
+    first, second = _tar("one.tar", "fine")[:1024], _tar("two.tar", "a.txt")
+    (folder / "odd.tar").write_bytes(first + b"J" * 512 + second)
+    assert _asks("tar xf odd.tar -C dir")
+    assert _lost(folder, "tar xf odd.tar -C dir")
+
+
+@pytest.mark.parametrize("where", ["own header", "list at the end", "extra data", "link", "a;1"])
+def test_a_zip_whose_names_can_be_read_two_ways_asks(folder: Path, where: str) -> None:
+    entry = zipfile.ZipInfo("a;1" if where == "a;1" else "fresh")
+    entry.external_attr = (0o120777 if where == "link" else 0o100644) << 16
+    if where == "extra data":
+        entry.extra = b"up\x0a\x00\x01\x00\x00\x00\x00a.txt"
+    with zipfile.ZipFile("odd.zip", "w") as packed:
+        packed.writestr(entry, "x")
+    data = (folder / "odd.zip").read_bytes()
+    at = {"own header": data.index(b"fresh")} if where == "own header" else {}
+    if where == "list at the end":
+        at = {where: data.rindex(b"fresh")}
+    for start in at.values():
+        (folder / "odd.zip").write_bytes(data[:start] + b"a.txt" + data[start + 5 :])
+    assert _asks("unzip -o odd.zip -d dir")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "tar --strip-components=1 -xf sub.tar -C dir",
+        "tar xf sub.tar -C dir --keep-newer-files",
+        "tar xf sub.tar -C sub -C dir",
+        "tar xf missing.tar -C dir",
+        "tar xf new -C dir",
+        "tar xf host:sub.tar -C dir",
+        "unzip -jo old.zip -d dir",
+        "unzip -oL old.zip -d dir",
+        "echo old.zip | xargs unzip -d dir -o",
+        "zip store.zip new && unzip -o store.zip -d packs",
+    ],
+)
+def test_an_unpacking_torra_cannot_follow_asks(folder: Path, command: str) -> None:
+    assert _asks(command)
+
+
+@pytest.mark.parametrize("name", ["TAR_OPTIONS", "UNZIP"])
+def test_options_from_the_environment_ask(
+    folder: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setenv(name, "-j")
+    assert _asks("tar xf sub.tar -C dir") and _asks("unzip -o old.zip -d dir")
+
+
+def test_a_large_archive_asks(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("torra.gates.archive_names._MOST_BYTES", 5000)
+    assert _asks("tar xf sub.tar -C dir")
+    monkeypatch.setattr("torra.gates.archive_names._MOST_NAMES", 0)
+    assert _asks("unzip -o old.zip -d dir")
+
+
+def test_an_archive_an_earlier_step_may_change_asks(folder: Path) -> None:
+    def asks(earlier: str) -> bool:
+        verdict = SafetyClassifier().classify("unzip -o store.zip -d packs")
+        ask_before_replacing(verdict, None, [SafetyClassifier().classify(earlier)])
+        return verdict.needs_confirmation
+
+    assert asks("zip store.zip new")
+    assert not asks("ls -l store.zip")
+    assert not asks("mkdir -p packs")
 
 
 def test_a_rating_that_already_asks_is_left_alone(folder: Path) -> None:

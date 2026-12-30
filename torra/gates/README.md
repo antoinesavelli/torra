@@ -28,6 +28,7 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 | `safety_tables.py` | The tables `SafetyClassifier` reads: risky programs, protected prefixes, wrappers, the backstop rows, `SAFE_ENV` and bash's `SHELL_VARIABLES` |
 | `assignments.py` | Which variables a call assigns besides a leading `NAME=value` (`export`/`declare`, `read`, `printf -v`, namerefs, `for`, `${NAME:=x}`), so `safety.py` can note a changed `PATH`; a name built at run time asks (`docs/INVARIANTS.md` §2.83). `exported_names` lists what `export`/`declare -x` hands a child (P5.8) |
 | `typed_addresses.py` | `ask_for_untyped_addresses`: a model's step that contacts an address the operator never typed asks; `typed_text`: what counts as typed (`docs/INVARIANTS.md` §2.103) |
+| `archive_names.py` | Whether unpacking a tar or zip would replace something: its names against the folder's |
 | `overwrites.py` | `ask_before_replacing`: a model's step that replaces a file already on the disk asks (`docs/INVARIANTS.md` §2.104) |
 | `saved_lists.py` | Whether a line shows or copies files named only inside another file (`xargs cat < list`, `tar -T list`) |
 | `secret_folders.py` | Whether a line reads the files of a credentials folder without naming one: the whole folder (`tar cf k ~/.ssh`), from inside it (`cd ~/.ssh && cat *`), or through a list (`find ~/.ssh \| xargs cat`) |

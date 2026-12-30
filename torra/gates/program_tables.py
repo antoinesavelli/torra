@@ -51,7 +51,7 @@ from .option_specs import (
 from .options import OptionSpec, allowing
 from .program_basics import BOUNDED_WRITE, READ_ONLY
 from .program_checks import _only_version, _operands, _python, _short
-from .program_options import _awk, _curl, _sed, _tar
+from .program_options import _awk, _curl, _sed, _split, _tar, _uniq
 from .subcommand_specs import (
     AMIXER,
     APT,
@@ -182,7 +182,8 @@ PREDICATES: dict[str, Callable[[Sequence[str]], str | None]] = {
     "kill": lambda argv: (
         READ_ONLY if {"-l", "-L", "--list", "--table"} & set(argv[1:]) else BOUNDED_WRITE
     ),
-    "uniq": lambda argv: READ_ONLY if len(_operands(argv)) <= 1 else None,
+    "uniq": _uniq,
+    "split": _split,
     "find": lambda argv: None if _FIND_WRITES & set(argv[1:]) else READ_ONLY,
     "dd": lambda argv: BOUNDED_WRITE if any(a.startswith("of=") for a in argv[1:]) else READ_ONLY,
     "mount": allowing(MOUNT, no_operands),  # no operand lists; -a, -L, -U mount (P5.9)

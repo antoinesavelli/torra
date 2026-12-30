@@ -8,6 +8,7 @@ Depends on: torra.gates.program_basics (trust levels, `reads_credentials`).
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Sequence
 
 from .program_basics import BOUNDED_WRITE, READ_ONLY, reads_credentials
@@ -48,6 +49,10 @@ def _short(argv: Sequence[str]) -> set[str]:
 def _long(argv: Sequence[str]) -> set[str]:
     """Every `--long` flag name, without any `=value`."""
     return {a.split("=", 1)[0] for a in argv[1:] if a.startswith("--")}
+
+
+#: A redirect, which stays in argv as words: `2>&1`, `>log`, or `>` with its file in the next word.
+REDIRECT_WORD = re.compile(r"(?:\d*|&|\{\w+\})[<>]")
 
 
 def _operands(argv: Sequence[str]) -> list[str]:

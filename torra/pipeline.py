@@ -261,7 +261,7 @@ class Torra(StepRunner):
             if plan.typed is not None:
                 ask_for_untyped_addresses(verdict, plan.typed)
                 if step.kind not in ("remote_pull", "remote_push"):
-                    ask_before_replacing(verdict, step.cwd)
+                    ask_before_replacing(verdict, step.cwd, [s.verdict for s in plan.steps])
             escalate_remote_push(verdict, step.kind)
             self._judge_pull(verdict, step, plan.typed)
             undos = self.undo.for_step(step)

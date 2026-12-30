@@ -1,10 +1,11 @@
 """Whether a step the model wrote replaces a file that already holds something (docs/INVARIANTS.md §2.104).
 
 The classifier reads only the text of a command, where `cp a b` looks the same whether `b` is new or a
-year of work. This looks at the disk, for the writers torra otherwise runs without a tick. It reads names and
-sizes (in a zip too), never contents. An edit in place (`sed -i`, `patch`) and an append are not replacements.
+year of work. This looks at the disk, for the writers torra otherwise runs without a tick. It compares names and
+sizes (in an archive too), never contents. An edit in place (`sed -i`, `patch`) and an append are not replacements.
 
-Depends on: torra.gates.safety_types (ResolvedCommand, RiskLevel, Verdict), torra.gates.known_programs
+Depends on: torra.gates.safety_types (ResolvedCommand, RiskLevel, Verdict), torra.gates.archive_names (what
+an archive would write), torra.gates.known_programs
 (where a writer writes), torra.gates.program_checks, .program_options and .options (option parsing).
 """
 
@@ -19,15 +20,17 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from functools import partial
 from itertools import islice, pairwise
 
+from .archive_names import may_replace
 from .known_programs import (
     _clustered_target,
     _destinations,
     _flag_destinations,
     _last_operands,
+    split_prefixes,
 )
 from .options import parse
 from .program_checks import _operands
-from .program_options import _TAR, _tar_argv
+from .program_options import _SPLIT, _TAR, _UNIQ, _tar_argv
 from .safety_types import ResolvedCommand, RiskLevel, Verdict
 
 _COPIERS = frozenset({"cp", "mv", "install", "ln", "rsync"})
@@ -41,6 +44,11 @@ _SUFFIX = {
     **{"gunzip": ".gz", "bunzip2": ".bz2", "unxz": ".xz"},
 }
 _TAR_UNPACKS = {"-x", "--extract", "--get"}
+#: Options of `tar -x` and `unzip -o` that do not change which names are written: with any other torra does not look.
+_TAR_PLAIN = _TAR_UNPACKS | set(
+    "-f --file -C --directory -z --gzip -j --bzip2 -J --xz -v --verbose -p".split()
+)
+_UNZIP_PLAIN = re.compile(r"-[oq]+")
 _TAR_KEEPS = {"-k", "--keep-old-files", "--skip-old-files", "-O", "--to-stdout"}
 #: `zip` options that take the next word, or may: one of those words can name a file it writes.
 _ZIP_VALUE = re.compile(
@@ -52,6 +60,8 @@ _ZIP_ADDS = re.compile(r"-[rqujvmyoDX0-9]+")
 _PATCH_OUTPUT = re.compile(r"-(?!-)[a-zA-Z0-9]*?[or](.*)|--(?:o|rej)[a-z-]*=?(.*)", re.S)
 _PATCH_FOLDER = re.compile(r"-(?!-)[a-zA-Z0-9]*?d(.*)|--d[a-z]*=?(.*)", re.S)
 _SUFFIX_OPTION = re.compile(r"-(?!-)[a-zA-Z0-9]*?S(.*)|--s[a-z]*=?(.*)", re.S)
+#: Options `tar` and `unzip` also take from the environment.
+_UNPACK_SETTINGS = {"TAR_OPTIONS", "UNZIP", "UNZIPOPT"}
 _BATCH = re.compile(r"--(?:only-)?write-batch(?:=(.*))?()", re.S)
 _TAR_FOLDER = re.compile(r"-(?!-)[a-zA-Z]*C.*|--d.*", re.S)
 #: What decompressing takes off a name, and the names it turns into `.tar`.
@@ -61,17 +71,21 @@ _PACKED_TAR = re.compile(r"\.t(gz|az|bz2?|xz|lz)$")
 _MOST_FILES = 5000
 
 
-def ask_before_replacing(verdict: Verdict, cwd: str | None = None) -> None:
-    """Make a step that would run without a tick ask when it replaces a file that is not empty."""
+def ask_before_replacing(
+    verdict: Verdict, cwd: str | None = None, earlier: Sequence[Verdict] = ()
+) -> None:
+    """Make a step that would run without a tick ask when it replaces a file that is not empty.
+    `earlier`: the plan's steps before it, which can change an archive before it is unpacked."""
     if verdict.needs_confirmation:
         return
-    found = next(_replaced(verdict, cwd), None)
+    changed = [v.command for v in earlier if v.level is not RiskLevel.SAFE]
+    found = next(_replaced(verdict, cwd, changed), None)
     if found:
         verdict.level = RiskLevel.DANGEROUS
         verdict.reasons.insert(0, found)
 
 
-def _replaced(verdict: Verdict, cwd: str | None) -> Iterator[str]:
+def _replaced(verdict: Verdict, cwd: str | None, changed: Sequence[str]) -> Iterator[str]:
     """One reason for each file the command would replace, or may: see `_reason`."""
     # A relative path is tried from every directory the line enters: which `cd` it follows is not known.
     folders = [os.path.abspath(os.path.expanduser(str(cwd or "").strip() or "."))]
@@ -84,13 +98,18 @@ def _replaced(verdict: Verdict, cwd: str | None) -> Iterator[str]:
             found.append(_unseen(rc))
             links = rc.program in _REPLACES_LINKS
             found += [_reason(folder, path, links) for path in _written(rc, folder)]
-            found += [_unpacked(os.path.join(folder, into)) for into in _unpacks_into(rc)]
+            found += [
+                _unpacked(
+                    os.path.join(folder, into), _archive(rc, folder, [verdict.command, *changed])
+                )
+                for into in _unpacks_into(rc)
+            ]
         yield from filter(None, found)
 
 
 def _unseen(rc: ResolvedCommand) -> str | None:
     """Why a command needs a tick for what the line itself does not show."""
-    if _from_xargs(rc) and rc.program in _COPIERS | {"tee"}:
+    if _from_xargs(rc) and rc.program in _COPIERS | {"tee", "split", "uniq"}:
         return f"{rc.program} takes names from xargs, and may replace a file"
     if rc.program == "zip" and _zip_archives(rc.argv)[:1] == ["-"] and "m" in _letters(rc.argv):
         return "zip -m deletes the files it packs, and here it writes no archive file"
@@ -112,13 +131,43 @@ def _reason(folder: str, word: str, replaces_links: bool = False) -> str | None:
     return None
 
 
-def _unpacked(folder: str) -> str | None:
-    """An archive's names are not read, so any file already in the folder may be one of them."""
+def _archive(rc: ResolvedCommand, folder: str, lines: Sequence[str]) -> str | None:
+    """The archive a command unpacks, when its options leave the names as they are and nothing else in the
+    step's line or in an earlier step that writes (`lines`) names it, and so may change it."""
+    named = _unzipped(rc.argv) if rc.program == "unzip" else _untarred(rc.argv)
+    if named is None or _from_xargs(rc) or _UNPACK_SETTINGS & os.environ.keys():
+        return None
+    stem = os.path.basename(named).partition(".")[0]
+    mentions = sum(line.count(stem) for line in lines)
+    return None if mentions > "\n".join(rc.argv).count(stem) else os.path.join(folder, named)
+
+
+def _unzipped(argv: Sequence[str]) -> str | None:
+    """The archive of an `unzip` with only plain options."""
+    words = [word for before, word in pairwise(argv) if before != "-d" and word != "-d"]
+    options = [word for word in words if word.startswith("-")]
+    names = [word for word in words if word not in options]
+    return names[0] if names and all(map(_UNZIP_PLAIN.fullmatch, options)) else None
+
+
+def _untarred(argv: Sequence[str]) -> str | None:
+    """The archive of a `tar -x` with only plain options; `HOST:FILE` is on another machine."""
+    parsed = parse(_tar_argv(argv) or [], _TAR)
+    if parsed is None or not {name for name, _ in parsed.options} <= _TAR_PLAIN:
+        return None
+    named, moves = parsed.values("-f", "--file"), parsed.values("-C", "--directory")
+    return named[0] if len(named) == 1 and len(moves) < 2 and ":" not in str(named[0]) else None
+
+
+def _unpacked(folder: str, archive: str | None) -> str | None:
+    """Unpacking into a folder that holds something asks, unless none of the archive's names is there."""
     try:
         empty = not os.path.isdir(folder) or not os.listdir(folder)
     except OSError:
-        empty = False
-    return None if empty else f"unpacks into {folder}, which may replace files already there"
+        empty, archive = False, None
+    if empty or (archive and not may_replace(archive, folder)):
+        return None
+    return f"unpacks into {folder}, which may replace files already there"
 
 
 def _unpacks_into(rc: ResolvedCommand) -> list[str]:
@@ -177,6 +226,32 @@ def _compressed(program: str, argv: Sequence[str]) -> list[str]:
     found += [_PACKED_TAR.sub(".tar", _PACKED.sub("", n)) for n in names if _packed(n)]
     folders = "r" in _letters(argv) or "--recursive" in argv
     return found + [f"{name}/*" for name in names if folders]
+
+
+def _deduplicated(argv: Sequence[str]) -> list[str]:
+    """The second name of `uniq IN OUT`; of `uniq IN >> OUT` too, which argv does not tell apart."""
+    parsed = parse(argv, _UNIQ)
+    return list(parsed.operands[1:]) if parsed else []
+
+
+def _split(rc: ResolvedCommand, folder: str) -> Iterator[str]:
+    """The files there that `split` may write: the start it is given, then letters or digits."""
+    parsed = parse(rc.argv, _SPLIT)
+    given = parsed.values("--additional-suffix") if parsed else []
+    ends = "|".join(re.escape(end or "") for end in given)
+    for prefix in split_prefixes(rc.argv):
+        if _UNREADABLE.search(prefix):
+            yield prefix
+        top, start = os.path.split(prefix)
+        part = re.compile(rf"{re.escape(start)}[0-9a-z]+(?:{ends})")
+        try:
+            names = os.listdir(os.path.join(folder, top))
+        except FileNotFoundError:
+            continue
+        except OSError:  # any name may be there
+            yield f"{prefix}*"
+            continue
+        yield from (os.path.join(top, name) for name in names if part.fullmatch(name))
 
 
 def _packed(name: str) -> bool:
@@ -333,11 +408,13 @@ _WRITERS: dict[str, Callable[[Sequence[str]], list[str]]] = {
     "dd": partial(_destinations, "dd"),
     "tar": partial(_destinations, "tar"),
     "patch": _patch_outputs,
+    "uniq": _deduplicated,
     **{program: partial(_compressed, program) for program in _SUFFIX},
 }
 #: The same for programs whose output depends on what is on the disk.
 _LOOKERS: dict[str, Callable[[ResolvedCommand, str], Iterable[str]]] = {
     "zip": _zipped,
+    "split": _split,
     "git": _checked_out,
     **dict.fromkeys(_COPIERS, _copied),
 }

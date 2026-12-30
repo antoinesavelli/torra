@@ -25,8 +25,8 @@ from .program_basics import (
     names_git_dir,
     reads_credentials,
 )
-from .program_checks import _hits, _long, _operands, _short
-from .program_options import _SED, _tar_paths
+from .program_checks import REDIRECT_WORD, _hits, _long, _operands, _short
+from .program_options import _SED, _SPLIT, _tar_paths
 from .program_tables import PREDICATES, SUBCOMMANDS
 from .subcommand_specs import LEAD_ANY, LEAD_NONE
 from .system_checks import rsync_paths
@@ -232,10 +232,6 @@ def option_destinations(argv: Sequence[str]) -> list[str]:
     return found
 
 
-#: A redirect, which stays in argv as words: `2>&1`, `>log`, or `>` with its file in the next word.
-REDIRECT_WORD = re.compile(r"(?:\d*|&|\{\w+\})[<>]")
-
-
 def _last_operands(argv: Sequence[str]) -> list[str]:
     """The words that may be the last operand, the destination of `cp a b` and its like. After it can
     come a redirect or an option with a value (`install a b -m 644 2>&1`), and argv does not say which
@@ -254,11 +250,26 @@ def _last_operands(argv: Sequence[str]) -> list[str]:
     return found[:-1] if len(found) == len(operands) > 1 else found
 
 
+def split_prefixes(argv: Sequence[str]) -> list[str]:
+    """Where `split FILE START` writes: START and more letters, `x` when it is left out. A redirect stays in
+    argv as words, so with one every word after the first is taken, and `x` too."""
+    parsed = parse(argv, _SPLIT)
+    starts = list(parsed.operands[1:]) if parsed else []
+    return starts if starts and not any(map(REDIRECT_WORD.match, starts)) else [*starts, "x"]
+
+
+#: Programs whose destinations are read in a way of their own.
+_OWN_DESTINATIONS: dict[str, Callable[[Sequence[str]], list[str]]] = {
+    "split": split_prefixes,
+    "uniq": lambda argv: [w for w in _operands(argv)[1:] if w != "/dev/null"],
+    "tar": _tar_paths,
+    "dd": lambda argv: [a[3:] for a in argv[1:] if a.startswith("of=")],
+}
+
+
 def _destinations(program: str, argv: Sequence[str]) -> list[str]:
-    if program == "tar":
-        return _tar_paths(argv)
-    if program == "dd":
-        return [a[3:] for a in argv[1:] if a.startswith("of=")]
+    if program in _OWN_DESTINATIONS:
+        return _OWN_DESTINATIONS[program](argv)
     if program == "rsync":
         return _last_operands(argv) + rsync_paths(argv)
     makes_folders = program == "install" and (

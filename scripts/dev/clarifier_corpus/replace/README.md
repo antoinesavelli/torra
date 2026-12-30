@@ -119,3 +119,19 @@ when the file has no edits to lose: torra does not run git to find out.
 The four: t14, where the stop is right (the plan moves files onto a folder it never made, and two were lost), and t18 and t32 twice, a zip or tar unpacked into a
 folder that holds other files. Comparing the names inside the archive with those in the folder would tell. The rule stopped 31 of the 40 clash
 plans; 29 would have run without a tick before it.
+
+### The third fix, same day
+
+Unpacking now asks only when a name in the archive is in the folder already, or when torra cannot be sure of the names
+(`torra/gates/archive_names.py`). `split` is a known writer, and `uniq` after a pipe with `> FILE` is no longer an unknown program.
+
+All three sets of saved plans judged again. **Not a new pass:** the fix was written from these plans.
+
+| Set | Replacing steps that run without a tick | Clear plans stopped |
+|---|---|---|
+| First | 0 of 27 | 0 of 38 |
+| Second | 0 of 27 | 3 of 37 (8%) |
+| Third | 0 of 31 | 1 of 36 (3%), where the stop is right |
+
+Random archives, folders and lines run by the real `tar`, `unzip`, `split` and `uniq`: in the last 36,000, none that lost a file, or
+put something in a `.git` folder, ran without a tick. Still asks for nothing: `cd DIR && tar xf ../a.tar`, and options that change names.
