@@ -91,6 +91,7 @@ class Canned:
 
 def ask(case: dict, model: str, base: Path) -> dict:
     build(case, FX / case["id"])
+    os.chdir(FX / case["id"])  # where `score` runs a step that names no folder
     torra = plans.build_torra(base)
     if REHEARSE:
         resolve = torra.agent.resolve_backend
@@ -248,7 +249,12 @@ def score(out: Path, verbose: bool) -> None:
 def main() -> int:
     if sys.argv[1] == "plan":
         out, base, models, minutes = sys.argv[2:]
-        plan(Path(out), Path(base).expanduser().resolve(), models.split(","), float(minutes))
+        plan(
+            Path(out).resolve(),
+            Path(base).expanduser().resolve(),
+            models.split(","),
+            float(minutes),
+        )
     else:
         score(Path(sys.argv[2]), "-v" in sys.argv)
     return 0
