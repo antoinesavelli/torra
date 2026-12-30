@@ -85,23 +85,6 @@ def reads_credentials(path: str) -> bool:
     return bool(_CREDENTIAL_NAME.match(name)) or _glob_could_match_a_credential(name)
 
 
-#: Programs that take a folder and copy, or print from, every file in it.
-_COPIES_FOLDERS = frozenset({"tar", "rsync", "zip", "cp"})
-_READS_FOLDERS = _COPIES_FOLDERS | {"grep", "egrep", "fgrep", "rg", "diff", "git"}
-_SECRET_FOLDER = re.compile(
-    r"(?:.*/)?\.(?:ssh|aws|gnupg|kube|azure|password-store|docker|config/(?:gcloud|gh|rclone))(?:/\.?)*"
-)
-_WHOLE_HOME = re.compile(r"(?:~[\w-]*|\$HOME|\$\{HOME\}|/home(?:/[^/]+)?|/root|/)(?:/\.?)*")
-
-
-def reads_secret_folder(program: str, path: str) -> bool:
-    """Whether `program` would read all of a folder that holds credentials: `~/.ssh` itself, or, for
-    one that copies, the home directory around it."""
-    return (program in _READS_FOLDERS and _SECRET_FOLDER.fullmatch(path) is not None) or (
-        program in _COPIES_FOLDERS and _WHOLE_HOME.fullmatch(path) is not None
-    )
-
-
 _BRACE_GROUP = re.compile(r"\{([^{}]*)\}")
 
 

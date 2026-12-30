@@ -29,6 +29,7 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 | `assignments.py` | Which variables a call assigns besides a leading `NAME=value` (`export`/`declare`, `read`, `printf -v`, namerefs, `for`, `${NAME:=x}`), so `safety.py` can note a changed `PATH`; a name built at run time asks (`docs/INVARIANTS.md` §2.83). `exported_names` lists what `export`/`declare -x` hands a child (P5.8) |
 | `typed_addresses.py` | `ask_for_untyped_addresses`: a model's step that contacts an address the operator never typed asks; `typed_text`: what counts as typed (`docs/INVARIANTS.md` §2.103) |
 | `overwrites.py` | `ask_before_replacing`: a model's step that replaces a file already on the disk asks (`docs/INVARIANTS.md` §2.104) |
+| `secret_folders.py` | Whether a line reads the files of a credentials folder without naming one: the whole folder (`tar cf k ~/.ssh`), from inside it (`cd ~/.ssh && cat *`), or through a list (`find ~/.ssh \| xargs cat`) |
 | `unseen_values.py` | `LineValues`: whether a word holds only what the line itself shows, followed through its variables; `sent_words`: which words reach another machine, and so ask otherwise (`docs/INVARIANTS.md` §2.103) |
 | `state.py` | VERIFY_STATE: `StateVerifier`, preconditions rechecked between steps, TTL cached |
 | `script_rules.py` | Recognising the sed programs torra runs without a tick: a parser that accepts only simple sed commands (`docs/INVARIANTS.md` §2.72) |

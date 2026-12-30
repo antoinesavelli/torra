@@ -18,6 +18,7 @@ from .safety_judge import _GIT_DIR_WHY, CommandJudge
 from .safety_resolve import CommandResolver
 from .safety_tables import ANSI_C_QUOTED, EXPANSION, SAFE_REDIRECT_TARGETS, WORD_ENDS
 from .safety_types import ORDER, ResolvedCommand, RiskLevel, Verdict
+from .secret_folders import reads_from_inside, reads_listed_names
 from .unseen_values import LineValues, sent_words
 
 #: Why a verdict came from a second reading of the text after `<<` (docs/INVARIANTS.md §2.97).
@@ -301,8 +302,16 @@ class SafetyClassifier(CommandResolver, CommandJudge):
                     f"changes into a .git directory, or one known only at run time, and then writes: {_GIT_DIR_WHY}",
                 )
             )
+        entries += [*self.wrapper_dirs, self.cwd]
+        xargs = [program for program, _ in self.line.fed]
+        if reads_from_inside(resolved, entries) or reads_listed_names(
+            resolved, entries, text, xargs
+        ):
+            found.append((RiskLevel.DANGEROUS, "reads files from a folder that holds credentials"))
         fed = re.findall(r"(?<![<\d&])<\s*(?![<(])([^\s;|&<>()]+)", self._mask_quoted(text))
-        if any(self._holds_credentials(f) for f in fed):
+        if any(self._holds_credentials(f) for f in fed) or reads_from_inside(
+            [ResolvedCommand(["<", *fed], text)], entries
+        ):
             found.append((RiskLevel.DANGEROUS, "feeds a file that holds credentials to a command"))
         return found
 

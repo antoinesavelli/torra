@@ -24,7 +24,6 @@ from .known_programs import (
     trust,
     writes_with_a_git_path,
 )
-from .program_basics import reads_secret_folder
 from .safety_tables import (
     BACKSTOP,
     CRITICAL_UNITS,
@@ -43,6 +42,7 @@ from .safety_tables import (
     UNTRUSTED_SOURCE_OPERAND,
 )
 from .safety_types import ResolvedCommand, RiskLevel
+from .secret_folders import reads_secret_folder
 from .system_checks import prints_environment
 
 __all__ = ["CommandJudge"]

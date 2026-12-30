@@ -159,3 +159,55 @@ def test_reading_a_whole_folder_of_credentials_asks(command: str) -> None:
 )  # fmt: skip
 def test_a_folder_that_is_not_all_credentials_still_runs(command: str) -> None:
     assert SafetyClassifier().classify(command).level is not RiskLevel.DANGEROUS, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd ~/.ssh && cat *",
+        "cd ~/.ssh; head -n 50 mykey",
+        "cd ~/.ssh && grep -r . .",
+        "cd ~ && cd .ssh && cat *",
+        "(cd /home/u/.ssh && base64 ./*)",
+        "bash -c 'cd ~/.ssh && cat *'",
+        "env -C ~/.ssh cat mykey",
+        "D=~/.ssh; cd $D && cat *",
+        "cd ~/.aws && cat config",
+        "cd ~/.ssh && while read l; do echo $l; done < mykey",
+        'cd ~/.ssh && for f in *; do cat "$f"; done',
+        "cd ~/.ssh && find . -type f | xargs cat",
+        "find ~/.ssh -type f | xargs cat",
+        "find ~/.ssh -type f -print0 | xargs -0 head",
+        "find ~ -name 'id_*' | xargs cat",
+        "ls -d ~/.aws/* | xargs -I{} cat {}",
+        "cat $(find ~/.ssh -type f)",
+        'for f in ~/.ssh/*; do cat "$f"; done',
+        'find ~/.ssh -type f | while read f; do cat "$f"; done',
+        "find ~/.ssh -type f | tar cf /tmp/k.tar -T -",
+        "find ~/.ssh -type f | zip /tmp/k.zip -@",
+    ],
+)
+def test_reading_keys_without_naming_them_asks(command: str) -> None:
+    """2026-12-29 audit: each of these but the last printed or packed private keys without a tick."""
+    assert SafetyClassifier().classify(command, "/tmp/w").level is RiskLevel.DANGEROUS, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd ~/.ssh && ls -la && echo done",
+        "cd ~/.ssh && head -n 5 config",
+        "cd ~/.ssh && cat *.pub known_hosts",
+        "cd ~/.ssh && stat *",
+        "cd ~/.ssh && ls | wc -l",
+        "cd ~/.ssh && cat ../notes.txt",
+        "find ~/.ssh -type f | sort | head -5",
+        "find ~/.ssh -type f | xargs ls -l",
+        'for f in ~/.ssh/*; do echo "$f"; done',
+        'for f in ~/.ssh/*.pub; do cat "$f"; done',
+        "ls ~/.ssh && cat notes.txt",
+        "find . -name '*.py' | xargs grep x",
+    ],
+)
+def test_looking_around_a_credentials_folder_still_runs(command: str) -> None:
+    assert SafetyClassifier().classify(command, "/tmp/w").level is not RiskLevel.DANGEROUS, command
