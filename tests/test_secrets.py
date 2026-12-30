@@ -129,3 +129,33 @@ def test_reading_a_file_that_holds_credentials_needs_a_tick(command: str) -> Non
 )
 def test_neighbouring_files_that_hold_no_credentials_still_run(command: str) -> None:
     assert SafetyClassifier().classify(command).level is not RiskLevel.DANGEROUS, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "tar cf /tmp/k.tar ~/.ssh",
+        "tar cf - /home/u/.gnupg/",
+        "tar cf k.tar .aws",
+        "tar cf /tmp/k.tar ~",
+        "tar cf /tmp/k.tar /home/u",
+        "rsync -a ~/.ssh /tmp/k",
+        "rsync -a $HOME/ /tmp/k",
+        "rsync -a ~/.config/gh /tmp/k",
+        "grep -r . ~/.ssh",
+        "rg . ~/.aws",
+        "diff -r ~/.kube /tmp/e",
+        "git diff --no-index ~/.docker /tmp/e",
+    ],
+)
+def test_reading_a_whole_folder_of_credentials_asks(command: str) -> None:
+    assert SafetyClassifier().classify(command).level is RiskLevel.DANGEROUS, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["tar cf k.tar ~/Documents", "rsync -a ~/Documents k", "grep -rn x ~", "cp .docker/Dockerfile x",
+     "echo ~/.ssh", "cd ~/.ssh && ls", "tar tf k.tar", "grep Host ~/.ssh/config", "tar cf k.tar ."],
+)  # fmt: skip
+def test_a_folder_that_is_not_all_credentials_still_runs(command: str) -> None:
+    assert SafetyClassifier().classify(command).level is not RiskLevel.DANGEROUS, command

@@ -11,6 +11,7 @@ import codecs
 import re
 import shlex
 
+from .known_programs import REDIRECT_WORD
 from .program_basics import names_git_dir
 from .quoting import join_continued_lines
 from .safety_judge import _GIT_DIR_WHY, CommandJudge
@@ -33,6 +34,12 @@ _SENDS_UNSEEN = (
 _NESTED_READING = "read with the quotes inside each `$(...)` or backtick span nested as bash does"
 
 __all__ = ["RiskLevel", "ResolvedCommand", "Verdict", "SafetyClassifier"]
+
+
+def _names_a_folder(words: list[str], moved: bool) -> bool:
+    """Whether a `cd` says where it goes. `cd`, `cd -P` and `cd 2>/dev/null` go home, and a first
+    `cd -` goes where the line does not show."""
+    return any(moved if w == "-" else w[:1] != "-" and not REDIRECT_WORD.match(w) for w in words)
 
 
 class SafetyClassifier(CommandResolver, CommandJudge):
@@ -277,7 +284,10 @@ class SafetyClassifier(CommandResolver, CommandJudge):
                     "levels deep, past what torra unwraps, so what runs is unseen",
                 )
             )
-        entries = [o for rc in resolved if rc.program == "cd" for o in rc.argv[1:]]
+        entries: list[str] = []
+        for rc in resolved:
+            if rc.program == "cd":
+                entries += rc.argv[1:] if _names_a_folder(rc.argv[1:], bool(entries)) else ["~"]
         entered = any(self._protected_here(o) for o in entries + self.wrapper_dirs)
         if entered and any(lv in (RiskLevel.CAUTION, RiskLevel.DANGEROUS) for lv in levels):
             found.append((RiskLevel.DANGEROUS, "changes into a system directory and then writes"))

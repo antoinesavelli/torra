@@ -10,9 +10,10 @@ import re
 from collections.abc import Sequence
 
 from .option_specs import RUFF_CHECK, RUFF_FORMAT, ruff_checks_only, ruff_no_fix
-from .options import allowing
+from .options import OptionSpec, allowing, parse
 from .program_basics import BOUNDED_WRITE, READ_ONLY
-from .program_checks import _hits, _long, _operands, _rsync, _short
+from .program_checks import _hits, _long, _operands, _short
+from .program_options import _names
 
 _IP_READ_VERBS = frozenset({"show", "list", "ls", "get", "help"})
 #: iproute2 6.1.0's global options in the order `ip.c` tries them, each `(name, exact, allowed, value)`.
@@ -88,13 +89,52 @@ def _su(argv: Sequence[str]) -> str | None:
     return None if runs else BOUNDED_WRITE
 
 
-def _rsync_checked(argv: Sequence[str]) -> str | None:
-    """`_rsync` plus the options it must not trust: deletion (also abbreviated), `-e`/`--rsh` and
-    `--daemon` (it listens, and its config's `pre-xfer exec` runs a command)."""
-    risky = any(
-        _hits(f, ("--delete", "--remove-source-files", "--rsh", "--daemon")) for f in _long(argv)
-    ) or "e" in _short(argv)
-    return None if risky else _rsync(argv)
+# rsync 3.2.8, `rsync --help`. Off: what deletes (--delete*, --remove-source-files, --force), what runs or
+# sends something (-e/--rsh, --rsync-path, --daemon), device writes, and -M/--remote-option, with
+# which this rsync writes a local copy to a wrong path.
+_RSYNC = OptionSpec(
+    short="vqcarRbudlLkKHpEogtDOJnWxSzCyhPmI0FUNXAs46iV",
+    short_value="BfT@",
+    long=_names(
+        "verbose quiet no-motd checksum archive recursive relative no-implied-dirs backup update"
+        " inplace append append-verify dirs old-dirs mkpath links copy-links copy-unsafe-links safe-links"
+        " munge-links copy-dirlinks keep-dirlinks hard-links perms executability acls xattrs owner"
+        " group devices specials times atimes open-noatime crtimes omit-dir-times omit-link-times"
+        " super fake-super sparse preallocate dry-run whole-file one-file-system existing"
+        " ignore-non-existing ignore-existing partial delay-updates prune-empty-dirs numeric-ids"
+        " ignore-times size-only fuzzy compress cvs-exclude from0 old-args secluded-args protect-args"
+        " trust-sender stats 8-bit-output human-readable progress itemize-changes list-only fsync"
+        " ipv4 ipv6 version help no-perms no-owner no-group no-times no-links no-devices no-specials"
+        " no-recursive no-relative no-whole-file no-compress no-inc-recursive inc-recursive"
+    ),
+    long_value=_names(
+        "info debug stderr backup-dir suffix chmod chown usermap groupmap block-size"
+        " partial-dir max-delete max-size min-size max-alloc timeout contimeout modify-window temp-dir"
+        " compare-dest copy-dest link-dest compress-choice zc compress-level zl skip-compress filter"
+        " checksum-choice cc exclude exclude-from include include-from files-from address port outbuf"
+        " log-file log-file-format out-format password-file bwlimit stop-after stop-at write-batch"
+        " only-write-batch read-batch protocol iconv checksum-seed"
+    ),
+)
+_RSYNC_WRITES = (
+    "--log-file --write-batch --only-write-batch --backup-dir --partial-dir --temp-dir -T"
+)
+#: `host:path`, `user@host:path` and `rsync://host/...`: an operand that leaves this machine.
+_REMOTE_OPERAND = re.compile(r"^(?:rsync://|(?:[\w.-]+@)?[\w.-]+::?)")
+
+
+def _rsync(argv: Sequence[str]) -> str | None:
+    """A local sync under `_RSYNC` is bounded; any other option, or a remote operand, asks."""
+    remote = any(_REMOTE_OPERAND.match(a) for a in argv[1:] if not a.startswith("-"))
+    return None if remote or parse(argv, _RSYNC) is None else BOUNDED_WRITE
+
+
+def rsync_paths(argv: Sequence[str]) -> list[str]:
+    """Where rsync's own options write; popt drops the `=` in `-T=DIR`."""
+    parsed = parse(argv, _RSYNC)
+    return (
+        [str(v).removeprefix("=") for v in parsed.values(*_RSYNC_WRITES.split())] if parsed else []
+    )
 
 
 def _crontab(argv: Sequence[str]) -> str | None:

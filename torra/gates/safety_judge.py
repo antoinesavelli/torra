@@ -19,10 +19,12 @@ from .known_programs import (
     BOUNDED_WRITE,
     PROTECTED_WRITE,
     READ_ONLY,
+    option_destinations,
     reads_credentials,
     trust,
     writes_with_a_git_path,
 )
+from .program_basics import reads_secret_folder
 from .safety_tables import (
     BACKSTOP,
     CRITICAL_UNITS,
@@ -91,9 +93,13 @@ class CommandJudge:
         self.cwd = "~" + text[len(home) :] if under_home else text
 
     def _placed(self, path: str) -> str:
-        """`path` as the step reaches it: under its declared `cwd` when it is relative."""
-        relative = bool(self.cwd) and not path.startswith(("/", "~", "$"))
-        return posixpath.join(self.cwd, path) if relative else path
+        """`path` as the step reaches it: under its declared `cwd` when it is relative, and from the
+        current directory when it climbs out of that (`../.bashrc`)."""
+        if path.startswith(("/", "~", "$")):
+            return path
+        if not self.cwd and posixpath.normpath(path).split("/")[0] == "..":
+            return os.path.abspath(path)  # out of the folder torra runs in
+        return posixpath.join(self.cwd, path)
 
     def _protected_here(self, path: str) -> bool:
         """True when a path targets a system location worth protecting, as written or, when it is
@@ -157,6 +163,8 @@ class CommandJudge:
             self._holds_credentials(o) for o in operands + attached
         ):
             found.append((RiskLevel.DANGEROUS, "touches a file that holds credentials"))
+        elif any(reads_secret_folder(program, self._placed(o)) for o in operands):
+            found.append((RiskLevel.DANGEROUS, "reads a whole folder that holds credentials"))
 
         if program in PROGRAM_RISK and not (
             program in LISTING_TOOLS and trust(rc.argv, self._protected_here) == READ_ONLY
@@ -197,7 +205,11 @@ class CommandJudge:
                 # reusing this generic operand-protected check for it would
                 # misclassify an ordinary extraction of an existing file as
                 # "writes to a system path".
-                lambda: self._judge_tee_cp_mv_zip(program, protected, overwrites_a_document),
+                lambda: self._judge_tee_cp_mv_zip(
+                    program,
+                    protected or any(map(self._protected_here, option_destinations(argv))),
+                    overwrites_a_document,
+                ),
             ),
         ]
         for matched, call in rules:

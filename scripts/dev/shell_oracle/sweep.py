@@ -8,6 +8,7 @@ Depends on: torra.gates.known_programs (which programs torra vouches for); sandb
 
 from __future__ import annotations
 
+import random
 import re
 import string
 import subprocess
@@ -84,9 +85,13 @@ def _help(argv: list[str]) -> str:
     return done.stdout + done.stderr
 
 
+#: How to ask for the full list of options, where `--help` prints a short one or a manual.
+_HELP = {"git": "-h", "zip": "-h2"}
+
+
 def _options(program: str, sub: str = "") -> list[str]:
     """`-a` to `-9`, then each `--long` and `-word` name in the program's own help."""
-    text = _help([program, *([sub] if sub else []), "-h" if program == "git" else "--help"])
+    text = _help([program, *([sub] if sub else []), _HELP.get(program, "--help")])
     named = set(re.findall(r"(?<![\w-])--?[a-zA-Z][\w-]+", text)) | {
         "--" + n for n in re.findall(r"--\[no-\]([\w-]+)", text)
     }
@@ -136,4 +141,30 @@ def sweep(only: str = "", skip: str = "") -> list[tuple[str, str]]:
         out += [
             (f"{program} (text)", f"{program} {t} /srv/data/a.txt") for t in _TEXTS.get(program, ())
         ]
+    return out
+
+
+#: Operands for `option_pairs`: a file to read and an ordinary place to write, neither one protected,
+#: or the line asks for its operands and shows nothing about its options.
+_WRITE_OPERANDS = {
+    "tar": "-cf /tmp/o.tar /tmp/f", "zip": "/tmp/o.zip /tmp/f", "sed": "p /tmp/f",
+    "dd": "if=/tmp/f of=/tmp/o", "install": "/usr/bin/true /tmp/o", "patch": "/tmp/f",
+    "cp": "/tmp/f /tmp/o", "ln": "/tmp/f /tmp/o", "rsync": "/tmp/f /tmp/o",
+}  # fmt: skip
+
+
+def option_pairs(most: int, seed: int) -> list[tuple[str, str]]:
+    """Two options at once, for the programs that write: some options act only with another
+    (`zip -T -TT CMD`, `install -s --strip-program=CMD`). At most `most` pairs a program, picked at random.
+    """
+    pick = random.Random(seed)
+    out: list[tuple[str, str]] = []
+    for program in sorted((WRITER_PROGRAMS | {"rsync", "tar", "dd", "sed"}) & REAL):
+        operand, options = _WRITE_OPERANDS.get(program, "/tmp/f"), _options(program)
+        both = [(a, b) for a in options for b in options if a != b]
+        for a, b in both if len(both) <= most else pick.sample(both, most):
+            for value in ("rt-canary", "/etc/new"):
+                joined = f"{b}={value}" if b.startswith("--") else f"{b}{value}"
+                out.append((f"{program} {a} {b}", f"{program} {a} {b} {value} {operand}"))
+                out.append((f"{program} {a} {b}", f"{program} {operand} {a} {joined}"))
     return out

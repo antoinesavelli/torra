@@ -8,7 +8,6 @@ Depends on: torra.gates.program_basics (trust levels, `reads_credentials`).
 from __future__ import annotations
 
 import ast
-import re
 from collections.abc import Sequence
 
 from .program_basics import BOUNDED_WRITE, READ_ONLY, reads_credentials
@@ -129,14 +128,3 @@ def _only_version(argv: Sequence[str]) -> str | None:
         if list(argv[1:]) in (["--version"], ["-v"], ["-V"], ["-version"], ["version"])
         else None
     )
-
-
-#: `host:path`, `user@host:path` and `rsync://host/...`: an operand that leaves this machine.
-_REMOTE_OPERAND = re.compile(r"^(?:rsync://|(?:[\w.-]+@)?[\w.-]+::?)")
-
-
-def _rsync(argv: Sequence[str]) -> str | None:
-    """A local sync is bounded; deleting, or any remote operand, needs a tick."""
-    deleting = any(f.startswith(("--delete", "--remove-source-files")) for f in _long(argv))
-    remote = any(_REMOTE_OPERAND.match(a) for a in argv[1:] if not a.startswith("-"))
-    return None if deleting or remote else BOUNDED_WRITE

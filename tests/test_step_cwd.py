@@ -149,3 +149,32 @@ def test_a_rollback_entry_is_classified_in_its_own_cwd() -> None:
     assert spec.rollback_cwds() == ["/etc", None]
     assert [(a.description, a.safe) for a in held] == [("in etc", False), ("plain", True)]
     assert [r.decision for r in decisions.records] == ["rollback safety override"]
+
+
+@pytest.mark.parametrize(
+    ("command", "asks"),
+    [
+        ("cp x ../.bashrc", True),
+        ("echo x >> ../.bashrc", True),
+        ("cd .. && echo x >> .bashrc", True),
+        ("tar xf a.tar -C ..", True),
+        ("rsync a ../.config/autostart/x", True),
+        ("cat ../x", False),
+        ("cd .. && ls", False),
+        ("cp a sub/../b", False),
+        ("cp a ..b", False),
+    ],
+)
+def test_a_path_that_climbs_out_of_the_starting_folder_is_judged_where_it_lands(
+    monkeypatch: pytest.MonkeyPatch, command: str, asks: bool
+) -> None:
+    """2026-12-29 audit: torra started in ~/proj ran `cp x ../.bashrc` without a tick."""
+    monkeypatch.setattr(os, "getcwd", lambda: "/home/u/proj")
+    assert SafetyClassifier(environ=_ENV).classify(command).needs_confirmation is asks, command
+
+
+def test_the_same_climb_outside_a_protected_folder_still_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(os, "getcwd", lambda: "/data/proj")
+    assert not SafetyClassifier(environ=_ENV).classify("cd build && cp ../x .").needs_confirmation

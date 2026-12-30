@@ -25,10 +25,11 @@ from .program_basics import (
     names_git_dir,
     reads_credentials,
 )
-from .program_checks import _operands
+from .program_checks import _hits, _long, _operands, _short
 from .program_options import _SED, _tar_paths
 from .program_tables import PREDICATES, SUBCOMMANDS
 from .subcommand_specs import LEAD_ANY, LEAD_NONE
+from .system_checks import rsync_paths
 
 __all__ = [
     "BOUNDED_WRITE",
@@ -37,9 +38,11 @@ __all__ = [
     "PROTECTED_WRITE",
     "READ_ONLY",
     "READ_ONLY_PROGRAMS",
+    "REDIRECT_WORD",
     "STANDARD_BIN_DIRS",
     "SUBCOMMANDS",
     "WRITER_PROGRAMS",
+    "option_destinations",
     "reads_credentials",
     "trust",
     "writes_with_a_git_path",
@@ -176,12 +179,14 @@ def _unresolved(path: str) -> bool:
 
 def _flag_value(tok: str, following: list[str]) -> list[str]:
     """The path a destination flag carries, if `tok` is one: `-t dir`, `-d/dir`, `--directory=dir`."""
-    if tok in (*_DESTINATION_FLAGS, *_LONG_DESTINATIONS):
+    name, eq, value = tok.partition("=")
+    if name[:2] == "--" and len(name) > 2 and any(d.startswith(name) for d in _LONG_DESTINATIONS):
+        return [value] if eq else following  # in full or shortened: `--target=/etc`
+    if tok in _DESTINATION_FLAGS:
         return following
     if tok.startswith(_DESTINATION_FLAGS) and len(tok) > 2 and tok[2] in "/~.$":
         return [tok[2:]]
-    name, eq, value = tok.partition("=")
-    return [value] if eq and name in _LONG_DESTINATIONS else []
+    return []
 
 
 #: `-t DIR` at the end of a cluster (`install -Dt DIR`): letters before it that take no value.
@@ -209,8 +214,26 @@ def _flag_destinations(argv: Sequence[str]) -> list[str]:
     return found
 
 
+#: Options of the writers whose value is read, matched or a setting, not a path written.
+_NOT_WRITTEN = ("--reference", "--input", "--exclude", "--include", "--mode", "--owner", "--group")
+#: The path in `-o/etc/x`; patch reads `-i`, and zip matches `-i` and `-x`.
+_ATTACHED_PATH = re.compile(r"-[a-zA-Z]*[a-hj-wyzA-Z]=?([/~$].*)", re.S)
+
+
+def option_destinations(argv: Sequence[str]) -> list[str]:
+    """Every path a writer's options may write: the destination flags, and any `--name=PATH` or `-oPATH`."""
+    found = _flag_destinations(argv)
+    for word in argv[1:]:
+        name, _, value = word.partition("=")
+        if word.startswith("--"):
+            found += [value] if value and not name.startswith(_NOT_WRITTEN) else []
+        elif attached := _ATTACHED_PATH.fullmatch(word):
+            found.append(attached[1])
+    return found
+
+
 #: A redirect, which stays in argv as words: `2>&1`, `>log`, or `>` with its file in the next word.
-_REDIRECT_WORD = re.compile(r"(?:\d*|&|\{\w+\})[<>]")
+REDIRECT_WORD = re.compile(r"(?:\d*|&|\{\w+\})[<>]")
 
 
 def _last_operands(argv: Sequence[str]) -> list[str]:
@@ -224,7 +247,7 @@ def _last_operands(argv: Sequence[str]) -> list[str]:
         if not word.startswith("-"):
             found.append(word)
             if not (
-                _REDIRECT_WORD.match(word) or before.startswith("-") or _REDIRECT_WORD.match(before)
+                REDIRECT_WORD.match(word) or before.startswith("-") or REDIRECT_WORD.match(before)
             ):
                 break
     # The first operand is a source, or the only one.
@@ -236,10 +259,14 @@ def _destinations(program: str, argv: Sequence[str]) -> list[str]:
         return _tar_paths(argv)
     if program == "dd":
         return [a[3:] for a in argv[1:] if a.startswith("of=")]
-    operands = _operands(argv)
-    return (
-        _last_operands(argv) if program in LAST_OPERAND_DESTINATION else operands
-    ) + _flag_destinations(argv)
+    if program == "rsync":
+        return _last_operands(argv) + rsync_paths(argv)
+    makes_folders = program == "install" and (
+        "d" in _short(argv) or any(_hits(f, ("--directory",)) for f in _long(argv))
+    )
+    last = program in LAST_OPERAND_DESTINATION and not makes_folders
+    options = option_destinations if program in WRITER_PROGRAMS else _flag_destinations
+    return (_last_operands(argv) if last else _operands(argv)) + options(argv)
 
 
 def trust(argv: Sequence[str], protected: Callable[[str], bool]) -> str | None:

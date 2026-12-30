@@ -10,7 +10,7 @@ answer someone wrote down, so it can only find a gap somebody already thought of
 | `shim.c` | Stands in for every program there. It records the arguments, then runs the real program only if `sweep.REAL` lists it |
 | `shapes.py` | 154 ways bash runs a command inside another line, 37 lead-ins a parser can misread, 22 spellings of a name; all pairs, random nests, random noise |
 | `gtfobins.py` | Rates every command in GTFOBins, a public list of harmful uses of ordinary programs, and prints what runs without a tick |
-| `sweep.py` | Every option of every installed program torra can vouch for, each given a file to write and a program to run |
+| `sweep.py` | Every option of every installed program torra can vouch for, each given a file to write and a program to run; for the programs that write, two options at once too |
 
 ```bash
 cd <repo root>; export PYTHONPATH=.
@@ -19,6 +19,7 @@ uv run python scripts/dev/shell_oracle/oracle.py random --count 5000 --seed 2 # 
 uv run python scripts/dev/shell_oracle/oracle.py noise --count 12000 --seed 3
 uv run python scripts/dev/shell_oracle/oracle.py options --only git           # one program
 uv run python scripts/dev/shell_oracle/oracle.py options --skip git --part 1/4
+uv run python scripts/dev/shell_oracle/oracle.py pairs --count 3000 --seed 4  # two options at once
 uv run python scripts/dev/mutate_gates.py --count 48                          # do the tests notice a break?
 ```
 
@@ -28,6 +29,11 @@ uv run python scripts/dev/mutate_gates.py --count 48                          # 
 none ran the planted program. It takes about three minutes on 10 workers. It found that `git tag -i v1` creates a tag
 while rated SAFE (fixed the same day), and three harmless kinds that `options` still prints: a temporary file (`zgrep -f`,
 `systemd-analyze verify --global`), a program's own cache (`gsettings`), and `file -p` putting a file's times back.
+
+**Two options at once, 2026-12-29:** the sweep above gives one option at a time, so it never saw `zip -T -TT CMD` or
+`install -s --strip-program=CMD`, which run CMD only together. `pairs` does: run on the code before each fix it finds
+both, and after them 200,000 lines over 20 programs gave no miss. `tar` and `rsync` have more pairs than `--count`,
+so each seed tries a different sample of theirs.
 
 **What a clean run does not show.**
 

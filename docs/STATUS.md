@@ -240,7 +240,8 @@ Open, each small.
 - **Redaction is pattern-based** (`docs/INVARIANTS.md §2.74`): a secret in a shape no pattern knows still leaves.
 - **Classifier gaps left open** (`docs/INVARIANTS.md §2.72`):
   - `pytest` and `pip install` run arbitrary code and stay CAUTION. By design.
-  - A relative path after a `cd` into a non-system directory is not tracked.
+  - A relative path after a `cd` into a non-system directory is not tracked. `../x` there is read from the folder
+    torra started in, so it may ask when it need not.
   - Program-specific format strings are not parsed in general. tmux's `#(...)` is closed (`docs/INVARIANTS.md
     §2.92`, 2026-10-27); `#{E:...}`/`#{T:...}`, which re-expand an option or a pane title as a format, stay SAFE.
   - Case and symlink spellings of a protected path rely on `_protected`'s own normalisation.
@@ -263,7 +264,8 @@ Open, each small.
     (a bare layout: `HEAD`, `objects/`, `refs/`, `config`) or extracts from an archive, then git run in it (`git -C
     dir ls-remote` runs its `core.sshCommand`). Strict xfails in `tests/test_known_programs.py` `CONFIG_THEN_RUN`.
     A `.*` glob reaches `.git` only when it starts with the dot (`shopt -s dotglob` is not modelled).
-  - `find` and `rsync` keep deny-shaped checks (the re-grade's "one change first" list; not in P5.6 to P5.9).
+  - `find` keeps a deny-shaped check (the re-grade's "one change first" list; not in P5.6 to P5.9). `rsync` has
+    had an option spec since 2026-12-29.
   - Over-ticks of the `SAFE_ENV` allow list (D-020), kept on purpose (owner, 2026-12-01: list unchanged): `DEBIAN_FRONTEND=`, `FORCE_COLOR=`, `CLICOLOR=`,
     `DISPLAY=`, `SYSTEMD_COLORS=` and `export S=<scratchpad>` ask; a write after `cd "$r"` to a loop or run-time
     directory is DANGEROUS.

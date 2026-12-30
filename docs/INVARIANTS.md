@@ -1493,7 +1493,7 @@ cannot see (`EXPANSION`: a `$var`, a `$(...)`, a backtick), so a read-only subco
 
 ### 2.93 A listed program's options are allowed by spec; an option not on the spec asks
 
-**Rule:** A program judged by an `OptionSpec` (every `PREDICATES` judge built on `options.allowing`, curl, tar, sed, awk, every
+**Rule:** A program judged by an `OptionSpec` (every `PREDICATES` judge built on `options.allowing`, curl, tar, rsync, sed, awk, every
 `SUBCOMMANDS` entry) is READ_ONLY only when `torra/gates/options.py::parse` reads every option around its operands
 against that spec (`option_specs.py`, `program_options.py`, `subcommand_specs.py`); an unknown, abbreviated or
 malformed option, a value that names a write, or a word ending in `;` around a subcommand (tmux reads it as a
@@ -1553,8 +1553,8 @@ audit). Against bash on 12,000 harmless texts the old code missed 81, this one n
 
 **Rule:** `classify(command, cwd)` places a relative path under the step's `cwd` before every protected-path and credentials
 check, as if the step began with `cd` into it. `Torra._gate`, the agent's pre-screen, `declared_undos` (a rollback entry's own)
-and `torra check` pass it; the TUI and the CLI show it. A relative `cwd` below the current directory changes nothing.
-**Why:** `touch x` with `cwd: /etc` ran without a tick, and no plan showed the `cwd` (2026-12-24 audit). Residual: a symlinked
+and `torra check` pass it; the TUI and the CLI show it. A relative `cwd` below the current directory changes nothing; with none, `../x` is placed from there.
+**Why:** `touch x` with `cwd: /etc` ran without a tick (2026-12-24 audit). Residual: a symlinked
 `cwd`, and the Claude Code hook, which classifies without its session's directory.
 **Guarded by:** `tests/test_step_cwd.py::test_a_command_in_a_declared_cwd_rates_like_the_same_act_spelled_out`, `test_the_gate_asks_about_a_step_whose_cwd_is_a_system_directory`, `test_a_rollback_entry_is_classified_in_its_own_cwd`, `tests/test_cli.py::test_print_plan_shows_a_steps_cwd`, `tests/test_tui.py::test_a_step_card_shows_the_steps_cwd_and_asks`
 

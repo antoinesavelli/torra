@@ -93,7 +93,7 @@ from .system_checks import (
     _nmcli,
     _pactl,
     _printenv,
-    _rsync_checked,
+    _rsync,
     _ruff,
     _su,
     _sysctl,
@@ -193,7 +193,11 @@ PREDICATES: dict[str, Callable[[Sequence[str]], str | None]] = {
     "mawk": _awk,
     "curl": _curl,
     "tar": _tar,
-    "rsync": _rsync_checked,
+    "rsync": _rsync,
+    # GNU takes any unique start of a long name: `--strip-p=CMD` runs CMD
+    "install": lambda argv: (
+        None if any(a.startswith("--strip-") for a in argv[1:]) else BOUNDED_WRITE
+    ),
     # `-TT CMD`, `--unzip-command CMD`: what zip runs to test the archive (abbreviates to `--unz`)
     "zip": lambda argv: (
         None

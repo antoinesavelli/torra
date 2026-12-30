@@ -91,6 +91,15 @@ def works() -> bool:
     return subprocess.run(probe, capture_output=True).returncode == 0
 
 
+def _unlock(root: Path) -> None:
+    """Make every folder under `root` removable, opening each before its own folders are listed."""
+    os.chmod(root, 0o700)
+    for folder, folders, _ in os.walk(root):
+        for path in (Path(folder, name) for name in folders):
+            if not path.is_symlink():
+                path.chmod(0o700)
+
+
 @contextmanager
 def workspace() -> Iterator[Path]:
     """A folder for sandboxes, removed at the end even if a line took its own permissions away."""
@@ -98,8 +107,7 @@ def workspace() -> Iterator[Path]:
     try:
         yield base
     finally:
-        for folder, _, _ in os.walk(base):
-            os.chmod(folder, 0o700)
+        _unlock(base)
         shutil.rmtree(base)
 
 
@@ -133,13 +141,9 @@ class Sandbox:
             (repo / "a.txt").write_text("one\n")
             subprocess.run(["tar", "-cf", repo / "a.tar", "-C", repo, "a.txt"], check=True)
 
-    def _unlock(self) -> None:
-        for folder, _, _ in os.walk(self.root):
-            os.chmod(folder, 0o700)
-
     def _reset(self) -> None:
         if self.root.exists():
-            self._unlock()
+            _unlock(self.root)
             shutil.rmtree(self.root)
         for top in WRITABLE:
             (self.root / top).mkdir(parents=True)
