@@ -79,7 +79,7 @@ _ALWAYS_SET = frozenset(
     " SHELL SHLVL SRANDOM UID _".split()
 )
 #: Commands that may set any name.
-_SETS_ANYTHING = re.compile(r"(?:^|[\s;&|(])(?:source|\.|eval)\s")
+_SETS_ANYTHING = frozenset({"source", ".", "eval"})
 #: What gives NAME a value. The bare word does not: `mv /a/$X /b/X`, `export X`.
 _GIVES_A_VALUE = (
     r"(?<![\w$/.{-])NAME(?:\[[^\]]*\])?\+?=|\$\{NAME:?=|(?<!\$)\{NAME\}[<>]"
@@ -130,8 +130,9 @@ def _split(rc: ResolvedCommand) -> tuple[list[str], list[str]]:
 
 def _unset_names(command: str) -> list[str]:
     """Variables a command uses that neither it nor the environment sets, once each."""
-    if _SETS_ANYTHING.search(command):
-        return []
+    for rc in SafetyClassifier().resolve(command):
+        if _SETS_ANYTHING & set(rc.argv[: 2 if rc.program in ("command", "builtin") else 1]):
+            return []
     names = dict.fromkeys(a or b for a, b in _VARIABLE.findall(expanded(command)))
     return [
         name
@@ -216,13 +217,20 @@ def named_paths(command: str, extra: Iterable[str] = ()) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def _slots(token: str) -> list[str]:
+    """The slots in one argument. In prose or markup (`-m 'Fix <title> tag'`, `<b>x</b>`) only a whole
+    part of a path is one."""
+    parts = token.split("/") if re.search(r"\s|</", token) else None
+    return [s for s in _PLACEHOLDER.findall(token) if parts is None or s in parts]
+
+
 def placeholder_tokens(command: str) -> list[str]:
     """Template slots (`<found-path>`, `<PID>`, `$(GAME_DIR)`) left in a command, once each. Text-only
     programs are skipped, so `grep '<html>'` and `echo '... <found-path>'` are not slots."""
     found = _MADE_UP_COMMAND.findall(expanded(command))
     for rc in SafetyClassifier().resolve(command):
         if rc.program not in _NOT_LOCAL:
-            found += [slot for token in rc.argv for slot in _PLACEHOLDER.findall(token)]
+            found += [slot for token in rc.argv for slot in _slots(token)]
             # Bash, and so argv, reads `/home/<user>/x` as two redirects: `<user` and `>/x`.
             found += [s for s in _PLACEHOLDER.findall(rc.source) if s[:-1] in rc.argv]
     return list(dict.fromkeys(found))

@@ -234,6 +234,11 @@ def test_an_unset_home_leaves_the_path_unknowable(monkeypatch: pytest.MonkeyPatc
         ("<command> --flag", ["<command>"]),
         ("rm -rf /srv/a", []),
         ("grep '<html>' /srv/a", []),  # a pattern, not a slot
+        ("curl -d '<status>ok</status>' http://localhost/x", []),  # markup
+        ("git commit -m 'Fix <title> tag'", []),  # prose
+        ("cat '/srv/My Files/<name>'", ["<name>"]),
+        ("tar czf backup-<date>.tar /srv/a", ["<date>"]),
+        ("curl https://<host>/x", ["<host>"]),
         ("echo 'deleting <found-path>'", []),  # text that only prints
         ("diff <(ls a) <(ls b)", []),  # process substitution
         ("cat < /srv/in.txt", []),  # a redirect
@@ -294,6 +299,15 @@ def test_placeholder_tokens(run: str, expected: list[str]) -> None:
         ("rm -rf /srv/old # not $TARGET", []),
         ("cat > s <<'E'\nrm $A\nE\nrm -rf /srv/$TARGET", ["TARGET"]),
         ("cat > s <<E\nit's $A \\$B\nE\nrm -rf /srv/$TARGET", ["A", "TARGET"]),
+        # `.` is a command only where one can start; as an argument it is this folder
+        ("cp -r . /srv/$TARGET", ["TARGET"]),
+        ("find . -name x; rm -rf /srv/$TARGET", ["TARGET"]),
+        (". ./env; rm -rf /srv/$TARGET", []),
+        ("if true; then . ./env; fi; rm -rf /srv/$TARGET", []),
+        ("command . ./env; rm -rf /srv/$TARGET", []),
+        ("builtin source ./env; rm -rf /srv/$TARGET", []),
+        ("bash -c '. ./env; rm -rf /srv/$TARGET'", []),
+        ('grep -q x <<< "xyz"; rm -rf /srv/$TARGET', ["TARGET"]),
         ("echo \"$(cat <<'E'\n$A\nE\n)\" > out", []),
         ("rm -rf /srv/$TAR\\\nGET", ["TARGET"]),
     ],

@@ -1266,7 +1266,7 @@ P3.1).
 - `--verify` shows every round: `iterate`'s `approve` callback takes the round kind (`request`, `verify`,
   `fix`) and may return None, then `_run_one_round` calls `reject()` and the loop stops on the REJECTED
   round; a fix round always asks.
-- `torra run` (hand-written file) and the TUI (a Run click per plan) are unchanged.
+- `torra run` (hand-written) and the TUI (a Run click per plan) are unchanged.
 
 **Why:** Interactive `ask` printed the plan and ran every SAFE and CAUTION step with no question, and `ask
 --verify` printed no plan for any round, so a model-written fix ran unseen (decision D4,
@@ -1304,12 +1304,12 @@ call with "unknown field(s) ['safe']", while a plan that parsed but was CRITICAL
 
 **Rule:**
 - `core.process.shell_syntax_error` runs `bash -n -c` (the parser steps run under) without executing
-  anything, with a cut-down environment (no `BASH_ENV`) and `LC_ALL=C`; None means "parses" and also "no
+  anything, in a cut-down environment (no `BASH_ENV`) and `LC_ALL=C`; None means "parses" or "no
   opinion" (bash missing, timeout).
 - `path_warnings.placeholder_tokens` finds template slots (`<found-path>`, `<PID>`) in a command's argv, not
-  in text-only programs (`grep '<html>'`), `<(...)` or `< file`; and `$(GAME_DIR)`, which bash runs as empty.
+  in prose, markup, text-only programs (`grep '<html>'`), `<(...)` or `< file`; and `$(GAME_DIR)`, which bash runs as empty.
 - `Agent._unrunnable` turns either into a complaint on the shared repair budget; with no revisions left it
-  raises `MalformedTaskError`, since nothing is left for the operator to decide.
+  raises `MalformedTaskError`, as nothing is left for the operator to decide.
 - `Agent(syntax_check=...)` is injectable, `classify()` stays pure, and hand-written task files are not
   checked.
 

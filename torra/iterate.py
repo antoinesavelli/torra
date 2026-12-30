@@ -99,9 +99,9 @@ def iterate(
     asking first.
 
     Stops (without exhausting `max_iterations`) the moment any round's
-    outcome isn't COMPLETED -- a rejected, blocked, backend-down, refused,
-    or clarifying-question outcome all mean this driver cannot safely keep
-    going unattended, only a human turn can.
+    outcome isn't COMPLETED, except a verify round that FAILED -- a rejected,
+    blocked, backend-down, refused, or clarifying-question outcome all mean
+    this driver cannot safely keep going unattended, only a human turn can.
     """
     report = IterationReport()
 
@@ -122,6 +122,10 @@ def iterate(
         if verify_result.outcome is Outcome.COMPLETED:
             report.verified = not dry_run
             report.give_up_reason = "dry run: nothing was actually verified" if dry_run else ""
+            return report
+
+        if verify_result.outcome is not Outcome.FAILED:  # the check never ran: nothing to fix
+            report.give_up_reason = f"verify round: {verify_result.outcome.value}"
             return report
 
         if report.fix_attempts >= max_iterations:

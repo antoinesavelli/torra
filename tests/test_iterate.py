@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from conftest import plan_replies_with_summaries, plan_reply, scripted
 
 from torra.iterate import iterate
-from torra.pipeline import Outcome, Plan, Torra
+from torra.pipeline import Outcome, Plan, RunResult, Torra
 
 
 def _no_repairs(h: Torra) -> Torra:
@@ -201,3 +202,21 @@ def test_a_declined_round_goes_through_reject_and_stops(tmp_path: Path, make_tor
     assert report.last is not None and report.last.outcome is Outcome.REJECTED
     assert report.give_up_reason == "initial change: rejected"
     assert not marker.exists()
+
+
+@pytest.mark.parametrize("outcome", [Outcome.REJECTED, Outcome.BLOCKED, Outcome.BACKEND_DOWN])
+def test_a_verify_round_that_never_ran_stops_without_a_fix_round(
+    make_torra, monkeypatch: pytest.MonkeyPatch, outcome: Outcome
+) -> None:
+    """The model was told the check "did not pass" and asked for a fix after the operator said no."""
+    rounds: list[str] = []
+
+    def one_round(_torra, request, _approve, _model, _dry_run, kind) -> RunResult:
+        rounds.append(kind)
+        done = Outcome.COMPLETED if kind == "request" else outcome
+        return RunResult(request=request, outcome=done)
+
+    monkeypatch.setattr("torra.iterate._run_one_round", one_round)
+    report = iterate(make_torra(scripted()), "add it", "run the tests", lambda _plan, _kind: {})
+    assert rounds == ["request", "verify"] and report.fix_attempts == 0 and not report.verified
+    assert report.give_up_reason == f"verify round: {outcome.value}"
