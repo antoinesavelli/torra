@@ -1449,20 +1449,20 @@ assignments (`line_env`), and one still built at run time from `/`, `$` or a bac
 
 **Rule:** `resolve()` records each shell text it parses (the line, every `sh -c`, `eval`, `$(...)` and
 base64 payload) with its names (`ShellNames`) in `shell_texts`; `classify()` runs `_check_redirect` on each;
-a payload's data-only heredoc bodies are dropped first, the line's are not. `> $F` is judged for every value the text gives
-`F`, and as unknown while unset or if `read` or a loop sets it
+a payload's data-only heredoc bodies are dropped first, the line's are not. `> $F`, and `$F` in a line with a loop or branch, is judged for
+every value the text gives `F`, and as unknown while unset or once `read` or a loop sets it
 **Why:** The masked scan skips quotes: `sh -c 'echo x > /etc/passwd'` ran unasked, as did
 `F=/etc/passwd; echo x >$F; F=/dev/null`
-**Guarded by:** `tests/test_known_programs.py::test_a_redirect_inside_a_shell_payload_is_checked`, `test_a_payload_redirect_is_judged_like_any_other_and_reported_once`, `test_a_redirect_is_judged_for_every_value_its_name_is_given`
+**Guarded by:** `tests/test_known_programs.py::test_a_redirect_inside_a_shell_payload_is_checked`, `test_a_payload_redirect_is_judged_like_any_other_and_reported_once`, `test_a_redirect_is_judged_for_every_value_its_name_is_given`, `test_an_argument_is_judged_for_every_value_a_loop_or_a_branch_may_leave`
 
 ### 2.90 The power-state and `rm` backstop rows apply only to a line torra could not parse
 
-**Rule:** The two `BACKSTOP` rows in `UNPARSED_ONLY` ("host power state", "file deletion") fire only when
+**Rule:** The `BACKSTOP` rows in `UNPARSED_ONLY` ("host power state", "file deletion") fire only when
 `resolve()` recorded a parse failure or hit the unwrap limit; a parsed `reboot`, `shutdown`, `halt`,
 `systemctl poweroff` or `rm` is judged by its argv rule.
-**Why:** They matched a bare word in any operand, so `cat /var/run/reboot-required` and `last -x shutdown`
-needed a tick (`docs/plans/GRADE_TO_A_PLAN.md` P5.3, owner-approved 2026-10-25). Replaying 74,712 distinct
-commands moved 183 verdicts, all down, none of them running one of those programs.
+**Why:** They matched any operand, so `cat /var/run/reboot-required` and `last -x shutdown`
+needed a tick (`docs/plans/GRADE_TO_A_PLAN.md` P5.3, owner-approved 2026-10-25). A replay lowered 183 of
+74,712 verdicts, none running one.
 **Guarded by:** `tests/test_known_programs.py::test_a_power_command_or_an_rm_still_asks_parsed_or_not`, the P5.3 rows in `READ_ONLY_COMMANDS`
 
 ### 2.91 A package install from a non-default source needs a tick, however its option is spelled
@@ -1583,9 +1583,9 @@ other subcommand, option, daemon (`-H`) or `--config` is DANGEROUS. Extend that 
 ### 2.102 Substitutions are also read with bash's nesting, and the stricter reading wins
 
 **Rule:** A line with `$(`, a backtick, `<(` or `>(` is classified twice: as §2.95 reads it, and with `nesting.py`, where each
-substitution starts its own quoting and its own heredocs. In the second, a `$(...)` left in a quoted word or an expanding heredoc
-body is judged too. Neither reading may be dropped: each catches lines the other misses.
-**Why:** `echo $(echo ')') ; chmod 777 /etc/passwd` ran without a tick (sandbox, 2026-12-27). Residual: `case` patterns.
+substitution starts its own quoting and heredocs. In the second, a `$(...)` left in a quoted word or an expanding heredoc
+body is judged too. Both stay: each catches lines the other misses.
+**Why:** `echo $(echo ')') ; chmod 777 /etc/passwd` ran without a tick. Residual: `case` patterns.
 **Guarded by:** `tests/test_shell_shapes.py::test_a_line_that_got_past_torra_asks`, `test_a_planted_command_asks_in_every_shape`, `test_an_ordinary_line_with_the_same_constructs_does_not_ask`
 
 ### 2.103 What goes to another machine asks unless the line shows it

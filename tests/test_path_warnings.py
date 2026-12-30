@@ -284,6 +284,18 @@ def test_placeholder_tokens(run: str, expected: list[str]) -> None:
         ('grep -v "^$\\|TARGET" log > out', []),  # the `$` ends a pattern
         ("echo $'\\n'TARGET > out", []),
         ("rm -rf /srv/$TARGET'_old'", ["TARGET"]),
+        # Single quotes inside a `$(...)` or backticks count, whatever is around them (2026-12-30).
+        ("echo \"$(sed -n '/a/,$TARGET' f)\" > out", []),
+        ("echo \"`sed -n '$TARGET' f`\" > out", []),
+        ('echo "$(rm -rf "/srv/$TARGET")"', ["TARGET"]),
+        ('echo "`rm -rf /srv/$TARGET`"', ["TARGET"]),
+        ("echo \"it's\"; rm -rf /srv/$TARGET # it's", ["TARGET"]),
+        ("# don't\nrm -rf /srv/$TARGET # it's", ["TARGET"]),
+        ("rm -rf /srv/old # not $TARGET", []),
+        ("cat > s <<'E'\nrm $A\nE\nrm -rf /srv/$TARGET", ["TARGET"]),
+        ("cat > s <<E\nit's $A \\$B\nE\nrm -rf /srv/$TARGET", ["A", "TARGET"]),
+        ("echo \"$(cat <<'E'\n$A\nE\n)\" > out", []),
+        ("rm -rf /srv/$TAR\\\nGET", ["TARGET"]),
     ],
 )
 def test_a_variable_nothing_sets_is_named(

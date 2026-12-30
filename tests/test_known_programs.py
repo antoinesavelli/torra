@@ -1873,3 +1873,43 @@ def test_text_that_only_looks_like_a_split_delete_or_a_fork_bomb_does_not_ask(co
 def test_a_body_a_shell_runs_and_every_way_to_define_a_fork_bomb_are_critical(command: str) -> None:
     verdict = SafetyClassifier().classify(command)
     assert verdict.level is RiskLevel.CRITICAL, (command, verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "F=/tmp/a; for i in 1 2; do tee $F < a; F=/etc/passwd; done",
+        "F=/tmp/a; while true; do cp a $F; F=/etc/passwd; done",
+        "F=/tmp/a; until false; do sudo cp a $F; F=/etc/passwd; done; F=/tmp/b",
+        "C=ls; for i in 1 2; do $C x; C=reboot; done",
+        "F=/etc/passwd; [ -f x ] && F=/tmp/b; tee $F < a",
+        "F=/etc/passwd; false && F=/tmp/b\ncp a $F",
+        "F=/etc/passwd; (F=/tmp/b); tee $F < a",
+        "F=/etc/passwd; ls | F=/tmp/b; cp a $F",
+        "if x; then F=/etc/passwd; else F=/tmp/b; fi; tee $F < a",
+        "bash -c 'F=/tmp/a; while true; do cp a $F; F=/etc/passwd; done'",
+    ],
+)
+def test_an_argument_is_judged_for_every_value_a_loop_or_a_branch_may_leave(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert verdict.needs_confirmation, (command, verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "F=/etc/hosts; cat $F; F=/tmp/a; cp b $F",  # one after the other: the first value is gone
+        "F=/tmp/a; for i in 1 2; do cp a $F; F=/tmp/b; done",
+        "F=/tmp/a; [ -f x ] && F=/tmp/b; cp a $F",
+        "cd /tmp && F=/tmp/a && cp b $F",
+        'for f in $(ls); do grep x $f | cut -c1-90; echo "$(grep y $f)"; done',
+    ],
+)
+def test_values_that_are_all_harmless_or_already_replaced_do_not_ask(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert not verdict.needs_confirmation, (command, verdict.reasons)
+
+
+def test_an_argument_with_too_many_values_to_try_is_read_as_unknown() -> None:
+    values = "".join(f"[ x ] && A=/tmp/{i}; [ x ] && B=/{i}; " for i in range(20))
+    assert SafetyClassifier().classify(values + "cp a $A$B").needs_confirmation

@@ -34,7 +34,10 @@ _NUMBERS = re.compile(r"\s*seq(?:\s+-?\d+){1,3}\s*")
 _GLOB = re.compile(r"[*?\[]")
 #: `$NAME` and `${NAME}`: the expansions whose value torra puts in their place.
 _REFERENCE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
-#: Above this many readings of one redirect target, torra does not vouch for it.
+#: What makes a line run some of its commands not at all, in a shell of their own, or again.
+_BRANCHES = re.compile(r"[&|(]|\b(?:if|case|for|select|while|until)\b")
+_LOOPS = re.compile(r"\b(?:for|select|while|until)\b")
+#: Above this many readings of one word or argv, torra does not vouch for it.
 _MOST_READINGS = 64
 
 #: Programs torra runs without a tick that send their arguments to another machine, or look them up there.
@@ -163,6 +166,7 @@ class ShellNames:
     #: Every value the whole text gives a name; None stands for one it does not show.
     ever: dict[str, set[str | None]] = field(default_factory=dict)
     unsettled: set[str] = field(default_factory=set)  # a loop or builtin may have replaced `now`
+    code: str = ""  # the shell text, its quoted characters blank
 
     def assign(self, name: str, value: str) -> None:
         """`NAME=value`."""
@@ -174,14 +178,38 @@ class ShellNames:
         """`for`, `read`, `declare` and the like, which may run no times or fail, and `unset`."""
         gone = [(name, "") for name in argv[1:]] if argv[:1] == ["unset"] else []
         for name, value in [*values_given(argv), *gone]:
-            self.ever.setdefault(name, set()).update({value, None})
+            # `for f in $(ls)`: a name the text does not show, not one called SUBST.
+            self.ever.setdefault(name, set()).update({None if value == "SUBST" else value, None})
             self.unsettled.add(name)
 
+    @property
+    def loops(self) -> bool:
+        """Whether a command may run again after a later one has changed a name."""
+        return _LOOPS.search(self.code) is not None
+
     def argvs(self, words: Sequence[str]) -> list[list[str]]:
-        """The argv bash may build here: with every value read so far, and with the unsettled ones left out."""
+        """The argv bash may build here: from the last values read, without the unsettled ones and, in a line
+        that branches, from every value read so far, as any assignment may have been skipped."""
         settled = {k: v for k, v in self.now.items() if k not in self.unsettled}
-        shown, sure = ([_expand(w, values) for w in words] for values in (self.now, settled))
-        return [shown] if shown == sure else [shown, sure]
+        readings: list[Mapping[str, str | None]] = [self.now, settled, *self._branched(words)]
+        out: list[list[str]] = []
+        for values in readings:
+            argv = [_expand(w, values) for w in words]
+            if argv not in out:
+                out.append(argv)
+        return out
+
+    def _branched(self, words: Sequence[str]) -> list[dict[str, str | None]]:
+        """The values the names in `words` may have in a line that branches; none known if too many to try."""
+        if not _BRANCHES.search(self.code):
+            return []
+        names = dict.fromkeys(a or b for w in words for a, b in _REFERENCE.findall(w))
+        given = {n: self.ever[n] for n in names if len(self.ever.get(n, ())) > 1}
+        if prod(map(len, given.values())) > _MOST_READINGS:
+            return [{k: v for k, v in self.now.items() if k not in given}]
+        return [
+            {**self.now, **dict(zip(given, vs, strict=True))} for vs in product(*given.values())
+        ]
 
     def _set_in(self, before: str, name: str) -> bool:
         """Whether `NAME=value` is a command of its own in `before`, not an argument (`echo NAME=`) or the

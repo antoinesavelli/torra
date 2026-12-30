@@ -17,6 +17,7 @@ import re
 import shlex
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from typing import NamedTuple
 
 from .assignments import UNSEEN, assigned_names, exported_names
 from .heredocs import outside, surely_data
@@ -40,6 +41,15 @@ __all__ = ["CommandResolver"]
 
 #: The `env_risks` entry for `set -k`: every `NAME=value` argument becomes an assignment.
 KEYWORD_MODE = "every NAME=value argument (set -k)"
+
+
+class _Use(NamedTuple):
+    """One command of a shell text: its words before expansion, and each argv judged so far."""
+
+    written: list[str]
+    segment: str
+    root: bool
+    judged: list[list[str]]
 
 
 def _part_of_a_redirect(command: str, i: int) -> bool:
@@ -518,6 +528,7 @@ class CommandResolver:
         resolved += self._resolve_substitutions(joined, depth)
 
         given = ShellNames()
+        uses: list[_Use] = []
         # `given` is filled below. A payload's data-only heredoc bodies are dropped first, so the message
         # in `git commit -m "$(cat <<'EOF' ... EOF)"` is not read as shell. The line itself is checked whole
         # too, but not only whole: an apostrophe in a body would hide the redirects after it.
@@ -525,12 +536,15 @@ class CommandResolver:
         if depth == 0:
             self.shell_texts.append((command, given))
         # Lines are joined after the bodies are dropped: in a quoted heredoc a backslash joins nothing.
-        for segment in self.split_segments(self._blank_substitutions(join(stripped))):
+        code = self._blank_substitutions(join(stripped))
+        given.code = self._mask_quoted(code)
+        for segment in self.split_segments(code):
             segment = self._unparen(self._expand_ifs(segment))
             self.became_root = self.through_xargs = False
             words = self._tokenize(segment)
             resolved += self._resolve_words(words, depth)
-            readings = self._readings(words, given)
+            written = self._written(words, given)
+            readings = given.argvs(written)
             argv = readings[0]
             self.line.note_sockets(argv)
             if not argv:
@@ -543,14 +557,26 @@ class CommandResolver:
             commands = self._unwrap_each(readings, segment, depth)
             self.line.fed += [(rc.program, rc.argv) for rc in commands if fed]
             resolved += [replace(rc, as_root=True) for rc in commands] if root else commands
-        return resolved
+            uses.append(_Use(written, segment, root, readings))
+        return resolved + self._next_rounds(uses, given, depth)
 
-    def _readings(self, words: list[str], given: ShellNames) -> list[list[str]]:
-        """Each argv bash may build from one segment's `words`, whose assignments `given` takes in."""
+    def _written(self, words: list[str], given: ShellNames) -> list[str]:
+        """One segment's command as written; `given` and `line` take in what the segment assigns."""
         written = self._strip(words, given)
         self.line.note(values_given(written))
         given.note(written)
-        return given.argvs(written)
+        return written
+
+    def _next_rounds(
+        self, uses: list[_Use], given: ShellNames, depth: int
+    ) -> list[ResolvedCommand]:
+        """What a line with a loop runs when a command comes round again, after a later one set its names."""
+        out: list[ResolvedCommand] = []
+        for use in uses if given.loops else []:
+            again = [argv for argv in given.argvs(use.written) if argv not in use.judged]
+            commands = self._unwrap_each(again, use.segment, depth)
+            out += [replace(rc, as_root=rc.as_root or use.root) for rc in commands]
+        return out
 
     def _unwrap_each(
         self, readings: list[list[str]], segment: str, depth: int

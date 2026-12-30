@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable
 
 from .core import Step, TaskSpec
 from .gates import SafetyClassifier
+from .gates.nesting import expanded
 from .gates.safety import ResolvedCommand
 
 __all__ = ["missing_path_warnings", "named_paths", "placeholder_tokens", "unset_name_warnings"]
@@ -85,8 +86,6 @@ _GIVES_A_VALUE = (
     r"|\b(?:for|select)\s+NAME\b|\bprintf\s+-v\s*NAME\b|(?<!\$)\(\([^)]*\bNAME\b"
     r"|\b(?:read|mapfile|readarray|getopts)\s(?:[^;|&\n]*\s)?NAME(?![\w/.=-])"
 )
-#: Escaped or single-quoted text, a quoted heredoc and all after it; group 1 is double-quoted text.
-_LITERAL = re.compile(r"""\\.|'[^']*'|<<-?\s*['"\\].*|("(?:\\.|[^"\\])*")""", re.DOTALL)
 
 
 def _expand_known(value: str) -> str:
@@ -129,17 +128,11 @@ def _split(rc: ResolvedCommand) -> tuple[list[str], list[str]]:
     return [p for p in paths if p != last], [last]
 
 
-def _expanded_text(command: str) -> str:
-    """The parts of a command line bash expands. A space stands for what is left out, so that the `$` of
-    `"^$\\|Docs"` does not run into `Docs`."""
-    return _LITERAL.sub(lambda m: re.sub(r"\\.", " ", m.group(1) or " ", flags=re.DOTALL), command)
-
-
 def _unset_names(command: str) -> list[str]:
     """Variables a command uses that neither it nor the environment sets, once each."""
     if _SETS_ANYTHING.search(command):
         return []
-    names = dict.fromkeys(a or b for a, b in _VARIABLE.findall(_expanded_text(command)))
+    names = dict.fromkeys(a or b for a, b in _VARIABLE.findall(expanded(command)))
     return [
         name
         for name in names
@@ -226,7 +219,7 @@ def named_paths(command: str, extra: Iterable[str] = ()) -> list[str]:
 def placeholder_tokens(command: str) -> list[str]:
     """Template slots (`<found-path>`, `<PID>`, `$(GAME_DIR)`) left in a command, once each. Text-only
     programs are skipped, so `grep '<html>'` and `echo '... <found-path>'` are not slots."""
-    found = _MADE_UP_COMMAND.findall(_expanded_text(command))
+    found = _MADE_UP_COMMAND.findall(expanded(command))
     for rc in SafetyClassifier().resolve(command):
         if rc.program not in _NOT_LOCAL:
             found += [slot for token in rc.argv for slot in _PLACEHOLDER.findall(token)]

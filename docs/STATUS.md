@@ -27,8 +27,12 @@ Seven faults an outside review of real changes left open were fixed on 2026-12-3
 redirect or argument through a name given more than one value is judged for each (§2.89), and `$F` is no longer read inside
 `$FILE`. A quoted heredoc's split lines and `x { x | x & }; x` no longer ask. The blank-name warning is no longer silenced by
 the bare word elsewhere in the line. `.env` is read once, and not at all under `PYTHON_DOTENV_DISABLED`. Of 180,464 past
-commands three moved: two up, one down that a misread `$NF` had raised. Still open: an argument whose name gets its harmful
-value later in the same loop (`for i in 1 2; do tee $F < a; F=/etc/passwd; done`) is judged by the value before it.
+commands three moved: two up, one down that a misread `$NF` had raised. The two gaps
+that left were closed the same day: an argument in a line with a loop or a branch is judged for every value its name may
+hold there (`for i in 1 2; do tee $F < a; F=/etc/passwd; done`; before, also after `[ x ] && F=/tmp/a`), and the blank-name
+warning reads quotes, comments and heredocs where they nest. Of the same past commands five more
+ask and none stopped asking. Left: torra puts
+a name's value inside single quotes too, so `for p in a b; do sed -n '/x/,$p' $p.md; done` asks without need.
 
 ## Code health
 
@@ -36,7 +40,7 @@ Measured 2026-10-25 at commit `57a4f04`, from the repo root with `uv run`.
 
 | Result | Measured how |
 |---|---|
-| 6,095 tests pass and 7 are expected failures on Linux (Python 3.12, bash 5.2; 2026-12-30; the rows below are from 2026-10-25). On macOS 52 fail, on Linux-only behaviour | `uv run pytest -q` |
+| 6,122 tests pass and 7 are expected failures on Linux (Python 3.12, bash 5.2; 2026-12-30; the rows below are from 2026-10-25). On macOS 52 fail, on Linux-only behaviour | `uv run pytest -q` |
 | `ruff check`, `ruff format --check` and `mypy --strict` clean | `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy` |
 | Branch coverage 98% overall (floor 96) and 99% on the safety path (floor 97) | `.github/workflows/ci.yml`'s two `coverage report` lines |
 | Defensive-coding scorecard strong (band mean 3.83), with 0 decision-path files over 500 functional LOC | `uv run python scripts/dev/defensive_coding_report.py --verbose --enforce` |
