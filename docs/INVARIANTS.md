@@ -1193,7 +1193,7 @@ corrupted the file.
 - A `< file` redirect is checked the same way (`_context_findings`); a string constant naming a credential
   inside an inline `python -c` makes it ask; `printenv` with no names, or a secret-sounding name, asks.
 - So does showing or copying a file named in another (`xargs cat < list`, `tar -T list`): an earlier step
-  can put keys there (`tests/test_saved_lists.py`). So does reading all of home (`grep -r KEY ~`),
+  can put keys there (`tests/test_saved_lists.py`). So does reading all of home or `~/.config`,
   but not by names no key has (`tests/test_whole_home.py`).
 - `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before the write, one
   string at a time so a line-end pattern cannot eat a closing quote.

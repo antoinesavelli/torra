@@ -1,4 +1,4 @@
-"""Whether a line reads files from all of a home folder, the keys in it among them.
+"""Whether a line reads files from all of a home folder or its `.config`, the keys there among them.
 
 `grep -r KEY ~` and `find ~ -type f | xargs cat` name no key, yet print every one. A search limited to
 names no key has (`find ~ -name '*.py' | xargs cat`), and one that only lists names, still runs.

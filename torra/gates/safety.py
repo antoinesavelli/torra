@@ -313,7 +313,9 @@ class SafetyClassifier(CommandResolver, CommandJudge):
         if reads_what_a_list_names(resolved, text, xargs):
             found.append((RiskLevel.DANGEROUS, "reads files named in a list torra does not open"))
         if reads_all_of_home(resolved, [self.cwd or ".", *self.wrapper_dirs], text, xargs):
-            found.append((RiskLevel.DANGEROUS, "reads all of a home folder, its keys included"))
+            found.append(
+                (RiskLevel.DANGEROUS, "reads all of a home folder or its .config, keys included")
+            )
         fed = re.findall(r"(?<![<\d&])<\s*(?![<(])([^\s;|&<>()]+)", self._mask_quoted(text))
         if any(self._holds_credentials(f) for f in fed) or reads_from_inside(
             [ResolvedCommand(["<", *fed], text)], entries

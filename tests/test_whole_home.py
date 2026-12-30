@@ -180,6 +180,77 @@ def test_listing_home_or_reading_names_no_key_has_still_runs(command: str) -> No
     assert not SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "grep -r KEY ~/.config",
+        "grep -rn KEY ~/.config/",
+        "grep -r KEY $HOME/.config",
+        "grep -r KEY /home/me/.config",
+        "rg KEY ~/.config",
+        "find ~/.config -type f | xargs cat",
+        "find ~/.config | xargs head",
+        "find ~/.config -name '*.json' | xargs cat",
+        'for f in $(find ~/.config -type f); do cat "$f"; done',
+        "cat $(find ~/.config -type f)",
+        "grep -rl KEY ~/.config | xargs cat",
+        "cd ~/.config && grep -r KEY .",
+        "cd ~/.config && find . -type f | xargs cat",
+        "cd ~/.config; cat */*",
+        "cd ~ && grep -r KEY .config",
+        "cd ~ && find .config -type f | xargs cat",
+        "diff -r ~/.config /tmp/x",
+        "git diff --no-index ~/.config /tmp/x",
+        "tar cf k.tar ~/.config",
+        "tar czf k.tgz -C ~ .config",
+        "tar cf k.tar -C ~/.config .",
+        "cd ~ && tar cf k.tar .config",
+        "cd ~/.config && tar cf /tmp/w/k.tar .",
+        "cp -r ~/.config /tmp/w/x",
+        "cp -a ~/.config/. /tmp/w/x",
+        "cd ~ && cp -r .config /tmp/w/x",
+        "zip -r k.zip ~/.config",
+        "cd ~ && zip -r k.zip .config",
+        "rsync -a ~/.config /tmp/w/x",
+        "rsync -a ~/.config/ /tmp/w/x",
+        "cd ~ && tar cf /tmp/w/k.tar .",
+        "tar cf k.tar -C ~ .",
+        "cat ~/.config/*/*",
+        "find ~/.config ~/proj -type f | xargs cat",
+    ],
+)
+def test_reading_or_packing_all_of_dot_config_asks(command: str) -> None:
+    """The folders of `gh`, `gcloud` and `rclone` are in it; naming one of those already asked."""
+    assert SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ls ~/.config",
+        "ls -R ~/.config",
+        "find ~/.config -name '*.toml' | xargs cat",
+        "find ~/.config -type f",
+        "du -sh ~/.config",
+        "grep -rl KEY ~/.config",
+        "grep -r KEY ~/.config/systemd",
+        "grep -r KEY ~/.config --include='*.toml'",
+        "cat ~/.config/user-dirs.dirs",
+        "cat ~/.config/systemd/user/*.service",
+        "find ~/.config/systemd -type f | xargs cat",
+        "cd ~/.config/systemd && grep -r KEY .",
+        "tar cf k.tar ~/.config/systemd",
+        "tar tf k.tar",
+        "grep -r KEY .config",
+        "tar cf k.tar .config",
+        "grep -r KEY ~/.configs",
+        "grep -r config ~/proj",
+    ],
+)
+def test_one_apps_config_or_a_projects_own_still_runs(command: str) -> None:
+    assert not SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
+
+
 @pytest.mark.parametrize("command", ["grep -r KEY .", "find . -type f | xargs cat", "cat .*/*"])
 def test_a_relative_read_asks_when_the_step_or_torra_is_in_home(
     command: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

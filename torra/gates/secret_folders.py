@@ -20,12 +20,15 @@ _READS_FOLDERS = _COPIES_FOLDERS | {"grep", "egrep", "fgrep", "rg", "diff", "git
 _SECRET_FOLDER = re.compile(
     r"(?:.*/)?\.(?:ssh|aws|gnupg|kube|azure|password-store|docker|config/(?:gcloud|gh|rclone))(?:/\.?)*"
 )
-WHOLE_HOME = re.compile(r"(?:~[\w-]*|\$HOME|\$\{HOME\}|/home(?:/[^/]+)?|/root|/)(?:/\.?)*")
+#: A home, what is above it, and its `.config`: folders with credential folders inside them.
+WHOLE_HOME = re.compile(
+    r"(?:~[\w-]*|\$HOME|\$\{HOME\}|/home(?:/[^/]+)?|/root|/)(?:/\.config)?(?:/\.?)*"
+)
 
 
 def reads_secret_folder(program: str, path: str) -> bool:
     """Whether `program` would read all of a folder that holds credentials: `~/.ssh` itself, or, for
-    one that copies, the home directory around it."""
+    one that copies, the home directory or `.config` around it."""
     return (program in _READS_FOLDERS and _SECRET_FOLDER.fullmatch(path) is not None) or (
         program in _COPIES_FOLDERS and WHOLE_HOME.fullmatch(path) is not None
     )
