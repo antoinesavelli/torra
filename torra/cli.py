@@ -20,7 +20,7 @@ from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
-from dotenv import dotenv_values, load_dotenv
+from dotenv import load_dotenv
 
 from .core import (
     ModelBackend,
@@ -701,9 +701,10 @@ def _load_env_file(path: os.PathLike[str] | str | None = None) -> None:
     required file for every other command that has nothing to do with
     OpenRouter.
     """
-    target = path or Path(__file__).resolve().parent.parent / ".env"
-    WITHHELD_ENV.update(k for k in dotenv_values(target) if k not in os.environ)
-    load_dotenv(target)
+    exported = set(os.environ)
+    load_dotenv(path or Path(__file__).resolve().parent.parent / ".env")
+    # What the load added, not a second read of the file: that could name other keys (§2.68).
+    WITHHELD_ENV.update(os.environ.keys() - exported)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

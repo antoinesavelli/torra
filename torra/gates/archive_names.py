@@ -49,6 +49,8 @@ class _Unsure(ValueError):
 
 def may_replace(archive: str, folder: str) -> bool:
     """Whether unpacking `archive` into `folder` replaces something there, or may."""
+    if not os.path.isfile(archive):  # opening a pipe would wait for a writer
+        return True
     try:
         entries = list(
             _zip_entries(archive) if zipfile.is_zipfile(archive) else _tar_entries(archive)

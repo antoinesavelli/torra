@@ -21,7 +21,8 @@ from conftest import scripted
 from torra.agent import Agent
 from torra.core import MachineState, OllamaClient, TaskSpec
 from torra.gates import SafetyClassifier, StateVerifier
-from torra.gates.overwrites import ask_before_replacing
+from torra.gates.overwrites import _checked_out, ask_before_replacing
+from torra.gates.safety_types import ResolvedCommand
 from torra.pipeline import Torra
 
 REPLACES = [
@@ -107,6 +108,21 @@ REPLACES = [
     "patch -o old new change",
     "patch --output=old new change",
     "patch -so old new change",
+    "patch -d sub -o inner ../a.txt ../nofit",
+    "patch -dsub -oinner ../a.txt ../nofit",
+    "zip -Z deflate store.zip a.txt",
+    "zip --compression-method deflate store.zip a.txt",
+    "zip --move - a.txt",
+    "zip -x new -r store.zip a.txt new",
+    "zip -i a.txt @ store.zip a.txt",
+    "touch -d '+1 hour' a.txt && zip -u store.zip",
+    "zip old.zip new -Ostore.zip",
+    "gunzip -f y.tgz.z",
+    "gunzip -f w_z",
+    "gunzip -f V.GZ",
+    "rsync --write-batch=b a.txt fresh",
+    "rsync --write-batch b a.txt fresh",
+    "zip --dot-size 1m store.zip a.txt",
     # spellings that hide the destination or undo a protection
     "cp -d new old",
     "cp -vt dir new",
@@ -182,6 +198,7 @@ KEEPS = [
     "zip store.zip new",
     "zip -r store.zip tree",
     "zip -j store.zip tree/b",
+    "zip -r fresh.zip tree -x '*.log' b",
     "cd tree && zip ../store.zip b",
     "mkdir out && tar xf old.tar -C out old",
     "git -C repo checkout side",
@@ -193,6 +210,16 @@ KEEPS = [
     "zip -r - old > fresh",
     "patch -o fresh new change",
     "patch new change",
+    "patch --output=fresh new nofit",
+    "patch -ofresh new nofit",
+    "patch --reject-file=fresh new nofit",
+    "patch -d sub -o old ../new ../nofit",
+    "zip old.zip new -O fresh.zip",
+    "zip old.zip new --out=fresh.zip",
+    "zip old.zip new -Ofresh.zip",
+    "rsync --write-batch=fresh a.txt fresh2",
+    "git -C repo grep checkout k",
+    "cd repo && git log checkout k",
     "cp new old.bak",
     "touch old",
     "mkdir -p sub",
@@ -218,6 +245,7 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     files = ["old", "new", "a.txt", "dir/new", "dir/a.txt", "tree/a.txt", "tree/b", "sub/inner"]
     files += ["sub/tree/a.txt", "sub/deep/x", "packed", "packed.gz", "unpacked", "suf", "suf.x"]
     files += ["packs/a", "packs/a.gz", "bundle.tar", "pieces/p_aa", "pieces/p_note"]
+    files += ["y.tgz", "w", "V", "b.sh"]
     for name in files:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -227,9 +255,10 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     pack = "echo z | gzip > unpacked.gz; mkdir t; cd t; echo other > old; cp old inner; "
     pack += "tar cf ../old.tar old; tar cf ../sub.tar inner; python3 -m zipfile -c ../old.zip old; "
     pack += "echo zipped before > a.txt; python3 -m zipfile -c ../store.zip a.txt; tar czf ../bundle.tgz old; "
-    pack += "rm old inner a.txt; cd ..; rmdir t; git init -q repo; cd repo; mkdir s; echo v1 | tee k > s/m; git add .; "
+    pack += "cp ../bundle.tgz ../y.tgz.z; cp ../unpacked.gz ../w_z; cp ../unpacked.gz ../V.GZ; "
+    pack += "rm old inner a.txt; cd ..; rmdir t; git init -q repo; cd repo; mkdir s; echo v1 | tee k ./-k > s/m; git add .; "
     pack += "git -c user.name=t -c user.email=t@t.invalid commit -qm one; git branch side; "
-    pack += "echo k edited before > k; echo m edited before > s/m; cd ..; "
+    pack += "echo k edited before > k; echo m edited before > s/m; echo dash before > ./-k; cd ..; "
     pack += r"printf -- '--- x\n+++ x\n@@ -1 +1 @@\n-other\n+text\n' > nofit"
     subprocess.run(["bash", "-c", pack], cwd=tmp_path, check=True)
     monkeypatch.chdir(tmp_path)
@@ -275,6 +304,33 @@ def test_a_relative_path_is_read_from_the_steps_own_folder(folder: Path) -> None
     os.chdir("/")
     assert _asks("cp new old", str(folder))
     assert not _asks("cp new fresh", str(folder))
+
+
+def test_a_name_after_two_dashes_is_a_file_even_when_it_starts_with_one(folder: Path) -> None:
+    """The text of `git checkout --` already asks, so this looks at the files torra finds."""
+    for command, files in {
+        "git checkout -- -k": ["-k"],
+        "git -C repo checkout -q side -- -k k": ["repo/side", "repo/-k", "repo/k"],
+        "git checkout -- -b": ["-b"],
+    }.items():
+        assert _checked_out(ResolvedCommand(command.split(), command), str(folder)) == files
+
+
+def test_packing_a_file_that_has_no_packed_copy_runs(folder: Path) -> None:
+    assert not _asks("gzip -f new")
+
+
+def test_a_pipe_named_like_an_archive_is_never_opened(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Opening it waited for a writer, so the plan hung."""
+    os.mkfifo(folder / "pipe.zip")
+    monkeypatch.setattr("torra.gates.overwrites.zipfile.ZipFile", lambda *_: pytest.fail("opened"))
+    assert not _asks("zip pipe.zip a.txt")
+    monkeypatch.setattr(
+        "torra.gates.archive_names.zipfile.is_zipfile", lambda _: pytest.fail("opened")
+    )
+    assert _asks("tar -xf pipe.zip")
 
 
 def test_a_folder_too_big_to_compare_asks(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:

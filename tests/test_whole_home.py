@@ -109,6 +109,58 @@ from torra.gates.whole_home import KEY_FILES
         "grep -r -e l ~",
         "rg -ec ~",
         "git diff --no-index ~ /tmp/x",
+        # an alternative that no pattern limits
+        "find ~ -path '*/node_modules' -prune -o -type f -print | xargs cat",
+        "find ~ -name node_modules -prune -o -print | xargs cat",
+        "find ~ -name '*.py' -o -type f | xargs cat",
+        "find ~ -name '*.py' , -type f | xargs cat",
+        r"find ~ ! \( -type f , -name '*.py' \) | xargs cat",
+        "find ~ -type f , -name '*.py' | xargs cat",  # GNU find answers with the left side here
+        # patterns under a `!`
+        r"find ~ -type f ! \( -name '*.log' -o -name '*.tmp' \) | xargs cat",
+        r"find ~ -not \( -name '*.log' \) -type f | xargs cat",
+        r"find ~ ! \( ! -name 'id_*' \) | xargs cat",
+        r"find ~ \( -name '*.py' -o -type f \) -size -9k | xargs cat",
+        # a value glued to `-r`
+        "grep -rnC2 KEY ~",
+        "grep -rA3 KEY ~",
+        "grep -5r KEY ~",
+        "grep -re'a.b' ~",
+        "diff -rU3 ~ /tmp/x",
+        # a redirect is no folder
+        "cd ~ && grep -r KEY 2>/dev/null",
+        "cd ~ && grep -r 2>/dev/null KEY",
+        "cd ~ && grep -r KEY 2> /dev/null",
+        "cd ~ && grep -r KEY >/tmp/w/out",
+        "cd ~ && find 2>/dev/null -type f | xargs cat",
+        "cd 2>/dev/null; grep -r KEY",
+        "cd ~ && rg KEY 2>/dev/null",
+        "cd ~ && grep -r 2> /dev/null KEY",
+        "cd ~ && grep -r >/tmp/w/out KEY",
+        "cd ~ && grep -5re'a.b' 2> /dev/null",
+        # another user's home, and a number that is the pattern
+        "cat /home/alice/.*/*",
+        "cd /home/alice && cat .*/*",
+        "find /home/alice -path '/home/alice/*' | xargs cat",
+        "find /home/alice -path '/home/*' | xargs cat",
+        "grep -r 2026 ~",
+        "grep --recursive 2026 ~",
+        "rg -w 2026 ~",
+        "cd ~ && grep -r -e 5",
+        "cd ~ && grep -rne KEY",
+        "cd ~ && grep -r --regexp KEY",
+        "cd ~ && grep -r --exclude-dir node_modules KEY",
+        "cd ~ && rg -e KEY",
+        "grep -r -A 3 KEY ~",
+        "cd ~ && grep -rm 1 KEY",
+        "cd ~ && grep -r --max-count 1 KEY",
+        "cd ~ && rg --max-depth 3 KEY",
+        "head -c 5 ~/.*/*",
+        "grep -l KEY ~/.*/* | xargs cat",
+        # the same words quoted are what it looks for
+        "grep -r '2>/dev/null' ~",
+        "grep -r '>' ~",
+        "grep -r '<html>' ~",
     ],
 )
 def test_reading_all_of_home_asks(command: str) -> None:
@@ -174,6 +226,27 @@ def test_reading_all_of_home_asks(command: str) -> None:
         "rg -l KEY ~",
         "rg --files ~",
         "diff -rq ~ /tmp/x",
+        "find ~ -name node_modules -prune -o -name '*.py' -print | xargs cat",
+        "find ~ -type d -o -name '*.py' -print | xargs cat",
+        r"find ~ -type f \( -name '*.py' -o -name '*.js' \) | xargs cat",
+        r"find ~ -name '*.py' ! \( -name 'test_*' -o -size +1M \) | xargs cat",
+        "find ~ -name '*.py' 2>/dev/null | xargs cat",
+        "grep -r KEY ~/proj 2>/dev/null",
+        "grep -r '<html>' ~/proj",
+        "cd ~ && grep -r '<html>' proj",
+        "cd ~ && grep -r KEY proj 2> /dev/null",
+        "cd ~ && grep -r KEY 2026",
+        "cd ~ && rg KEY 2026",
+        "cd ~ && grep -r -e KEY proj",
+        "cd ~ && grep -r --exclude-dir node_modules KEY proj",
+        "grep -l KEY ~/.*/*",
+        "grep -c KEY ~/.*/*",
+        "find /home/alice -path '/home/alice/proj/*' | xargs cat",
+        "cat /home/alice/proj/*",
+        "cd ~ && grep -r 2>/dev/null KEY proj",
+        "cd ~/proj 2>/dev/null && grep -r KEY",
+        "grep -ie'r.b' ~/notes.txt ~",
+        "grep -A3 KEY ~/notes.txt",
     ],
 )
 def test_listing_home_or_reading_names_no_key_has_still_runs(command: str) -> None:
@@ -266,3 +339,14 @@ def test_a_relative_read_asks_when_the_step_or_torra_is_in_home(
 
 def test_every_sample_key_is_one_torra_treats_as_a_credential() -> None:
     assert [k for k in KEY_FILES if not reads_credentials(f"/home/me/{k}")] == []
+
+
+def test_a_deleted_current_folder_does_not_stop_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    monkeypatch.chdir(gone)
+    gone.rmdir()
+    assert not SafetyClassifier().classify("echo hello", "/tmp").needs_confirmation
+    assert SafetyClassifier().classify("grep -r KEY ~", "/tmp").needs_confirmation

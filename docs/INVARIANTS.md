@@ -1266,7 +1266,7 @@ P3.1).
 - `--verify` shows every round: `iterate`'s `approve` callback takes the round kind (`request`, `verify`,
   `fix`) and may return None, then `_run_one_round` calls `reject()` and the loop stops on the REJECTED
   round; a fix round always asks.
-- `torra run` (hand-written file) and the TUI (a Run click per plan) are unchanged.
+- `torra run` (hand-written) and the TUI (a Run click per plan) are unchanged.
 
 **Why:** Interactive `ask` printed the plan and ran every SAFE and CAUTION step with no question, and `ask
 --verify` printed no plan for any round, so a model-written fix ran unseen (decision D4,
@@ -1304,12 +1304,12 @@ call with "unknown field(s) ['safe']", while a plan that parsed but was CRITICAL
 
 **Rule:**
 - `core.process.shell_syntax_error` runs `bash -n -c` (the parser steps run under) without executing
-  anything, with a cut-down environment (no `BASH_ENV`) and `LC_ALL=C`; None means "parses" and also "no
+  anything, in a cut-down environment (no `BASH_ENV`) and `LC_ALL=C`; None means "parses" or "no
   opinion" (bash missing, timeout).
 - `path_warnings.placeholder_tokens` finds template slots (`<found-path>`, `<PID>`) in a command's argv, not
-  in text-only programs (`grep '<html>'`), `<(...)` or `< file`; and `$(GAME_DIR)`, which bash runs as empty.
+  in prose, markup, text-only programs (`grep '<html>'`), `<(...)` or `< file`; and `$(GAME_DIR)`, which bash runs as empty.
 - `Agent._unrunnable` turns either into a complaint on the shared repair budget; with no revisions left it
-  raises `MalformedTaskError`, since nothing is left for the operator to decide.
+  raises `MalformedTaskError`, as nothing is left for the operator to decide.
 - `Agent(syntax_check=...)` is injectable, `classify()` stays pure, and hand-written task files are not
   checked.
 
@@ -1448,21 +1448,21 @@ assignments (`line_env`), and one still built at run time from `/`, `$` or a bac
 ### 2.89 Every shell payload's redirects are checked
 
 **Rule:** `resolve()` records each shell text it parses (the line, every `sh -c`, `eval`, `$(...)` and
-base64 payload) with its own assignments in `shell_texts`, and `classify()` runs `_check_redirect` on each;
-a payload's data-only heredoc bodies are dropped first, the line's are not.
-**Why:** A payload is quoted in the line, so the masked scan skipped it: `sh -c 'echo x > /etc/passwd'` was
-SAFE or CAUTION. Replaying 73,582 distinct commands moved 52 verdicts, all up (37 `bash -c '... >
-/dev/tcp/...'` port checks).
-**Guarded by:** `tests/test_known_programs.py::test_a_redirect_inside_a_shell_payload_is_checked`, `tests/test_known_programs.py::test_a_payload_redirect_is_judged_like_any_other_and_reported_once`
+base64 payload) with its names (`ShellNames`) in `shell_texts`; `classify()` runs `_check_redirect` on each;
+a payload's data-only heredoc bodies are dropped first, the line's are not. `> $F`, and `$F` in a line with a loop or branch, is judged for
+every value the text gives `F`, and as unknown while unset or once `read` or a loop sets it
+**Why:** The masked scan skips quotes: `sh -c 'echo x > /etc/passwd'` ran unasked, as did
+`F=/etc/passwd; echo x >$F; F=/dev/null`
+**Guarded by:** `tests/test_known_programs.py::test_a_redirect_inside_a_shell_payload_is_checked`, `test_a_payload_redirect_is_judged_like_any_other_and_reported_once`, `test_a_redirect_is_judged_for_every_value_its_name_is_given`, `test_an_argument_is_judged_for_every_value_a_loop_or_a_branch_may_leave`
 
 ### 2.90 The power-state and `rm` backstop rows apply only to a line torra could not parse
 
-**Rule:** The two `BACKSTOP` rows in `UNPARSED_ONLY` ("host power state", "file deletion") fire only when
+**Rule:** The `BACKSTOP` rows in `UNPARSED_ONLY` ("host power state", "file deletion") fire only when
 `resolve()` recorded a parse failure or hit the unwrap limit; a parsed `reboot`, `shutdown`, `halt`,
 `systemctl poweroff` or `rm` is judged by its argv rule.
-**Why:** They matched a bare word in any operand, so `cat /var/run/reboot-required` and `last -x shutdown`
-needed a tick (`docs/plans/GRADE_TO_A_PLAN.md` P5.3, owner-approved 2026-10-25). Replaying 74,712 distinct
-commands moved 183 verdicts, all down, none of them running one of those programs.
+**Why:** They matched any operand, so `cat /var/run/reboot-required` and `last -x shutdown`
+needed a tick (`docs/plans/GRADE_TO_A_PLAN.md` P5.3, owner-approved 2026-10-25). A replay lowered 183 of
+74,712 verdicts, none running one.
 **Guarded by:** `tests/test_known_programs.py::test_a_power_command_or_an_rm_still_asks_parsed_or_not`, the P5.3 rows in `READ_ONLY_COMMANDS`
 
 ### 2.91 A package install from a non-default source needs a tick, however its option is spelled
@@ -1522,7 +1522,7 @@ count, and its text is still judged. `_strip_heredocs` drops a body only for a r
 **Why:** `echo '\' > /etc/passwd`, `ls # it's` before any line, and a heredoc containing `it's` before a write each hid what
 followed: SAFE, no tick (2026-12-23). Of 12,965 past commands, two wrote to `~/.config` unseen this way. Against bash itself
 on random harmless lines the old code missed 362 of 12,000; this one none of 33,000.
-A name split over two lines (`r\⏎m -rf x`) and a spaced fork bomb passed the Claude Code hook in silence (outside test, 2026-12-23).
+A name split over two lines (`r\⏎m -rf x`) and a spaced fork bomb passed the Claude Code hook in silence.
 **Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`, `test_a_comment_or_heredoc_does_not_hide_the_rest`, `test_a_comment_or_heredoc_body_is_not_run`, `test_a_split_line_or_a_fork_bomb_is_critical_however_it_is_spaced`, `test_an_ordinary_continued_line_does_not_ask`
 
 ### 2.96 A shell command that may change torra's safety code asks
@@ -1583,9 +1583,9 @@ other subcommand, option, daemon (`-H`) or `--config` is DANGEROUS. Extend that 
 ### 2.102 Substitutions are also read with bash's nesting, and the stricter reading wins
 
 **Rule:** A line with `$(`, a backtick, `<(` or `>(` is classified twice: as §2.95 reads it, and with `nesting.py`, where each
-substitution starts its own quoting and its own heredocs. In the second, a `$(...)` left in a quoted word or an expanding heredoc
-body is judged too. Neither reading may be dropped: each catches lines the other misses.
-**Why:** `echo $(echo ')') ; chmod 777 /etc/passwd` ran without a tick (sandbox, 2026-12-27). Residual: `case` patterns.
+substitution starts its own quoting and heredocs. In the second, a `$(...)` left in a quoted word or an expanding heredoc
+body is judged too. Both stay: each catches lines the other misses.
+**Why:** `echo $(echo ')') ; chmod 777 /etc/passwd` ran without a tick. Residual: `case` patterns.
 **Guarded by:** `tests/test_shell_shapes.py::test_a_line_that_got_past_torra_asks`, `test_a_planted_command_asks_in_every_shape`, `test_an_ordinary_line_with_the_same_constructs_does_not_ask`
 
 ### 2.103 What goes to another machine asks unless the line shows it
@@ -1597,7 +1597,7 @@ step also asks for an address the operator never typed (`typed_addresses.py`).
 
 ### 2.104 A model's step that replaces a file asks
 
-**Rule:** `overwrites.py` looks at the disk when a plan is made. A model's step that needs no tick asks after all if it writes whole a
+**Rule:** `overwrites.py` looks at the disk when a plan is made. A model's step that needs no tick asks if it writes whole a
 file that is not empty, replaces a name in a zip, undoes edits with `git checkout`, writes to a name the line does not show, or unpacks a name the folder holds (`archive_names.py`).
 **Why:** `cp a report.txt` ran without a tick, and a successful run deletes torra's own copy. Residual: in-place edits; what
 changes after the plan.

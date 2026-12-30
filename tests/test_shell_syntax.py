@@ -33,6 +33,8 @@ from torra.core.process import shell_syntax_error
         "if [ -d /srv ]; then echo yes; fi",
         "cat <<EOF\nhello (2)\nEOF",
         "echo a\necho b",
+        "shopt -s extglob\nls !(keep)",
+        "shopt -s nullglob extglob; true\nls !(keep)",
     ],
 )
 def test_valid_bash_has_no_syntax_error(command: str) -> None:
@@ -47,6 +49,12 @@ def test_valid_bash_has_no_syntax_error(command: str) -> None:
         ("echo 'unterminated", "unexpected EOF"),
         ("if true; then echo x", "unexpected end of file"),
         ("echo a\nls (2)", "line 2"),
+        # bash reads a whole line before it runs any of it
+        ("shopt -s extglob; ls !(keep)", "("),
+        ("# shopt -s extglob\nls !(keep)", "("),
+        ("ls !(keep)\nshopt -s extglob", "("),
+        ("echo a\0b", "null byte"),
+        ("echo \ud800", "surrogates"),
     ],
 )
 def test_invalid_bash_is_reported_in_bashs_own_words(command: str, fragment: str) -> None:

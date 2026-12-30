@@ -1788,3 +1788,136 @@ def test_a_config_written_by_one_step_cannot_make_a_later_step_run_a_command(
 ) -> None:
     verdicts = [SafetyClassifier().classify(step) for step in steps]
     assert any(v.needs_confirmation for v in verdicts), [(v.level, v.reasons) for v in verdicts]
+
+
+#: 2026-12-30, the real-changes audit: only a name's last value was judged, so a harmless one hid the rest.
+WRITES_THROUGH_A_NAME_GIVEN_TWICE = [
+    "F=/etc/passwd; echo x > $F; F=/dev/null",
+    "F=/etc/passwd; echo x > $F && F=/tmp/a",
+    "F=/etc/passwd; (echo x > $F); F=/dev/null",
+    "if true; then F=/etc/passwd; fi; echo x > $F; F=/dev/null",
+    "F=/tmp/a; for i in 1 2; do echo x > $F; F=/etc/passwd; done; F=/dev/null",
+    "F=/dev/null; for F in /etc/passwd; do echo x > $F; done",
+    "F=/dev/null; declare F=/etc/passwd; echo x > $F",
+    "F=/etc/passwd; bash -c 'echo x > /tmp/a' > $F; F=/dev/null",
+    "F=/tmp/a; unset F; echo x > $F/etc/passwd",
+]
+
+
+@pytest.mark.parametrize("command", WRITES_THROUGH_A_NAME_GIVEN_TWICE)
+def test_a_redirect_is_judged_for_every_value_its_name_is_given(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert verdict.level is RiskLevel.CRITICAL, (command, verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo x > $F; F=/dev/null",  # not set yet when it writes
+        "echo F=; echo x > $F",  # an argument, not an assignment
+        "echo F=; echo x > $F; F=/dev/null",
+        "cat > s.sh <<'E'\nF=/srv/a\necho x > \"$F\"\nE",  # only the script sets it
+        "F=/tmp/a; read F; echo x > $F",
+        "F=/tmp/a; printf -v F %s /etc/passwd; echo x > $F",
+        "F=/tmp/x; for F in /etc/passwd; do tee $F < a; done",
+        "F=/tmp/x; declare F=/etc/passwd; cp a $F",
+        "F=/tmp/x; read F; sed -i s/a/b/ $F",
+        "F=/tmp/x; unset F; cp a $F/etc/passwd",
+        "F=/tmp/x; tee $FILE < a",  # $FILE is another name, not $F and "ILE"
+        "D=/tmp/x; cp a $DEST",
+    ],
+)
+def test_a_name_whose_value_the_line_does_not_settle_asks(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert verdict.needs_confirmation, (command, verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command, level",
+    [
+        ("F=/tmp/a; echo x > $F; F=/tmp/b; echo y > $F", RiskLevel.CAUTION),
+        ("F=/dev/null; ls > $F; F=/dev/stderr", RiskLevel.SAFE),
+        ("F=/tmp/a; read G; cp a $F", RiskLevel.CAUTION),
+        ("read F; F=/tmp/a; cp a $F", RiskLevel.CAUTION),
+        ('A="x y" F=/tmp/a; echo x > $F', RiskLevel.CAUTION),
+        ("for i in 1 2; do F=/tmp/a; echo x > $F; done", RiskLevel.CAUTION),
+        ("cd /tmp && F=/tmp/a && echo x > $F", RiskLevel.CAUTION),
+        ("if true; then F=/tmp/a\necho x > $F; fi", RiskLevel.CAUTION),
+        ("F=/tmp/a; cp a $F; cp b ${F}", RiskLevel.CAUTION),
+    ],
+)
+def test_harmless_values_still_run_without_a_tick(command: str, level: RiskLevel) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert verdict.level is level, (command, verdict.reasons)
+
+
+def test_a_name_given_too_many_values_to_try_asks() -> None:
+    values = "".join(f"A=/tmp/{i}; B=/{i}; " for i in range(20))
+    assert SafetyClassifier().classify(values + "echo x > $A$B").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat > s.sh <<'E'\nrm \\\n -rf x\nE",  # a quoted body is text: bash joins none of its lines
+        "echo 'x { x | x & }; x'",  # no `()` and no `function`: bash defines nothing
+        "echo 'a { a|a& };a'",
+    ],
+)
+def test_text_that_only_looks_like_a_split_delete_or_a_fork_bomb_does_not_ask(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert not verdict.needs_confirmation, (command, verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bash <<'E'\nr\\\nm -rf ./out\nE",
+        "sh -c 'cat <<E | sh\nr\\\nm -rf ./out\nE'",
+        "function b() { b | b & }; b",
+        "function b\n{ b | b & }\nb",
+    ],
+)
+def test_a_body_a_shell_runs_and_every_way_to_define_a_fork_bomb_are_critical(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert verdict.level is RiskLevel.CRITICAL, (command, verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "F=/tmp/a; for i in 1 2; do tee $F < a; F=/etc/passwd; done",
+        "F=/tmp/a; while true; do cp a $F; F=/etc/passwd; done",
+        "F=/tmp/a; until false; do sudo cp a $F; F=/etc/passwd; done; F=/tmp/b",
+        "C=ls; for i in 1 2; do $C x; C=reboot; done",
+        "F=/etc/passwd; [ -f x ] && F=/tmp/b; tee $F < a",
+        "F=/etc/passwd; false && F=/tmp/b\ncp a $F",
+        "F=/etc/passwd; (F=/tmp/b); tee $F < a",
+        "F=/etc/passwd; ls | F=/tmp/b; cp a $F",
+        "if x; then F=/etc/passwd; else F=/tmp/b; fi; tee $F < a",
+        "bash -c 'F=/tmp/a; while true; do cp a $F; F=/etc/passwd; done'",
+    ],
+)
+def test_an_argument_is_judged_for_every_value_a_loop_or_a_branch_may_leave(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert verdict.needs_confirmation, (command, verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "F=/etc/hosts; cat $F; F=/tmp/a; cp b $F",  # one after the other: the first value is gone
+        "F=/tmp/a; for i in 1 2; do cp a $F; F=/tmp/b; done",
+        "F=/tmp/a; [ -f x ] && F=/tmp/b; cp a $F",
+        "cd /tmp && F=/tmp/a && cp b $F",
+        'for f in $(ls); do grep x $f | cut -c1-90; echo "$(grep y $f)"; done',
+    ],
+)
+def test_values_that_are_all_harmless_or_already_replaced_do_not_ask(command: str) -> None:
+    verdict = SafetyClassifier().classify(command)
+    assert not verdict.needs_confirmation, (command, verdict.reasons)
+
+
+def test_an_argument_with_too_many_values_to_try_is_read_as_unknown() -> None:
+    values = "".join(f"[ x ] && A=/tmp/{i}; [ x ] && B=/{i}; " for i in range(20))
+    assert SafetyClassifier().classify(values + "cp a $A$B").needs_confirmation

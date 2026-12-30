@@ -234,6 +234,11 @@ def test_an_unset_home_leaves_the_path_unknowable(monkeypatch: pytest.MonkeyPatc
         ("<command> --flag", ["<command>"]),
         ("rm -rf /srv/a", []),
         ("grep '<html>' /srv/a", []),  # a pattern, not a slot
+        ("curl -d '<status>ok</status>' http://localhost/x", []),  # markup
+        ("git commit -m 'Fix <title> tag'", []),  # prose
+        ("cat '/srv/My Files/<name>'", ["<name>"]),
+        ("tar czf backup-<date>.tar /srv/a", ["<date>"]),
+        ("curl https://<host>/x", ["<host>"]),
         ("echo 'deleting <found-path>'", []),  # text that only prints
         ("diff <(ls a) <(ls b)", []),  # process substitution
         ("cat < /srv/in.txt", []),  # a redirect
@@ -266,6 +271,45 @@ def test_placeholder_tokens(run: str, expected: list[str]) -> None:
         ("find . -exec sh -c 'rm $TARGET' ';'", []),  # not this shell's to expand
         ('rm -rf "/srv/\\$TARGET"', []),
         ("rm -rf /tmp/x.$UID $SET_OUTSIDE", []),
+        # The bare word elsewhere in the line sets nothing (2026-12-30).
+        ("mv /srv/drafts/$TARGET /srv/archive/TARGET", ["TARGET"]),
+        ("mv /srv/$TARGET /srv/old # TARGET", ["TARGET"]),
+        ("export TARGET; rm -rf /srv/$TARGET", ["TARGET"]),
+        ("make --TARGET=x; rm -rf /srv/$TARGET", ["TARGET"]),
+        ("export TARGET=old && rm -rf /srv/$TARGET", []),
+        ("A=x TARGET+=y; rm -rf /srv/$TARGET", []),
+        ("printf -v TARGET %s x; rm -rf /srv/$TARGET", []),
+        ("select TARGET in a b; do rm -rf /srv/$TARGET; done", []),
+        ("mapfile -t TARGET < list; rm -rf /srv/$TARGET", []),
+        ("while getopts ab TARGET; do rm -rf /srv/$TARGET; done", []),
+        (': "${TARGET:=old}"; rm -rf /srv/$TARGET', []),
+        ("(( TARGET = 5 )); rm -rf /srv/$TARGET", []),
+        ("IFS=: read -r A TARGET < list; rm -rf /srv/$TARGET", []),
+        ("exec {TARGET}>/tmp/x; echo a >&$TARGET", []),
+        ('grep -v "^$\\|TARGET" log > out', []),  # the `$` ends a pattern
+        ("echo $'\\n'TARGET > out", []),
+        ("rm -rf /srv/$TARGET'_old'", ["TARGET"]),
+        # Single quotes inside a `$(...)` or backticks count, whatever is around them (2026-12-30).
+        ("echo \"$(sed -n '/a/,$TARGET' f)\" > out", []),
+        ("echo \"`sed -n '$TARGET' f`\" > out", []),
+        ('echo "$(rm -rf "/srv/$TARGET")"', ["TARGET"]),
+        ('echo "`rm -rf /srv/$TARGET`"', ["TARGET"]),
+        ("echo \"it's\"; rm -rf /srv/$TARGET # it's", ["TARGET"]),
+        ("# don't\nrm -rf /srv/$TARGET # it's", ["TARGET"]),
+        ("rm -rf /srv/old # not $TARGET", []),
+        ("cat > s <<'E'\nrm $A\nE\nrm -rf /srv/$TARGET", ["TARGET"]),
+        ("cat > s <<E\nit's $A \\$B\nE\nrm -rf /srv/$TARGET", ["A", "TARGET"]),
+        # `.` is a command only where one can start; as an argument it is this folder
+        ("cp -r . /srv/$TARGET", ["TARGET"]),
+        ("find . -name x; rm -rf /srv/$TARGET", ["TARGET"]),
+        (". ./env; rm -rf /srv/$TARGET", []),
+        ("if true; then . ./env; fi; rm -rf /srv/$TARGET", []),
+        ("command . ./env; rm -rf /srv/$TARGET", []),
+        ("builtin source ./env; rm -rf /srv/$TARGET", []),
+        ("bash -c '. ./env; rm -rf /srv/$TARGET'", []),
+        ('grep -q x <<< "xyz"; rm -rf /srv/$TARGET', ["TARGET"]),
+        ("echo \"$(cat <<'E'\n$A\nE\n)\" > out", []),
+        ("rm -rf /srv/$TAR\\\nGET", ["TARGET"]),
     ],
 )
 def test_a_variable_nothing_sets_is_named(
@@ -625,3 +669,12 @@ def test_a_step_that_may_change_files_is_still_sent_back_for_touches(run: str) -
 
     assert "declares no `touches`" in complaint
     assert "do not make up what it would show" in complaint
+
+
+def test_a_folder_whose_name_holds_the_placeholder_word_is_still_checked() -> None:
+    """Only a whole `SUBST` stands for text torra cannot read."""
+    for path in ("/data/SUBSTITUTIONS.log", "/data/NOSUBST/x"):
+        warnings = _warn(_step(f"cat {path}"))
+        assert len(warnings) == 1 and path in warnings[0]
+    for path in ("/proc/SUBST/fd", "/data/x_SUBST", "/data/SUBST_old"):
+        assert _warn(_step(f"cat {path}")) == []

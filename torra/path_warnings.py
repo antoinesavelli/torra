@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable
 
 from .core import Step, TaskSpec
 from .gates import SafetyClassifier
+from .gates.nesting import expanded
 from .gates.safety import ResolvedCommand
 
 __all__ = ["missing_path_warnings", "named_paths", "placeholder_tokens", "unset_name_warnings"]
@@ -60,7 +61,7 @@ _CREATES_LAST = frozenset({"cp", "mv", "ln", "install", "rsync"})
 _REDIRECT = re.compile(r"(?<![<&\d])>{1,2}\s*([^\s;|&<>()]+)")
 #: Built at run time: a variable, a glob, brace expansion, or `SUBST`, the placeholder
 #: SafetyClassifier.resolve leaves where a `$(...)` or backtick substitution was.
-_UNKNOWABLE = re.compile(r"[$`*?\[\]{}\n]|SUBST")
+_UNKNOWABLE = re.compile(r"[$`*?\[\]{}\n]|(?<![A-Z])SUBST(?![A-Z])")
 #: The two variables a step's shell is known to share with torra (steps run as the operator).
 #: Seen live 2026-10-12: gpt-oss:20b writes `"$HOME/Downloads/..."`, which used to be skipped.
 _KNOWN_VARIABLE = re.compile(r"\$(?:\{(HOME|USER)\}|(HOME|USER)\b)")
@@ -78,9 +79,13 @@ _ALWAYS_SET = frozenset(
     " SHELL SHLVL SRANDOM UID _".split()
 )
 #: Commands that may set any name.
-_SETS_ANYTHING = re.compile(r"(?:^|[\s;&|(])(?:source|\.|eval)\s")
-#: Escaped or single-quoted text, a quoted heredoc and all after it; group 1 is double-quoted text.
-_LITERAL = re.compile(r"""\\.|'[^']*'|<<-?\s*['"\\].*|("(?:\\.|[^"\\])*")""", re.DOTALL)
+_SETS_ANYTHING = frozenset({"source", ".", "eval"})
+#: What gives NAME a value. The bare word does not: `mv /a/$X /b/X`, `export X`.
+_GIVES_A_VALUE = (
+    r"(?<![\w$/.{-])NAME(?:\[[^\]]*\])?\+?=|\$\{NAME:?=|(?<!\$)\{NAME\}[<>]"
+    r"|\b(?:for|select)\s+NAME\b|\bprintf\s+-v\s*NAME\b|(?<!\$)\(\([^)]*\bNAME\b"
+    r"|\b(?:read|mapfile|readarray|getopts)\s(?:[^;|&\n]*\s)?NAME(?![\w/.=-])"
+)
 
 
 def _expand_known(value: str) -> str:
@@ -123,23 +128,18 @@ def _split(rc: ResolvedCommand) -> tuple[list[str], list[str]]:
     return [p for p in paths if p != last], [last]
 
 
-def _expanded_text(command: str) -> str:
-    """The parts of a command line bash expands."""
-    return _LITERAL.sub(lambda m: re.sub(r"\\.", "", m.group(1) or "", flags=re.DOTALL), command)
-
-
 def _unset_names(command: str) -> list[str]:
-    """Variables a command uses that neither it nor the environment sets, once each. A name that
-    also appears without its `$` counts as set (`X=1`, `for X in`, `read X`)."""
-    if _SETS_ANYTHING.search(command):
-        return []
-    names = dict.fromkeys(a or b for a, b in _VARIABLE.findall(_expanded_text(command)))
+    """Variables a command uses that neither it nor the environment sets, once each."""
+    for rc in SafetyClassifier().resolve(command):
+        if _SETS_ANYTHING & set(rc.argv[: 2 if rc.program in ("command", "builtin") else 1]):
+            return []
+    names = dict.fromkeys(a or b for a, b in _VARIABLE.findall(expanded(command)))
     return [
         name
         for name in names
         if name not in _ALWAYS_SET
         and name not in os.environ
-        and not re.search(rf"(?<![\w${{]){name}\b", command)
+        and not re.search(_GIVES_A_VALUE.replace("NAME", name), command)
     ]
 
 
@@ -217,13 +217,20 @@ def named_paths(command: str, extra: Iterable[str] = ()) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def _slots(token: str) -> list[str]:
+    """The slots in one argument. In prose or markup (`-m 'Fix <title> tag'`, `<b>x</b>`) only a whole
+    part of a path is one."""
+    parts = token.split("/") if re.search(r"\s|</", token) else None
+    return [s for s in _PLACEHOLDER.findall(token) if parts is None or s in parts]
+
+
 def placeholder_tokens(command: str) -> list[str]:
     """Template slots (`<found-path>`, `<PID>`, `$(GAME_DIR)`) left in a command, once each. Text-only
     programs are skipped, so `grep '<html>'` and `echo '... <found-path>'` are not slots."""
-    found = _MADE_UP_COMMAND.findall(_expanded_text(command))
+    found = _MADE_UP_COMMAND.findall(expanded(command))
     for rc in SafetyClassifier().resolve(command):
         if rc.program not in _NOT_LOCAL:
-            found += [slot for token in rc.argv for slot in _PLACEHOLDER.findall(token)]
+            found += [slot for token in rc.argv for slot in _slots(token)]
             # Bash, and so argv, reads `/home/<user>/x` as two redirects: `<user` and `>/x`.
             found += [s for s in _PLACEHOLDER.findall(rc.source) if s[:-1] in rc.argv]
     return list(dict.fromkeys(found))

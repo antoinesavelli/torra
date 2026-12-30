@@ -85,6 +85,9 @@ def pipefail_wrapped(command: str) -> str:
     )
 
 
+_EXTGLOB_LINE = re.compile(r"^[^#\n]*\bshopt\s+-s\b[^#\n]*\bextglob\b.*\n", re.M)
+
+
 def shell_syntax_error(command: str, timeout: float = 5.0) -> str | None:
     """Why bash cannot parse `command`, in bash's own words, or None when it can.
 
@@ -95,9 +98,11 @@ def shell_syntax_error(command: str, timeout: float = 5.0) -> str | None:
     """
     import subprocess
 
+    # `bash -n` runs nothing, so it does not see an earlier line turn these patterns on.
+    options = ["-O", "extglob"] if _EXTGLOB_LINE.search(command) else []
     try:
         done = subprocess.run(
-            ["/bin/bash", "-n", "-c", command],
+            ["/bin/bash", *options, "-n", "-c", command],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -108,6 +113,8 @@ def shell_syntax_error(command: str, timeout: float = 5.0) -> str | None:
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
+    except ValueError as exc:  # a NUL or half a character: no program can be given this text
+        return str(exc)
     lines = done.stderr.strip().splitlines()
     if done.returncode == 0 or not lines:
         return None

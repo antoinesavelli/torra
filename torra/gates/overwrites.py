@@ -5,8 +5,8 @@ year of work. This looks at the disk, for the writers torra otherwise runs witho
 sizes (in an archive too), never contents. An edit in place (`sed -i`, `patch`) and an append are not replacements.
 
 Depends on: torra.gates.safety_types (ResolvedCommand, RiskLevel, Verdict), torra.gates.archive_names (what
-an archive would write), torra.gates.known_programs
-(where a writer writes), torra.gates.program_checks, .program_options and .options (option parsing).
+an archive would write), torra.gates.known_programs (where a writer writes), torra.gates.git_specs (the
+subcommand), torra.gates.program_checks, .program_options and .options (option parsing).
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from functools import partial
 from itertools import islice, pairwise
 
 from .archive_names import may_replace
+from .git_specs import _subcommand_at
 from .known_programs import (
     _clustered_target,
     _destinations,
@@ -52,21 +53,26 @@ _UNZIP_PLAIN = re.compile(r"-[oq]+")
 _TAR_KEEPS = {"-k", "--keep-old-files", "--skip-old-files", "-O", "--to-stdout"}
 #: `zip` options that take the next word, or may: one of those words can name a file it writes.
 _ZIP_VALUE = re.compile(
-    r"-[a-zA-Z0-9]*[btnPsOf]|--(temp|from|before|suff|pass|split|out|logfile-p)[a-z-]*"
+    r"-[a-zA-Z0-9]*(?:[btnPsOfZ]|TT|UN)"
+    r"|--(temp|from|before|suff|pass|split|out|logfile-p|compressi|unz|unic|dot-s)[a-z-]*"
 )
 _ZIP_OUTPUT = re.compile(r"-(?!-)[a-zA-Z0-9]*?O(.+)|--o[a-z-]*=(.+)", re.S)
+#: With one of these for sure, the archive named first is only read.
+_ZIP_ELSEWHERE = re.compile(r"-O.*|--o[a-z-]*(=.*)?", re.S)
+_ZIP_LIST = re.compile(r"-(?!-)[a-zA-Z0-9]*[xi]|--(?:ex|in)[a-z-]*")
 #: `zip` options that only choose what is added and how: with any other the archive's names are not compared.
 _ZIP_ADDS = re.compile(r"-[rqujvmyoDX0-9]+")
 _PATCH_OUTPUT = re.compile(r"-(?!-)[a-zA-Z0-9]*?[or](.*)|--(?:o|rej)[a-z-]*=?(.*)", re.S)
-_PATCH_FOLDER = re.compile(r"-(?!-)[a-zA-Z0-9]*?d(.*)|--d[a-z]*=?(.*)", re.S)
+#: No letter before the `d` takes a value: `-ichanged.diff` names no folder.
+_PATCH_FOLDER = re.compile(r"-(?!-)[^BdDFgiopPrVYz]*d(.*)|--di[a-z]*=?(.*)", re.S)
 _SUFFIX_OPTION = re.compile(r"-(?!-)[a-zA-Z0-9]*?S(.*)|--s[a-z]*=?(.*)", re.S)
 #: Options `tar` and `unzip` also take from the environment.
 _UNPACK_SETTINGS = {"TAR_OPTIONS", "UNZIP", "UNZIPOPT"}
 _BATCH = re.compile(r"--(?:only-)?write-batch(?:=(.*))?()", re.S)
 _TAR_FOLDER = re.compile(r"-(?!-)[a-zA-Z]*C.*|--d.*", re.S)
 #: What decompressing takes off a name, and the names it turns into `.tar`.
-_PACKED = re.compile(r"[.-](gz|z|Z|bz2?|xz|lzma)$")
-_PACKED_TAR = re.compile(r"\.t(gz|az|bz2?|xz|lz)$")
+_PACKED = re.compile(r"(?:[.-](?:gz|z|bz2?|xz|lzma)|_z)$", re.I)
+_PACKED_TAR = re.compile(r"\.t(gz|az|bz2?|xz|lz)$", re.I)
 #: How many files of a folder copied over another are compared before torra stops and asks.
 _MOST_FILES = 5000
 
@@ -111,7 +117,8 @@ def _unseen(rc: ResolvedCommand) -> str | None:
     """Why a command needs a tick for what the line itself does not show."""
     if _from_xargs(rc) and rc.program in _COPIERS | {"tee", "split", "uniq"}:
         return f"{rc.program} takes names from xargs, and may replace a file"
-    if rc.program == "zip" and _zip_archives(rc.argv)[:1] == ["-"] and "m" in _letters(rc.argv):
+    moves = "m" in _letters(rc.argv) or any(a.startswith("--mov") for a in rc.argv)
+    if rc.program == "zip" and _zip_archives(rc.argv)[:1] == ["-"] and moves:
         return "zip -m deletes the files it packs, and here it writes no archive file"
     return None
 
@@ -223,7 +230,7 @@ def _compressed(program: str, argv: Sequence[str]) -> list[str]:
     names, ends = _operands(argv), [_SUFFIX[program], *_values(_SUFFIX_OPTION, argv)]
     found = [name + end for name in names for end in ends]
     found += [n.removesuffix(end) for n in names for end in ends if n.endswith(end)]
-    found += [_PACKED_TAR.sub(".tar", _PACKED.sub("", n)) for n in names if _packed(n)]
+    found += [plain for n in names if (plain := _unpacked_name(n)) != n]
     folders = "r" in _letters(argv) or "--recursive" in argv
     return found + [f"{name}/*" for name in names if folders]
 
@@ -254,14 +261,15 @@ def _split(rc: ResolvedCommand, folder: str) -> Iterator[str]:
         yield from (os.path.join(top, name) for name in names if part.fullmatch(name))
 
 
-def _packed(name: str) -> bool:
-    return bool(_PACKED.search(name) or _PACKED_TAR.search(name))
+def _unpacked_name(name: str) -> str:
+    """The name without its packed ending: only the last one goes (`a.tgz.gz` holds `a.tgz`)."""
+    return _PACKED.sub("", name) if _PACKED.search(name) else _PACKED_TAR.sub(".tar", name)
 
 
 def _copied(rc: ResolvedCommand, folder: str) -> Iterator[str]:
-    """Where a copy or a move lands, and the file `rsync --write-batch` names."""
+    """Where a copy or a move lands, and the file `rsync --write-batch` names and its script."""
     if rc.program == "rsync":
-        yield from _values(_BATCH, rc.argv)
+        yield from (name + end for name in _values(_BATCH, rc.argv) for end in ("", ".sh"))
     if not _keeps_the_old(rc.program, rc.argv):
         yield from _landings(rc, folder)
 
@@ -269,12 +277,17 @@ def _copied(rc: ResolvedCommand, folder: str) -> Iterator[str]:
 def _checked_out(rc: ResolvedCommand, folder: str) -> list[str]:
     """What `git checkout NAME` puts back as last committed, when `NAME` is a file or a folder and not
     a branch: edits to it are gone."""
-    words = list(rc.argv)
-    if "checkout" not in words or "-b" in words:
+    words = [*rc.argv, "checkout"]
+    at = _subcommand_at(rc.argv)
+    if at is None:  # an option before it that torra does not know
+        at = words.index("checkout")
+    given = words[at + 1 : -1]
+    end = given.index("--") if "--" in given else len(given)
+    if words[at] != "checkout" or "-b" in given[:end]:
         return []
-    at = words.index("checkout")
     top = os.path.join("", *_flag_destinations(words[:at]))
-    names = [os.path.join(top, word) for word in words[at + 1 :] if not word.startswith("-")]
+    plain = [word for word in given[:end] if not word.startswith("-")]
+    names = [os.path.join(top, word) for word in plain + given[end + 1 :]]
     # `:/` and its like are git's own way to name paths, and a folder's files are not listed.
     many = [n for n in names if ":" in n or os.path.isdir(os.path.join(folder, n))]
     return names + [f"{name}/*" for name in many]
@@ -288,19 +301,26 @@ def _zipped(rc: ResolvedCommand, folder: str) -> list[str]:
 
 def _only_adds(rc: ResolvedCommand, archive: str, folder: str) -> bool:
     options = [word for word in rc.argv[1:] if re.match("-.", word)]
-    if _from_xargs(rc) or not all(map(_ZIP_ADDS.fullmatch, options)):
-        return False
-    try:
-        with zipfile.ZipFile(archive) as opened:
-            held = opened.namelist()
-    except (OSError, ValueError, zipfile.BadZipFile):
+    names = [word for word in rc.argv[1:] if word not in options][1:]
+    held = _names_in(archive)
+    # With no names given, `zip -u` takes those the archive holds.
+    if held is None or not names or _from_xargs(rc) or not all(map(_ZIP_ADDS.fullmatch, options)):
         return False
     flat = "j" in _letters(rc.argv)
-    names = [word for word in rc.argv[1:] if word not in options][1:]
     stored = [_stored(one, folder, flat) for name in names for one in _matches(name, folder)]
     return not any(
-        name is None or old == name or old.startswith(f"{name}/") for name in stored for old in held
+        name is None or f"{old}/".startswith(f"{name}/") for name in stored for old in held
     )
+
+
+def _names_in(archive: str) -> list[str] | None:
+    if not os.path.isfile(archive):  # opening a pipe would wait for a writer
+        return None
+    try:
+        with zipfile.ZipFile(archive) as opened:
+            return opened.namelist()
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return None
 
 
 def _matches(word: str, folder: str) -> list[str]:
@@ -320,26 +340,38 @@ def _stored(name: str, folder: str, flat: bool) -> str | None:
 def _zip_archives(argv: Sequence[str]) -> list[str]:
     """The archive `zip` writes: it replaces the entries of the same name in one that exists."""
     values = [word for before, word in pairwise(argv) if _ZIP_VALUE.fullmatch(before)]
-    plain = [w for w in argv[1:] if not re.match("-.", w) and w not in values]
-    names = [*values, *plain[:1], *filter(None, _attached(_ZIP_OUTPUT, argv))]
+    plain = [w for w in _not_listed(argv[1:]) if w not in values]
+    into = [] if any(map(_ZIP_ELSEWHERE.fullmatch, argv)) else plain[:1]
+    names = [*values, *into, *filter(None, _attached(_ZIP_OUTPUT, argv))]
     return [n if "." in os.path.basename(n) or n == "-" else f"{n}.zip" for n in names]
 
 
+def _not_listed(words: Sequence[str]) -> Iterator[str]:
+    """The words that are no option and not in the list after `-x` or `-i`, which ends at the next one."""
+    listed = False
+    for word in words:
+        if word == "@" or re.match("-.", word):
+            listed = _ZIP_LIST.fullmatch(word) is not None
+        elif not listed:
+            yield word
+
+
 def _patch_outputs(argv: Sequence[str]) -> list[str]:
-    """The files `patch -o` and `-r` name, from the folder of `-d` too."""
-    named = _values(_PATCH_OUTPUT, argv)
-    return named + [os.path.join(top, n) for top in _values(_PATCH_FOLDER, argv) for n in named]
+    """The files `patch -o` and `-r` name, in the folder of `-d`."""
+    top = os.path.join("", *_values(_PATCH_FOLDER, argv))
+    return [os.path.join(top, name) for name in _values(_PATCH_OUTPUT, argv)]
 
 
 def _values(option: re.Pattern[str], argv: Sequence[str]) -> list[str]:
     """The value of an option in any spelling: `-o FILE`, `-oFILE`, `--output=FILE`."""
-    after = [word for before, word in pairwise(argv) if option.fullmatch(before)]
-    return after + [value for value in _attached(option, argv) if value]
+    values = zip(_attached(option, argv), [*argv[2:], ""], strict=True)
+    return [glued or after for glued, after in values if glued is not None and (glued or after)]
 
 
-def _attached(option: re.Pattern[str], argv: Sequence[str]) -> list[str]:
+def _attached(option: re.Pattern[str], argv: Sequence[str]) -> list[str | None]:
+    """For each word, the value glued to the option it is ("" for none), or None if it is not one."""
     found = map(option.fullmatch, argv[1:])
-    return [m[1] or m[2] for m in found if m]
+    return [(m[1] or m[2] or "") if m else None for m in found]
 
 
 def _keeps_the_old(program: str, argv: Sequence[str]) -> bool:

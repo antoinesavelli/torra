@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import NamedTuple
 
-__all__ = ["Heredoc", "Span", "heredocs", "join_lines", "spans"]
+__all__ = ["Heredoc", "Span", "expanded", "heredocs", "join_lines", "spans"]
 
 _OPENS = ("$(", "<(", ">(")
 #: Constructs whose text is shell code: a `#` can open a comment and a quote is a quote.
@@ -42,6 +42,15 @@ class Heredoc(NamedTuple):
     resume: int
 
 
+class _Part(NamedTuple):
+    """`text[start:end]`, which this text's own expansion skips: it reads as `inner`, itself still to be read."""
+
+    start: int
+    end: int
+    inner: str = " "
+    literal: bool = True
+
+
 class _Reader:
     """Reads a shell text once, left to right, keeping the stack of what is open."""
 
@@ -53,6 +62,7 @@ class _Reader:
         self.spans: list[Span] = []
         self.joins: list[int] = []  # where a backslash-newline that bash removes starts
         self.heredocs: list[Heredoc] = []
+        self.parts: list[_Part] = []
         self.waiting: list[
             tuple[int, re.Match[str]]
         ] = []  # `<<` read, body not yet: (context, operator)
@@ -66,6 +76,7 @@ class _Reader:
         kind, ch = self.stack[-1][0], self.text[at]
         if kind == "#":
             if ch != "\n":
+                self.parts.append(_Part(at, at + 1))
                 return 1
             self.stack.pop()
             kind = self.stack[-1][0]
@@ -88,11 +99,16 @@ class _Reader:
         if kind in ("'", "$'"):
             if ch == "'":
                 self.stack.pop()
-            return 2 if ch == "\\" and kind == "$'" else 1
-        if self.text[at + 1 : at + 2] == "\n":
+                return 1
+            took = 2 if ch == "\\" and kind == "$'" else 1
+            self.parts.append(_Part(at, at + took))
+            return took
+        joins = self.text[at + 1 : at + 2] == "\n"
+        if joins:
             self.joins.append(at)  # leaves `word_start` as it was
         else:
             self.word_start = False
+        self.parts.append(_Part(at, at + 2, "" if joins else " "))
         return 2
 
     def _context(self) -> int:
@@ -122,8 +138,11 @@ class _Reader:
             end = line.search(self.text, at)
             if end is None:
                 continue  # read as commands, the strict way
+            quoted = word != found[2]
+            self.parts.append(
+                _Part(at, end.start(), " " if quoted else self.text[at : end.start()])
+            )
             if owner == 0:
-                quoted = word != found[2]
                 place = (at, end.start(), end.end())
                 self.heredocs.append(Heredoc(found.start(), found.end(), word, quoted, *place))
             at = end.end()
@@ -138,7 +157,9 @@ class _Reader:
         if end is None:
             return 0
         escapes = r'\\([\\`$"])' if self._quoted() else r"\\([\\`$])"
-        self._found(at, end.end(), re.sub(escapes, r"\1", self.text[at + 1 : end.end() - 1]))
+        inner = re.sub(escapes, r"\1", self.text[at + 1 : end.end() - 1])
+        self._found(at, end.end(), inner)
+        self.parts.append(_Part(at, end.end(), f" {inner} ", literal=False))
         return end.end() - at
 
     def _open(self, at: int, kind: str) -> int:
@@ -181,6 +202,17 @@ def spans(text: str, literal: bool = False) -> list[Span]:
 def heredocs(text: str) -> list[Heredoc]:
     """The heredocs of `text` itself, in order; one inside a substitution belongs to that one's text."""
     return _Reader(text, False).heredocs
+
+
+def expanded(text: str, literal: bool = False) -> str:
+    """The text bash expands, in every substitution too: a space stands for what is single-quoted, escaped,
+    in a comment or in the body of a quoted heredoc."""
+    out, at = [], 0
+    for part in _Reader(text, literal).parts:
+        inner = expanded(part.inner, part.literal) if part.inner.strip() else part.inner
+        out += [text[at : part.start], inner]
+        at = part.end
+    return "".join([*out, text[at:]])
 
 
 def join_lines(text: str) -> str:
