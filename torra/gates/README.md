@@ -37,6 +37,7 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 | `service_state.py` | Reading and restoring systemd unit state for a step's undo: which units a `systemctl` step names, a unit's scope, active and enabled state, and the verbs that put both back (`docs/INVARIANTS.md` §2.63) |
 | `undo.py` | ROLLBACK_ON_FAIL, half one: `UndoGenerator` derives undo actions from what a step declares -- also `capture_remote_file`, the same real snapshot/restore bar over an optional executor SSH runner, for `remote_push` steps (`docs/INVARIANTS.md` §2.53) |
 | `undo_types.py` | `SnapshotKind`, `Snapshot` and `UndoAction`; `undo.py` re-exports them |
+| `undo_paths.py` | Where a path a step declares really is (`~`, the step's `cwd`), and putting a file or link back there and nowhere else |
 | `undo_shadow.py` | `ShadowStore`: the shadow directory a generator snapshots into, reaping dead runs' leftovers, file hashing |
 | `undo_remote.py` | `RemoteCapture`: `capture_remote_file`, the snapshot and restore of a file on the executor |
 | `rollback.py` | ROLLBACK_ON_FAIL, half two: `VerifiedRollback` proves each undo actually worked |

@@ -33,12 +33,13 @@ from .core import (
     ModelBackend,
     OllamaClient,
     OllamaError,
+    Step,
     TaskSpec,
     build_ssh_runner,
     resolve_executor_config,
     resolve_resume,
 )
-from .core.remote_edit import escalate_remote_push, settle_remote_pull
+from .core.remote_edit import escalate_remote_push, pull_as_command, settle_remote_pull
 from .core.resume import command_digest, interrupted_reason
 from .dependency_warnings import dependency_warnings as _dependency_warnings
 from .gates import (
@@ -49,6 +50,7 @@ from .gates import (
     StateVerifier,
     UndoAction,
     UndoGenerator,
+    Verdict,
     VerifiedRollback,
 )
 from .gates.overwrites import ask_before_replacing
@@ -261,7 +263,7 @@ class Torra(StepRunner):
                 if step.kind not in ("remote_pull", "remote_push"):
                     ask_before_replacing(verdict, step.cwd)
             escalate_remote_push(verdict, step.kind)
-            settle_remote_pull(verdict, step, self.safety.protects)
+            self._judge_pull(verdict, step, plan.typed)
             undos = self.undo.for_step(step)
             plan.steps.append(StepPlan(step=step, verdict=verdict, undos=undos))
             self.decisions.log(
@@ -310,6 +312,14 @@ class Torra(StepRunner):
             {"tracked_paths": tracked},
         )
         return plan
+
+    def _judge_pull(self, verdict: Verdict, step: Step, typed: str | None) -> None:
+        """Rate a `remote_pull` as the plain command it amounts to; any other step is left alone."""
+        if step.kind == "remote_pull":
+            plain = self.safety.classify(pull_as_command(step))
+            if typed is not None:
+                ask_before_replacing(plain)
+            settle_remote_pull(verdict, step, self.safety.protects, plain)
 
     def _resume_path(self, task_id: str) -> Path:
         """Where `execute()` keeps this task's resume point."""

@@ -4,7 +4,7 @@ lives in `rollback.py` -- split out once this file crossed the 500 functional
 LOC modularity cap; see docs/agents/DEFENSIVE_CODING_STANDARDS.md §1.2.
 
 Depends on: torra.gates.undo_types (the value types, re-exported here), torra.gates.undo_shadow
-(the shadow directory), torra.gates.undo_remote (snapshots over the executor runner),
+(the shadow directory), torra.gates.undo_paths (links and folders), torra.gates.undo_remote (snapshots over the executor runner),
 torra.gates.service_state.
 """
 
@@ -15,7 +15,7 @@ import re
 import shutil
 import stat
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,15 @@ from .service_state import (
     service_units,
     systemctl_query,
     systemctl_scope,
+)
+from .undo_paths import (
+    behind,
+    clear_for_file,
+    delete_new,
+    link_text,
+    place_known,
+    placed,
+    put_link_back,
 )
 from .undo_remote import RemoteCapture
 from .undo_types import Snapshot, SnapshotKind, UndoAction
@@ -222,6 +231,8 @@ class UndoGenerator(RemoteCapture):
             return None
         try:
             absent = not target.exists()
+            link = link_text(target)
+            spot, real = behind(target)
         except OSError as exc:
             # An unsearchable parent (touches under /root as a user) raises; it is unknown, not absent.
             self.skipped.append(f"{target}: cannot check it exists {exc!r}; no undo generated")
@@ -231,15 +242,17 @@ class UndoGenerator(RemoteCapture):
             self.snapshots.append(snap)
 
             def undo_absent() -> None:
-                """Delete whatever the step created."""
-                if target.exists():
-                    target.unlink()
+                """Delete whatever the step created, and put a link to nothing back."""
+                delete_new(real)
+                if link is not None:
+                    put_link_back(spot, link)
 
+            was = "did not exist" if link is None else "was a link to nothing"
             return UndoAction(
-                f"delete {target} (it did not exist before)",
+                f"delete {target} (it {was} before)",
                 undo_absent,
                 True,
-                lambda: not target.exists(),
+                lambda: not target.exists() and link_text(target) == link,
                 True,
                 snap,
                 step_id,
@@ -286,16 +299,20 @@ class UndoGenerator(RemoteCapture):
         self.snapshots.append(snap)
 
         def undo_restore() -> None:
-            """Copy the shadowed bytes back and restore the original mode."""
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(shadow, target)
-            os.chmod(target, mode & 0o7777)
+            """Put a link back, then the shadowed bytes and mode of the file it led to."""
+            if link is not None:
+                put_link_back(spot, link)
+            clear_for_file(real)
+            if self.digest(real) != dig:
+                shutil.copy2(shadow, real)
+            if stat.S_IMODE(real.stat().st_mode) != stat.S_IMODE(mode):
+                os.chmod(real, stat.S_IMODE(mode))
 
         return UndoAction(
             f"restore {target} from snapshot ({how})",
             undo_restore,
             True,
-            lambda: self.digest(target) == dig,
+            lambda: link_text(target) == link and self.digest(target) == dig,
             True,
             snap,
             step_id,
@@ -401,11 +418,24 @@ class UndoGenerator(RemoteCapture):
             step_id,
         )
 
+    def _known(self, paths: Sequence[str], command: str) -> Iterator[str]:
+        """The paths whose place is known. Undoing a file elsewhere would check that one, and
+        report "undone"."""
+        for path in paths:
+            if place_known(path, command):
+                yield path
+            else:
+                self.skipped.append(
+                    f"{path} is relative, the step changes folder; no undo generated"
+                )
+
     def for_step(self, step: Any) -> list[UndoAction]:
         """Every undo derivable from one step, in push order."""
         actions: list[UndoAction] = []
         step_id = getattr(step, "step_id", "")
-        for path in getattr(step, "touches", []) or []:
+        command = getattr(step, "command", "") or ""
+        cwd = getattr(step, "cwd", None)
+        for path in self._known(getattr(step, "touches", []) or [], command):
             action = self.capture_file(path, step_id)
             if action:
                 actions.append(action)
@@ -421,7 +451,6 @@ class UndoGenerator(RemoteCapture):
             if remote_action:
                 actions.append(remote_action)
 
-        command = getattr(step, "command", "") or ""
         for unit in service_units(command):
             actions.append(self.capture_service(unit, step_id))
         for verb, packages in PACKAGE_PATTERN.findall(command):
@@ -432,8 +461,8 @@ class UndoGenerator(RemoteCapture):
                     f"'{verb} {packages.strip()}' removes packages and cannot be "
                     "auto-inverted; declare a rollback entry"
                 )
-        for path in MKDIR_PATTERN.findall(command):
-            action = self.capture_mkdir(path, step_id)
+        for path in self._known(MKDIR_PATTERN.findall(command), command):
+            action = self.capture_mkdir(placed(path, cwd, command), step_id)
             if action:
                 actions.append(action)
         return actions
@@ -453,7 +482,7 @@ class UndoGenerator(RemoteCapture):
                 and all(str(Path(t)) in snapped for t in touches)
                 or service_units(command)
                 or PACKAGE_PATTERN.search(command)
-                or MKDIR_PATTERN.search(command)
+                or any(place_known(p, command) for p in MKDIR_PATTERN.findall(command))
             )
             (covered if derivable else uncovered).append(getattr(step, "step_id", "?"))
         return {

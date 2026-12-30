@@ -5,7 +5,8 @@ Depends on: PyYAML (lazily imported in `TaskSpec.load`/`to_yaml`), stdlib `subpr
 for the `shell_output_sink` thread-local), `.remote_edit` (lazily imported inside
 `_validate_step`/`to_steps`'s `build()` to avoid a real cycle -- `remote_edit.py` imports
 `TorraError`/`TaskSpecError` from this module at its own top level, see docs/INVARIANTS.md §2.53),
-`torra.telemetry.records` (`redact_secrets`, to refuse an id that holds a secret).
+`torra.telemetry.records` (`redact_secrets`, to refuse an id that holds a secret),
+`torra.gates.undo_paths` (`placed`; torra.gates imports nothing from torra.core).
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from torra.gates.undo_paths import placed
 from torra.telemetry.records import redact_secrets
 
 from .process import run_in_group
@@ -365,11 +367,14 @@ class TaskSpec:
             kind = str(raw.get("kind") or "shell")
             cwd = raw.get("cwd")
             timeout = raw.get("timeout")
-            touches = [str(t) for t in (raw.get("touches") or [])]
-            reads = [str(r) for r in (raw.get("reads") or [])]
             remote_path = raw.get("remote_path")
+            remote = kind in ("remote_pull", "remote_push")
+            line = "" if remote else str(raw["run"])
+            touches = [placed(str(t), cwd, line) for t in (raw.get("touches") or [])]
+            reads = [str(r) for r in (raw.get("reads") or [])]
 
-            if kind in ("remote_pull", "remote_push"):
+            if remote:
+                reads = [placed(r, cwd, line) for r in reads]
                 # Lazy: .remote_edit imports from this module at its own
                 # top level, so importing it back here at module load time
                 # would cycle -- deferred until build() actually runs,
@@ -389,7 +394,7 @@ class TaskSpec:
                         str(remote_path), reads, executor_runner, dry_run, command
                     )
             else:
-                command = str(raw["run"])
+                command = line
 
                 def action() -> str:
                     """Run this step's command, or describe it under dry run."""

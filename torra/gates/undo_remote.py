@@ -49,7 +49,9 @@ class RemoteCapture(ShadowStore):
 
         import shlex
 
-        exists_probe = f"test -e {shlex.quote(remote_path)} && echo yes || echo no"
+        quoted = shlex.quote(remote_path)
+        # a link to nothing is there too: its undo must not delete it
+        exists_probe = f"test -e {quoted} || test -L {quoted} && echo yes || echo no"
         try:
             exists = runner(exists_probe, None, 15.0).strip() == "yes"
         except Exception as exc:

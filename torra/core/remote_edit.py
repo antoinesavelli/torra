@@ -18,6 +18,7 @@ the other direction, confirmed in torra/gates/router.py's own docstring).
 from __future__ import annotations
 
 import os
+import shlex
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,7 @@ __all__ = [
     "build_remote_pull_action",
     "build_remote_push_action",
     "escalate_remote_push",
+    "pull_as_command",
     "settle_remote_pull",
     "validate_remote_step_fields",
 ]
@@ -81,7 +83,6 @@ def build_remote_pull_action(
                 "remote_pull step needs an executor configured (TORRA_EXECUTOR_HOST unset)"
             )
         import base64
-        import shlex
 
         content = base64.b64decode(
             executor_runner(f"base64 -w0 -- {shlex.quote(remote_path)}", None, 30.0), validate=True
@@ -120,7 +121,6 @@ def build_remote_push_action(
                 "remote_push step needs an executor configured (TORRA_EXECUTOR_HOST unset)"
             )
         import base64
-        import shlex
 
         encoded = base64.b64encode(Path(local_path).read_bytes()).decode("ascii")
         executor_runner(
@@ -153,11 +153,20 @@ def escalate_remote_push(verdict: Any, kind: str) -> None:
     ]
 
 
-def settle_remote_pull(verdict: Any, step: Any, protected: Callable[[str], bool]) -> None:
+def pull_as_command(step: Any) -> str:
+    """The plain command a `remote_pull` step amounts to, so the same rules judge both. Not `cp`,
+    which asks about a system path it only reads, and here that path is the other machine's."""
+    return f"cat -- {shlex.quote(str(step.remote_path))} > {shlex.quote(step.touches[0])}"
+
+
+def settle_remote_pull(
+    verdict: Any, step: Any, protected: Callable[[str], bool], plain: Any = None
+) -> None:
     """Give a `remote_pull` step a verdict from what it does, which is write its local file.
 
     Its descriptive text names no real program, so the classifier can only call it unknown. The
-    destination is the step's first declared `touches` path (`build_remote_pull_action`)."""
+    destination is the step's first declared `touches` path (`build_remote_pull_action`). `plain` is the verdict
+    on `pull_as_command`: a pull asks whenever that would (a key, a file it replaces)."""
     if step.kind != "remote_pull":
         return
     local = step.touches[0] if step.touches else ""
@@ -166,3 +175,6 @@ def settle_remote_pull(verdict: Any, step: Any, protected: Callable[[str], bool]
         RiskLevel.DANGEROUS if protected(real) or protected(local) else RiskLevel.CAUTION
     )
     verdict.reasons[:] = [f"writes {local or 'a local file'} with the executor's copy"]
+    if plain is not None and plain.needs_confirmation:
+        verdict.level = plain.level
+        verdict.reasons.insert(0, plain.reasons[0])

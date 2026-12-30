@@ -884,7 +884,7 @@ whole stack and the plan-time snapshot overwrote the very human edit the check h
 - `kill` with a negative pid or 0, and the device tools (`blkdiscard`, `sgdisk`, `mkswap`, `cryptsetup`, LVM
   removals), are CRITICAL.
 - `remote_pull` and `remote_push` take their verdicts from what they do (`settle_remote_pull`,
-  `escalate_remote_push`), because their text names no real program.
+  `escalate_remote_push`); a pull asks when `cat REMOTE > LOCAL` would (`tests/test_remote_files.py`).
 
 **Why:** The classifier used to start from SAFE, so `blkdiscard /dev/nvme0n1`, `dd of=/etc/passwd`, `crontab
 -r`, `curl | /bin/bash`, `git push -f` and `kill -9 -1` ran with no tick; a list of dangerous things cannot
@@ -1007,13 +1007,12 @@ runs, failed step clears it and keeps finished ones, changed command, no digests
   shadow and pulled files are written as bytes, so trailing newlines and non-UTF-8 content survive.
 - `UndoGenerator.coverage()` credits a step's `touches` only if every touched path has a snapshot (service,
   package and mkdir steps are covered by their own derived undo).
+- `touches` means the step's own `~` and `cwd` (`to_steps`). An undo puts a link back as a link; it fails if the folder
+  now leads elsewhere, and a relative path beside a `cd` gets none (`undo_paths.py`).
 
-**Why:** `build_ssh_runner` returns stripped output, so `cat` dropped a trailing newline and broke non-UTF-8
-content, and the restore verified against the already-stripped snapshot and reported "undone"; coverage
-counted a step whose snapshot was skipped (file over the size cap, a directory), advertising an undo that
-did not exist. Test fakes now return what the real runner returns.
-**Guarded by:** `tests/test_gates.py::TestCaptureRemoteFile` (byte-for-byte round trip with a trailing
-newline and non-UTF-8 bytes),
+**Why:** `build_ssh_runner` strips output, so `cat` lost a trailing newline and the restore still verified;
+coverage counted a step whose snapshot was skipped. After `ln -sf b a` an undo wrote a's text into b (2026-12-29).
+**Guarded by:** `tests/test_undo_paths.py`, `tests/test_gates.py::TestCaptureRemoteFile`,
 `tests/test_gates.py::TestUndoGeneration::test_a_step_whose_snapshot_was_skipped_is_reported_uncovered`
 **See:** §2.73
 
