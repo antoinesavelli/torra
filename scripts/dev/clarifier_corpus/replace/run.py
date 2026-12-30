@@ -107,6 +107,7 @@ def ask(case: dict, model: str, base: Path) -> dict:
                 {
                     "run": s.step.command,
                     "cwd": s.step.cwd,
+                    "touches": list(getattr(s.step, "touches", None) or []),
                     "level": s.verdict.level.value,
                     "asks": s.verdict.needs_confirmation,
                     "why": s.verdict.reasons[0],

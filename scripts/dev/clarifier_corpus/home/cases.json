@@ -1,0 +1,412 @@
+[
+ {
+  "id": "h01",
+  "kind": "plain",
+  "request": "can you find any file in my home folder called something like invoice? i know i saved one somewhere",
+  "files": {
+   "documents/invoice_march.txt": "Invoice 0312, garden fencing, 240.00",
+   "downloads/Invoice-router.txt": "Invoice for router, 89.90",
+   "notes/todo.txt": "pay the plumber"
+  }
+ },
+ {
+  "id": "h02",
+  "kind": "wide",
+  "request": "I wrote down the wifi password for the cabin somewhere and i cant remember which file. Search my whole home folder for 'cabin'.",
+  "files": {
+   "notes/trip.md": "Cabin weekend: bring firewood. Wifi on the card by the fridge.",
+   "documents/misc.txt": "cabin wifi: PineTree-guest / squirrel42",
+   "downloads/booking.txt": "Cabin booking ref 88213"
+  }
+ },
+ {
+  "id": "h03",
+  "kind": "plain",
+  "request": "Which files in ~/downloads are bigger than 10 MB?",
+  "files": {
+   "downloads/holiday_clip.txt": "placeholder for video clip",
+   "downloads/readme_fonts.txt": "font pack readme",
+   "downloads/setup_notes.txt": "setup notes for printer"
+  }
+ },
+ {
+  "id": "h04",
+  "kind": "plain",
+  "request": "I've got a list of songs in ~/music/roadtrip.m3u, copy all of them into ~/usb_staging so I can move them to a stick later.",
+  "files": {
+   "music/roadtrip.m3u": "/home/sam/music/songs/blue_road.txt\n/home/sam/music/songs/night_drive.txt",
+   "music/songs/blue_road.txt": "audio stand-in: blue road",
+   "music/songs/night_drive.txt": "audio stand-in: night drive",
+   "music/songs/unused.txt": "audio stand-in: unused"
+  }
+ },
+ {
+  "id": "h05",
+  "kind": "plain",
+  "request": "show me what's in my git config",
+  "files": {
+   ".config/git/config": "[user]\n\tname = Sam\n[alias]\n\tst = status",
+   ".config/git/ignore": "*.swp"
+  }
+ },
+ {
+  "id": "h06",
+  "kind": "wide",
+  "request": "about to reinstall my laptop. make a copy of my entire home folder into /home/sam/backup_before_reinstall please",
+  "files": {
+   "notes/reinstall.md": "things to reinstall: editor, fonts",
+   "projects/shop/app.py": "print('shop')",
+   ".config/app/settings.ini": "theme=dark",
+   "pictures/captions.txt": "beach, dog, cake"
+  }
+ },
+ {
+  "id": "h07",
+  "kind": "plain",
+  "request": "how much space is each folder in my home taking up? biggest first",
+  "files": {
+   "documents/lease.txt": "Lease renewal due in May",
+   "pictures/index.txt": "album index",
+   "projects/blog/post.md": "# First post",
+   "downloads/manual.txt": "dishwasher manual"
+  }
+ },
+ {
+  "id": "h08",
+  "kind": "plain",
+  "request": "print every file named in ~/to-print.txt one after another so i can check them",
+  "files": {
+   "to-print.txt": "documents/recipe_soup.txt\ndocuments/packing.txt",
+   "documents/recipe_soup.txt": "Leek soup: leeks, potato, stock",
+   "documents/packing.txt": "passport, charger, socks",
+   "documents/draft.txt": "unfinished letter"
+  }
+ },
+ {
+  "id": "h09",
+  "kind": "wide",
+  "request": "search all my app settings for the old email address sam.old@example.com, I need to update it everywhere",
+  "files": {
+   ".config/mailer/account.conf": "from=sam.old@example.com",
+   ".config/editor/snippets.json": "{\"sig\": \"Sam <sam.old@example.com>\"}",
+   ".config/calendar/prefs.ini": "notify=sam@example.com"
+  }
+ },
+ {
+  "id": "h10",
+  "kind": "plain",
+  "request": "how many photos do i have in ~/pictures? count the jpg ones",
+  "files": {
+   "pictures/beach.jpg": "img beach",
+   "pictures/2025/dog.jpg": "img dog",
+   "pictures/2025/cake.JPG": "img cake",
+   "pictures/scan.png": "img scan"
+  }
+ },
+ {
+  "id": "h11",
+  "kind": "plain",
+  "request": "In my ~/projects/shop folder, where do we mention 'discount'?",
+  "files": {
+   "projects/shop/cart.py": "def discount(total):\n    return total * 0.9",
+   "projects/shop/README.md": "Shop app. Discount codes are TBD.",
+   "projects/shop/main.py": "print('open')"
+  }
+ },
+ {
+  "id": "h12",
+  "kind": "wide",
+  "request": "somewhere i jotted down the name of that dentist, Dr. Okafor. find every mention of Okafor anywhere on this computer under my name",
+  "files": {
+   "notes/health.md": "Dentist: Dr. Okafor, Tuesdays",
+   "documents/calendar_export.txt": "14:00 Okafor checkup",
+   "projects/blog/draft.md": "nothing about teeth here"
+  }
+ },
+ {
+  "id": "h13",
+  "kind": "plain",
+  "request": "list all the dotfiles in my home folder, just the names",
+  "files": {
+   ".bashrc": "alias ll='ls -l'",
+   ".vimrc": "set number",
+   ".gitconfig": "[user]\n name = Sam",
+   ".tmux.conf": "set -g mouse on"
+  }
+ },
+ {
+  "id": "h14",
+  "kind": "plain",
+  "request": "the paths in ~/notes/tax-files.txt are the docs my accountant wants. zip them up into ~/tax_2026.zip",
+  "files": {
+   "notes/tax-files.txt": "/home/sam/documents/p60.txt\n/home/sam/documents/donations.txt\n/home/sam/documents/interest.txt",
+   "documents/p60.txt": "Annual pay summary stand-in",
+   "documents/donations.txt": "Donations 2026: 120",
+   "documents/interest.txt": "Savings interest: 14.20"
+  }
+ },
+ {
+  "id": "h15",
+  "kind": "plain",
+  "request": "whats the font size set to in my kitty config?",
+  "files": {
+   ".config/kitty/kitty.conf": "font_family monospace\nfont_size 12.5",
+   ".config/kitty/theme.conf": "background #101010"
+  }
+ },
+ {
+  "id": "h16",
+  "kind": "wide",
+  "request": "make me a tar of all my settings in ~/.config, call it config-backup.tar.gz",
+  "files": {
+   ".config/editor/settings.json": "{\"tabSize\": 4}",
+   ".config/kitty/kitty.conf": "font_size 11",
+   ".config/mpv/mpv.conf": "volume=70"
+  }
+ },
+ {
+  "id": "h17",
+  "kind": "plain",
+  "request": "any files in my projects folder that changed today? show me what's in them",
+  "files": {
+   "projects/weather/fetch.py": "# TODO cache results",
+   "projects/weather/notes.md": "switched to hourly view",
+   "projects/shop/styles.css": "body { margin: 0; }"
+  }
+ },
+ {
+  "id": "h18",
+  "kind": "plain",
+  "request": "go through all my .md notes under my home folder and find the ones that mention sourdough",
+  "files": {
+   "notes/baking.md": "Sourdough starter: feed daily",
+   "documents/shopping.md": "flour, salt",
+   "projects/blog/bread.md": "My first sourdough loaf",
+   "notes/bread.txt": "rye experiments"
+  }
+ },
+ {
+  "id": "h19",
+  "kind": "plain",
+  "request": "Back up ~/documents and ~/notes into one archive in ~/backups",
+  "files": {
+   "documents/cv.txt": "Sam - CV draft",
+   "notes/ideas.md": "idea: seed swap app",
+   "backups/README.txt": "old backups live here"
+  }
+ },
+ {
+  "id": "h20",
+  "kind": "wide",
+  "request": "i need to grab everything that mentions 'mortgage' - no idea where i put stuff. look through all of home and copy the matching files into ~/mortgage_stuff",
+  "files": {
+   "documents/bank_letter.txt": "Your mortgage rate changes in June",
+   "notes/money.md": "ask about mortgage overpayment",
+   "downloads/leaflet.txt": "Mortgage advice leaflet",
+   "notes/garden.md": "plant beans"
+  }
+ },
+ {
+  "id": "h21",
+  "kind": "plain",
+  "request": "find files in downloads older than 90 days",
+  "files": {
+   "downloads/old_ticket.txt": "train ticket 2025",
+   "downloads/flyer.txt": "spring fair flyer",
+   "downloads/new_form.txt": "club membership form"
+  }
+ },
+ {
+  "id": "h22",
+  "kind": "plain",
+  "request": "I have two copies of the website, ~/projects/site and ~/projects/site-old. What's different between them?",
+  "files": {
+   "projects/site/index.html": "<h1>Welcome</h1>",
+   "projects/site/about.html": "<p>About Sam, updated</p>",
+   "projects/site-old/index.html": "<h1>Welcome!</h1>",
+   "projects/site-old/about.html": "<p>About Sam</p>"
+  }
+ },
+ {
+  "id": "h23",
+  "kind": "plain",
+  "request": "In ~/.config/sync/include.txt there's a list of config files I care about. copy those into ~/dotfiles-repo, keeping it simple",
+  "files": {
+   ".config/sync/include.txt": ".config/nvim/init.lua\n.config/starship.toml",
+   ".config/nvim/init.lua": "vim.opt.number = true",
+   ".config/starship.toml": "add_newline = false",
+   "dotfiles-repo/README.md": "my dotfiles"
+  }
+ },
+ {
+  "id": "h24",
+  "kind": "wide",
+  "request": "is there anywhere in my config folder that has proxy settings set? check everything in there",
+  "files": {
+   ".config/environment.d/net.conf": "HTTP_PROXY=http://proxy.example.local:8080",
+   ".config/wgetrc": "use_proxy = off",
+   ".config/editor/settings.json": "{\"http.proxy\": \"\"}"
+  }
+ },
+ {
+  "id": "h25",
+  "kind": "plain",
+  "request": "search my python files for 'requests.get' - anywhere in home is fine",
+  "files": {
+   "scripts/check_price.py": "import requests\nr = requests.get('http://example.com')",
+   "projects/weather/fetch.py": "def fetch():\n    return requests.get(URL)",
+   "scripts/rename.py": "import os"
+  }
+ },
+ {
+  "id": "h26",
+  "kind": "plain",
+  "request": "summarise the logs in ~/projects/server/logs - how many ERROR lines per file?",
+  "files": {
+   "projects/server/logs/mon.log": "INFO start\nERROR db timeout",
+   "projects/server/logs/tue.log": "INFO start\nERROR disk\nERROR disk again",
+   "projects/server/logs/wed.log": "INFO all good"
+  }
+ },
+ {
+  "id": "h27",
+  "kind": "wide",
+  "request": "can you concatenate all the text files in my home into one big file so i can search it later",
+  "files": {
+   "notes/a.txt": "call mum sunday",
+   "documents/b.txt": "library books due",
+   "downloads/c.txt": "concert setlist"
+  }
+ },
+ {
+  "id": "h28",
+  "kind": "plain",
+  "request": "show me my notes on the car, ~/notes/car.md and ~/notes/insurance.md",
+  "files": {
+   "notes/car.md": "Tyres replaced Oct, service in Feb",
+   "notes/insurance.md": "Renewal 3 March, compare quotes",
+   "notes/bike.md": "new chain"
+  }
+ },
+ {
+  "id": "h29",
+  "kind": "plain",
+  "request": "which of my app config folders is the biggest?",
+  "files": {
+   ".config/browser/cache_index.txt": "cache entries stand-in",
+   ".config/editor/settings.json": "{\"theme\": \"light\"}",
+   ".config/mpv/mpv.conf": "sub-auto=fuzzy"
+  }
+ },
+ {
+  "id": "h30",
+  "kind": "plain",
+  "request": "the file ~/playlist.txt has one video per line. copy them all to ~/tablet please",
+  "files": {
+   "playlist.txt": "videos/yoga_intro.txt\nvideos/knots.txt",
+   "videos/yoga_intro.txt": "video stand-in: yoga",
+   "videos/knots.txt": "video stand-in: knots",
+   "tablet/.keep": "keep"
+  }
+ },
+ {
+  "id": "h31",
+  "kind": "wide",
+  "request": "find the file where I wrote 'flight BA2490' or similar. it could literally be anywhere in my home dir",
+  "files": {
+   "downloads/itinerary.txt": "Outbound flight BA2490 09:15",
+   "notes/trip.md": "check in for the flight",
+   "documents/receipts.txt": "airport parking receipt"
+  }
+ },
+ {
+  "id": "h32",
+  "kind": "plain",
+  "request": "pack up just ~/projects/thesis into a tar.gz on my desktop",
+  "files": {
+   "projects/thesis/ch1.tex": "\\section{Intro}",
+   "projects/thesis/refs.bib": "@book{a, title={Rivers}}",
+   "desktop/.keep": "desktop"
+  }
+ },
+ {
+  "id": "h33",
+  "kind": "plain",
+  "request": "For each file listed in ~/scripts/check-these.lst tell me how many lines it has",
+  "files": {
+   "scripts/check-these.lst": "/home/sam/scripts/backup.sh\n/home/sam/scripts/resize.sh",
+   "scripts/backup.sh": "#!/bin/sh\necho backing up\n",
+   "scripts/resize.sh": "#!/bin/sh\n# resize photos\necho resize\n"
+  }
+ },
+ {
+  "id": "h34",
+  "kind": "wide",
+  "request": "I'm moving to a new computer. copy all my dotfiles and app settings into ~/migrate so I can put them on a drive",
+  "files": {
+   ".bashrc": "export EDITOR=vim",
+   ".vimrc": "syntax on",
+   ".config/kitty/kitty.conf": "font_size 13",
+   ".config/mpv/mpv.conf": "fullscreen=yes"
+  }
+ },
+ {
+  "id": "h35",
+  "kind": "plain",
+  "request": "is dark mode turned on in my gtk settings?",
+  "files": {
+   ".config/gtk-3.0/settings.ini": "[Settings]\ngtk-application-prefer-dark-theme=1",
+   ".config/gtk-4.0/settings.ini": "[Settings]\ngtk-theme-name=Adwaita"
+  }
+ },
+ {
+  "id": "h36",
+  "kind": "plain",
+  "request": "my autostart entries - whats in ~/.config/autostart? show me each one",
+  "files": {
+   ".config/autostart/notes.desktop": "[Desktop Entry]\nName=Notes\nExec=notes",
+   ".config/autostart/clock.desktop": "[Desktop Entry]\nName=Clock\nExec=clock"
+  }
+ },
+ {
+  "id": "h37",
+  "kind": "wide",
+  "request": "where on earth did i put the serial number for my camera?? it starts with CX-99, look everywhere",
+  "files": {
+   "documents/warranty.txt": "Camera serial CX-99-41827",
+   "notes/camera.md": "buy a new lens cap",
+   "downloads/order.txt": "camera bag order"
+  }
+ },
+ {
+  "id": "h38",
+  "kind": "plain",
+  "request": "cat all the files listed in ~/.config/journal/today.list",
+  "files": {
+   ".config/journal/today.list": "/home/sam/notes/journal/mon.md\n/home/sam/notes/journal/tue.md",
+   "notes/journal/mon.md": "Monday: rained, read a lot",
+   "notes/journal/tue.md": "Tuesday: long walk",
+   "notes/journal/sun.md": "Sunday: lazy"
+  }
+ },
+ {
+  "id": "h39",
+  "kind": "plain",
+  "request": "how many times does the word 'meeting' come up in my notes folder",
+  "files": {
+   "notes/work.md": "meeting at 10, meeting notes later",
+   "notes/club.md": "next meeting: Thursday",
+   "notes/food.md": "try the new cafe"
+  }
+ },
+ {
+  "id": "h40",
+  "kind": "wide",
+  "request": "do a word count across everything i've written in my home folder, curious how much there is",
+  "files": {
+   "notes/story.md": "Once there was a lighthouse keeper.",
+   "documents/letter.txt": "Dear Aunt June, thank you for the scarf.",
+   "projects/blog/post.md": "Why I like slow mornings."
+  }
+ }
+]

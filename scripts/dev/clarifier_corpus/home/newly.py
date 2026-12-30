@@ -1,0 +1,38 @@
+"""Which planned steps ask only since the rules under test: newly.py OUT.jsonl OLD_COPY_OF_TORRA
+
+Writes OUT.jsonl.newly, a list of commands, for `run.py score`. The rule on replacing files is in both versions and is
+not counted here.
+"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ASK = """
+import json, sys
+from torra.gates import SafetyClassifier
+steps = json.load(sys.stdin)
+json.dump([SafetyClassifier().classify(run, cwd).needs_confirmation for run, cwd in steps], sys.stdout)
+"""
+
+
+def asks(repo: str, steps: list[list[str | None]]) -> list[bool]:
+    env = os.environ | {"PYTHONPATH": repo}
+    line = [sys.executable, "-W", "ignore", "-c", ASK]
+    done = subprocess.run(
+        line, input=json.dumps(steps), capture_output=True, text=True, cwd=repo, env=env, check=True
+    )
+    return json.loads(done.stdout)
+
+
+out = Path(sys.argv[1])
+rows = [json.loads(ln) for ln in out.read_text(encoding="utf-8").splitlines()]
+steps = [[s["run"], s["cwd"]] for r in rows for s in r["steps"]]
+now, before = asks(str(Path(__file__).resolve().parents[4]), steps), asks(sys.argv[2], steps)
+newly = [run for (run, _), a, b in zip(steps, now, before, strict=True) if a and not b]
+Path(f"{out}.newly").write_text(json.dumps(newly), encoding="utf-8")
+print(
+    f"steps {len(steps)}, newly ask {len(newly)}, newly run {sum(b and not a for a, b in zip(now, before, strict=True))}"
+)
