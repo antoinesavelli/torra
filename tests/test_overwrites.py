@@ -80,6 +80,28 @@ REPLACES = [
     "zip -m store.zip a.txt",
     "zip old.zip new -O store.zip",
     "zip old.zip new --out=store.zip",
+    "zip store.zip ./a.txt",
+    "zip store.zip *.txt",
+    "zip -j store.zip tree/a.txt",
+    "echo a.txt | zip -@ store.zip",
+    "echo a.txt | xargs zip store.zip",
+    "zip -m - a.txt",
+    # `-C` counts only for the names after it
+    "mkdir out && tar xf old.tar old -C out",
+    "gzip -fkS .x suf",
+    "gzip -fk --suffix=.x suf",
+    "gzip -rfk packs",
+    "gunzip -f bundle.tgz",
+    "patch -r old new nofit",
+    "patch -d dir -o new a.txt ../nofit",
+    "rsync --write-batch=old a.txt fresh",
+    # git puts the committed text back over the edit
+    "git -C repo checkout k",
+    "cd repo && git checkout k",
+    "cd repo && git checkout -q s/m",
+    "cd repo && git checkout s",
+    "cd repo && git checkout '*k'",
+    "cd repo && git checkout :/",
     "patch -o old new change",
     "patch --output=old new change",
     "patch -so old new change",
@@ -146,6 +168,14 @@ KEEPS = [
     "unzip -p old.zip",
     "gzip packed",
     "zip -r fresh.zip tree",
+    # these names are not in the archive yet
+    "zip store.zip new",
+    "zip -r store.zip tree",
+    "zip -j store.zip tree/b",
+    "cd tree && zip ../store.zip b",
+    "mkdir out && tar xf old.tar -C out old",
+    "git -C repo checkout side",
+    "git -C repo checkout -b k",
     "zip -j fresh.zip new old",
     "zip -rb /tmp fresh tree",
     "zip -r tree tree",
@@ -164,7 +194,8 @@ KEEPS = [
 def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """`old` and its like hold work; `new`, `tree` and `*.txt` are what the commands put there."""
     files = ["old", "new", "a.txt", "dir/new", "dir/a.txt", "tree/a.txt", "tree/b", "sub/inner"]
-    files += ["sub/tree/a.txt", "sub/deep/x", "packed", "packed.gz", "unpacked"]
+    files += ["sub/tree/a.txt", "sub/deep/x", "packed", "packed.gz", "unpacked", "suf", "suf.x"]
+    files += ["packs/a", "packs/a.gz", "bundle.tar"]
     for name in files:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -173,7 +204,11 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "link").symlink_to("old")
     pack = "echo z | gzip > unpacked.gz; mkdir t; cd t; echo other > old; cp old inner; "
     pack += "tar cf ../old.tar old; tar cf ../sub.tar inner; python3 -m zipfile -c ../old.zip old; "
-    pack += "echo zipped before > a.txt; python3 -m zipfile -c ../store.zip a.txt; rm old inner a.txt; cd ..; rmdir t"
+    pack += "echo zipped before > a.txt; python3 -m zipfile -c ../store.zip a.txt; tar czf ../bundle.tgz old; "
+    pack += "rm old inner a.txt; cd ..; rmdir t; git init -q repo; cd repo; mkdir s; echo v1 | tee k > s/m; git add .; "
+    pack += "git -c user.name=t -c user.email=t@t.invalid commit -qm one; git branch side; "
+    pack += "echo k edited before > k; echo m edited before > s/m; cd ..; "
+    pack += r"printf -- '--- x\n+++ x\n@@ -1 +1 @@\n-other\n+text\n' > nofit"
     subprocess.run(["bash", "-c", pack], cwd=tmp_path, check=True)
     monkeypatch.chdir(tmp_path)
     return tmp_path

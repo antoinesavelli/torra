@@ -88,3 +88,20 @@ Commands torra lets run and that lose a file, each confirmed by running it in a 
 | `patch -r FILE` | `FILE` |
 | `rsync --write-batch=FILE` | `FILE` |
 | `zip -m - FILE` | `FILE` |
+
+### The second fix, same day
+
+The seven commands in the table now ask, and so does `gunzip -f a.tgz` onto an `a.tar`. `zip` onto an existing archive asks only when a name it
+adds is in the archive already, or when its options leave that unknown.
+
+Both sets of saved plans judged again. **Not a new pass:** the fix was written from these plans.
+
+| Set | Replacing steps that run without a tick | Clear plans stopped |
+|---|---|---|
+| First | 0 of 27 | 0 of 38 |
+| Second | 0 of 27 | 4 of 37 (11%), still over the mark |
+
+The four are s32 twice, s25, and s33, where the stop is right: that plan would have replaced a file.
+
+Random commands run by the real programs, three kinds: 3,407 lost a file, and none of those ran without a tick. `git checkout` asks even
+when the file has no edits to lose: torra does not run git to find out.
