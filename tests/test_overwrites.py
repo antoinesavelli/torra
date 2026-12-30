@@ -98,6 +98,37 @@ REPLACES = [
     "patch -r old new nofit",
     "patch -d dir -o new a.txt ../nofit",
     "rsync --write-batch=old a.txt fresh",
+    # the backup a writer keeps replaces an older backup
+    "cp -b new kept",
+    "cp --backup new kept",
+    "cp -b -S .bak new kept",
+    "cp -b --suffix=.bak new kept",
+    "mv -b a.txt kept",
+    "install -b new kept",
+    "ln -sb new kept",
+    "rsync -b new kept",
+    "rsync -b --backup-dir=bak new kept",
+    "sed -i.bak s/before/after/ kept",
+    "sed --in-place=.bak -e s/more/less/ kept",
+    "sed -i'bak/*' s/more/less/ kept",
+    "patch -b kept fit",
+    "patch -sb kept fit",
+    "patch -b -B bak/ kept fit",
+    "patch --backup --prefix=bak/ kept fit",
+    "patch -b -z .bak kept fit",
+    "patch -b -Y pre kept fit",
+    "patch -b -B bak/ < fit",
+    "patch kept nofit",
+    # the patch alone names the file
+    "patch < named",
+    "patch -p1 -i named",
+    "patch -b -V t -V simple kept fit",
+    "ln -s -S .bak new kept",
+    "cp --suffix=.bak new kept",
+    "mv --back=si a.txt kept",
+    "patch -s -B bak/ < named",
+    "ln -s --backup=never new kept",
+    "cp --backup=numbered --backup=simple new kept",
     # git puts the committed text back over the edit
     "git -C repo checkout k",
     "cd repo && git checkout k",
@@ -182,6 +213,20 @@ KEEPS = [
     "cp -n new old",
     "cp --backup new old",
     "cp -b new old",
+    "cp -b new fresh",
+    "mv -b a.txt fresh",
+    "sed -i.new s/x/y/ kept",
+    "sed -i s/x/y/ kept",
+    "patch -b -V numbered kept nofit",
+    "patch -b -z .new kept nofit",
+    "patch --no-backup-if-mismatch kept nofit",
+    "patch --no-backup-if-mismatch < named",
+    "patch -z .new < named",
+    "ln -s --backup=numbered new kept",
+    "patch -b -V simple -V t kept fit",
+    "patch -p0 -i named",
+    "cp --backup=simple new fresh",
+    "patch --dry-run -b kept fit",
     "cp -r tree fresh",
     "cp new sub",
     "mv new fresh",
@@ -254,7 +299,18 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     files = ["old", "new", "a.txt", "dir/new", "dir/a.txt", "tree/a.txt", "tree/b", "sub/inner"]
     files += ["sub/tree/a.txt", "sub/deep/x", "packed", "packed.gz", "unpacked", "suf", "suf.x"]
     files += ["packs/a", "packs/a.gz", "bundle.tar", "pieces/p_aa", "pieces/p_note"]
-    files += ["y.tgz", "w", "V", "b.sh"]
+    files += [
+        "y.tgz",
+        "w",
+        "V",
+        "b.sh",
+        "kept",
+        "kept~",
+        "kept.orig",
+        "kept.bak",
+        "bak/kept",
+        "prekept",
+    ]
     for name in files:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -268,7 +324,9 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     pack += "rm old inner a.txt; cd ..; rmdir t; git init -q repo; cd repo; mkdir s; echo v1 | tee k ./-k > s/m; git add .; "
     pack += "git -c user.name=t -c user.email=t@t.invalid commit -qm one; git branch side; "
     pack += "echo k edited before > k; echo m edited before > s/m; echo dash before > ./-k; cd ..; "
-    pack += r"printf -- '--- x\n+++ x\n@@ -1 +1 @@\n-other\n+text\n' > nofit"
+    pack += "sed s/kept/held/ kept | diff -u kept - > fit; "
+    pack += r"printf -- '--- x\n+++ x\n@@ -1 +1 @@\n-other\n+text\n' > nofit; "
+    pack += r"printf -- '--- a/kept\n+++ b/kept\n@@ -1 +1 @@\n-other\n+text\n' > named"
     subprocess.run(["bash", "-c", pack], cwd=tmp_path, check=True)
     monkeypatch.chdir(tmp_path)
     return tmp_path

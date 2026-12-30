@@ -16,12 +16,14 @@ import os
 import re
 import shlex
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from dataclasses import replace
 from typing import NamedTuple
 
 from .assignments import UNSEEN, assigned_names, exported_names
+from .expansions import fillings, printed_words
 from .heredocs import outside, surely_data
-from .nesting import heredocs, join_lines, spans
+from .nesting import Span, heredocs, join_lines, spans
 from .quoting import join_continued_lines, part_redirects, quote_states
 from .safety_tables import (
     CONTROL_PREFIXES,
@@ -37,7 +39,12 @@ from .safety_tables import (
 from .safety_types import ResolvedCommand
 from .unseen_values import LineValues, ShellNames, values_given
 
-__all__ = ["CommandResolver"]
+__all__ = ["AS_PRINTED", "CommandResolver"]
+
+#: `unwrapped_from` of a command the line runs only if a `$(...)` prints a word of its own command.
+AS_PRINTED = "what a substitution may print"
+#: A pipe or a redirect: what a command prints goes on to another, or into a file.
+_PASSES_ON = re.compile(r"[|<>]")
 
 #: The `env_risks` entry for `set -k`: every `NAME=value` argument becomes an assignment.
 KEYWORD_MODE = "every NAME=value argument (set -k)"
@@ -110,6 +117,9 @@ class CommandResolver:
         self.shell_texts: list[tuple[str, ShellNames]] = []
         self.line = LineValues()  # §2.103
         self.through_xargs = False  # the segment being resolved runs its command through xargs
+        #: What the text just resolved would print, in a reading `_as_printed` made, and no more than print.
+        self.only_printed: list[ResolvedCommand] = []
+        self.reading = 0  # how deep in such readings the text being resolved is
 
     # -- resolution -------------------------------------------------------- #
 
@@ -350,18 +360,12 @@ class CommandResolver:
                 i += 1
         return found
 
-    def _blank_substitutions(self, command: str) -> str:
-        """Swap each `$(...)`/backtick span for a placeholder word. The span is judged on its own
-        (`_resolve_substitutions`); its inner spaces and `|` must not split or garble the outer
-        command, as in `VERSION=$(git rev-parse HEAD)`."""
-        out: list[str] = []
+    def _substitution_spans(self, command: str) -> list[Span]:
+        """Each outermost `$(...)`, `<(...)` and backtick span that expands here."""
         if self.nested:
-            at = 0
-            for span in spans(command):
-                out += [command[at : span.start], "SUBST"]
-                at = span.end
-            return "".join([*out, command[at:]])
+            return spans(command)
         states = quote_states(command)
+        found: list[Span] = []
         i, n = 0, len(command)
         while i < n:
             end: int | None = None
@@ -370,9 +374,74 @@ class CommandResolver:
                     end = self._matching_paren(command, i + 2)
                 elif command[i] == "`":
                     end = command.find("`", i + 1) + 1 or None
-            out.append(command[i] if end is None else "SUBST")
+            if end is not None:
+                opener = 1 if command[i] == "`" else 2
+                found.append(Span(i, end, command[i + opener : end - 1]))
             i = i + 1 if end is None else end
-        return "".join(out)
+        return found
+
+    def _blank_substitutions(self, command: str, fills: Mapping[str, str] | None = None) -> str:
+        """Swap each `$(...)`/backtick span for a placeholder word. The span is judged on its own
+        (`_resolve_substitutions`); its inner spaces and `|` must not split or garble the outer command,
+        as in `VERSION=$(git rev-parse HEAD)`. With `fills`, swap only the `$(...)` and backtick spans
+        whose text it holds, for the word it gives, and leave the others to be read as they are."""
+        out: list[str] = []
+        at = 0
+        for span in self._substitution_spans(command):
+            word = "SUBST" if fills is None else fills.get(span.inner)
+            if word is not None and (fills is None or command[span.start] in "$`"):
+                out += [command[at : span.start], word]
+                at = span.end
+        return "".join([*out, command[at:]])
+
+    def _printable(
+        self, text: str, printed: Mapping[str, Sequence[ResolvedCommand]]
+    ) -> dict[str, list[str]]:
+        """For each `$(...)` and backtick span of `text`, by its text, the words it may print."""
+        return {
+            span.inner: words
+            for span in self._substitution_spans(text)
+            if text[span.start] in "$`" and (words := printed_words(printed.get(span.inner, ())))
+        }
+
+    def _as_printed(
+        self,
+        text: str,
+        printed: Mapping[str, Sequence[ResolvedCommand]],
+        depth: int,
+        around: ShellNames | None,
+        known: Sequence[ResolvedCommand],
+    ) -> tuple[list[ResolvedCommand], list[ResolvedCommand]]:
+        """What the line also runs if a `$(...)` prints a word of its own command, as `echo`, `ls` and
+        `realpath` do: `cat $(echo ~/.en)v` reads `~/.env` (docs/INVARIANTS.md §2.89). The line is read
+        again with such a word in one place and then in all, the other `$(...)` left as they are. What
+        that reading notes about the line is dropped, so it can add commands to judge and nothing else.
+        Returned apart, and not judged: an `echo` or `printf` of such a word in a line that passes no
+        output on, which opens nothing; a `$(...)` around it may still print the word."""
+        choices = {} if self.reading > 1 else self._printable(text, printed)
+        notes = self.line, list(self.parse_failures), self.unwrap_limit_hit
+        held = self.heredocs_run, self.heredocs_unsure
+        seen = {(rc.program, tuple(rc.argv)) for rc in known}
+        judged: list[ResolvedCommand] = []
+        shown: list[ResolvedCommand] = []
+        self.reading += 1
+        for filling in fillings(choices, one_at_a_time=self.reading == 1):
+            self.line = deepcopy(notes[0])
+            reading = self._blank_substitutions(text, filling)
+            bare = self._mask_quoted(self._blank_substitutions(reading))
+            commands = self.resolve(reading, depth, around) + self.only_printed
+            fresh = [rc for rc in commands if (rc.program, tuple(rc.argv)) not in seen]
+            seen.update((rc.program, tuple(rc.argv)) for rc in fresh)
+            fresh = [replace(rc, unwrapped_from=AS_PRINTED) for rc in fresh]
+            opens = [
+                _PASSES_ON.search(bare) or rc.program not in ("echo", "printf") for rc in fresh
+            ]
+            judged += [rc for rc, does in zip(fresh, opens, strict=True) if does]
+            shown += [rc for rc, does in zip(fresh, opens, strict=True) if not does]
+        self.reading -= 1
+        self.line, self.parse_failures, self.unwrap_limit_hit = notes
+        self.heredocs_run, self.heredocs_unsure = held
+        return judged, shown
 
     def _strip_heredocs(self, command: str) -> str:
         """Drop a heredoc body fed to a program that only reads it (`cat <<EOF`): it is data. One
@@ -467,9 +536,14 @@ class CommandResolver:
         )
 
     def _resolve_substitutions(
-        self, command: str, depth: int, around: ShellNames
+        self,
+        command: str,
+        depth: int,
+        around: ShellNames,
+        printed: dict[str, list[ResolvedCommand]],
     ) -> list[ResolvedCommand]:
-        """Recurse into every command-substitution span -- captured stdout is what runs next."""
+        """Recurse into every command-substitution span -- captured stdout is what runs next. `printed`
+        takes the commands of each span, by its text."""
         out: list[ResolvedCommand] = []
         for sub in self._find_command_substitutions(command):
             self.line.printed.append(sub)
@@ -479,10 +553,9 @@ class CommandResolver:
                     replace(r, unwrapped_from="base64 via substitution")
                     for r in self.resolve(decoded, depth + 1)
                 ]
-            out += [
-                replace(r, unwrapped_from="command substitution")
-                for r in self.resolve(sub, depth + 1, around)
-            ]
+            inner = self.resolve(sub, depth + 1, around)
+            printed[sub] = inner + self.only_printed
+            out += [replace(r, unwrapped_from="command substitution") for r in inner]
         return out
 
     def _resolve_words(
@@ -523,6 +596,7 @@ class CommandResolver:
         if depth > self.max_depth:
             self.parse_failures.append(f"max unwrap depth hit on {command!r}")
             self.unwrap_limit_hit = True
+            self.only_printed = []
             return []
 
         stripped, ahead, expanded = self._without_heredocs(command, depth)
@@ -569,8 +643,12 @@ class CommandResolver:
             uses.append(_Use(written, segment, root, readings))
         # A `$(...)` is read last, when every name it may find around it is known.
         nested = self._resolve_words(expanded, depth, given)
-        nested += self._resolve_substitutions(joined, depth, given)
-        return ahead + nested + resolved + self._next_rounds(uses, given, depth)
+        printed: dict[str, list[ResolvedCommand]] = {}
+        nested += self._resolve_substitutions(joined, depth, given, printed)
+        usual = ahead + nested + resolved + self._next_rounds(uses, given, depth)
+        more, only_printed = self._as_printed(joined, printed, depth, around, usual)
+        self.only_printed = only_printed
+        return usual + more
 
     def _written(self, words: list[str], given: ShellNames) -> list[str]:
         """One segment's command as written; `given` and `line` take in what the segment assigns."""

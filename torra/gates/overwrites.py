@@ -2,7 +2,8 @@
 
 The classifier reads only the text of a command, where `cp a b` looks the same whether `b` is new or a
 year of work. This looks at the disk, for the writers torra otherwise runs without a tick. It compares names and
-sizes (in an archive too), never contents. An edit in place (`sed -i`, `patch`) and an append are not replacements.
+sizes (in an archive too), never contents. An edit in place (`sed -i`, `patch`) and an append are not replacements;
+the backup one keeps (`sed -i.bak`, `patch -b`, `cp -b`) is, of an older backup (`torra.gates.old_backups`).
 
 Depends on: torra.gates.safety_types (ResolvedCommand, RiskLevel, Verdict), torra.gates.archive_names (what
 an archive would write), torra.gates.known_programs (where a writer writes), torra.gates.git_specs (the
@@ -29,6 +30,7 @@ from .known_programs import (
     _last_operands,
     split_prefixes,
 )
+from .old_backups import patch_backups, sed_backups
 from .options import parse
 from .program_checks import _operands
 from .program_options import _SPLIT, _TAR, _UNIQ, _tar_argv
@@ -66,7 +68,14 @@ _ZIP_ADDS = re.compile(r"-[rqujvmyoDX0-9]+")
 _PATCH_OUTPUT = re.compile(r"-(?!-)[a-zA-Z0-9]*?[or](.*)|--(?:o|rej)[a-z-]*=?(.*)", re.S)
 #: No letter before the `d` takes a value: `-ichanged.diff` names no folder.
 _PATCH_FOLDER = re.compile(r"-(?!-)[^BdDFgiopPrVYz]*d(.*)|--di[a-z]*=?(.*)", re.S)
-_SUFFIX_OPTION = re.compile(r"-(?!-)[a-zA-Z0-9]*?S(.*)|--s[a-z]*=?(.*)", re.S)
+#: `--backup[=HOW]`: cp, mv, ln and install take its beginning too, rsync only the whole word.
+_BACKUP = re.compile(r"--b[a-z]*(?:=(.*))?", re.S)
+_BACKUP_EXACT = re.compile(r"--backup(?:=(.*))?", re.S)
+#: `--backup=HOW` that keeps numbered backups (`numbered`, `t`) or none (`none`, `off`), or its beginning.
+_OTHER_BACKUP = re.compile(r"t|nu[a-z]*|no[a-z]*|of?f?")
+#: Where `rsync -b` puts what it replaces.
+_BACKUP_FOLDER = re.compile(r"()--backup-dir=?(.*)", re.S)
+_SUFFIX_OPTION = re.compile(r"-(?!-)[a-zA-Z0-9]*?S(.*)|--su[a-z]*=?(.*)", re.S)
 #: Options `tar` and `unzip` also take from the environment.
 _UNPACK_SETTINGS = {"TAR_OPTIONS", "UNZIP", "UNZIPOPT"}
 _BATCH = re.compile(r"--(?:only-)?write-batch(?:=(.*))?()", re.S)
@@ -273,6 +282,12 @@ def _copied(rc: ResolvedCommand, folder: str) -> Iterator[str]:
         yield from (name + end for name in _values(_BATCH, rc.argv) for end in ("", ".sh"))
     if not _keeps_the_old(rc.program, rc.argv):
         yield from _landings(rc, folder)
+    elif _backs_up(rc.argv):
+        # `cp -b a b` keeps the old `b` as `b~`, and what `b~` held before is gone.
+        ends = ["~", *_values(_SUFFIX_OPTION, rc.argv)]
+        landed = [old.rstrip("/") for old in _landings(rc, folder) if os.path.lexists(old)]
+        yield from (old + end for old in landed for end in ends)
+        yield from (os.path.join(top, "*") for top in _values(_BACKUP_FOLDER, rc.argv))
 
 
 def _checked_out(rc: ResolvedCommand, folder: str) -> list[str]:
@@ -374,10 +389,12 @@ def _not_listed(words: Sequence[str]) -> Iterator[str]:
             yield word
 
 
-def _patch_outputs(argv: Sequence[str]) -> list[str]:
-    """The files `patch -o` and `-r` name, in the folder of `-d`."""
+def _patch_outputs(rc: ResolvedCommand, folder: str) -> list[str]:
+    """The files `patch -o` and `-r` name and the backups it keeps, in the folder of `-d`."""
+    argv = rc.argv
     top = os.path.join("", *_values(_PATCH_FOLDER, argv))
-    return [os.path.join(top, name) for name in _values(_PATCH_OUTPUT, argv)]
+    names = [*_values(_PATCH_OUTPUT, argv), *patch_backups(argv, folder)]
+    return [os.path.join(top, name) for name in names]
 
 
 def _values(option: re.Pattern[str], argv: Sequence[str]) -> list[str]:
@@ -398,10 +415,19 @@ def _keeps_the_old(program: str, argv: Sequence[str]) -> bool:
     if program == "ln" and not force:
         return True
     skips = _SKIPS & set(argv) or ("n" in letters and program != "ln")
-    backs_up = "b" in letters or "--backup" in argv
-    return bool(skips and not force) or (
-        backs_up and not any(a.startswith("--backup=") for a in argv)
-    )
+    return bool(skips and not force) or _backs_up(argv)
+
+
+def _backs_up(argv: Sequence[str]) -> bool:
+    """Whether the old file is kept under the one name a simple backup has, `b~`: with `-b`, with `-S`
+    (cp, mv, ln and install then keep one too), and unless the last `--backup=HOW` numbers them or
+    turns them off; `never` is never a numbered one. GNU takes the beginning of a long option."""
+    gnu = os.path.basename(argv[0]) != "rsync"
+    found = [m for a in argv[1:] if (m := (_BACKUP if gnu else _BACKUP_EXACT).fullmatch(a))]
+    how = [m[1] for m in found if m[1] is not None]
+    if how:
+        return _OTHER_BACKUP.fullmatch(how[-1]) is None
+    return bool(found) or "b" in _letters(argv) or (gnu and bool(_values(_SUFFIX_OPTION, argv)))
 
 
 def _target_folder(argv: Sequence[str]) -> list[str]:
@@ -457,7 +483,7 @@ _WRITERS: dict[str, Callable[[Sequence[str]], list[str]]] = {
     "tee": _teed,
     "dd": partial(_destinations, "dd"),
     "tar": partial(_destinations, "tar"),
-    "patch": _patch_outputs,
+    "sed": sed_backups,
     "uniq": _deduplicated,
     **{program: partial(_compressed, program) for program in _SUFFIX},
 }
@@ -466,5 +492,6 @@ _LOOKERS: dict[str, Callable[[ResolvedCommand, str], Iterable[str]]] = {
     "zip": _zipped,
     "split": _split,
     "git": _checked_out,
+    "patch": _patch_outputs,
     **dict.fromkeys(_COPIERS, _copied),
 }

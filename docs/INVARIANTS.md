@@ -1451,9 +1451,9 @@ assignments (`line_env`), and one still built at run time from `/`, `$` or a bac
 payload) with its names (`ShellNames`) in `shell_texts`; `classify()` runs `_check_redirect` on each, a
 payload's data-only heredoc bodies dropped. `> $F`, and `$F` in a line with a loop or branch, is judged for
 every value the text gives `F`, and as unknown while unset or once `read` or a loop sets it; `$F` also cut
-at spaces, `${F%x}` worked out; a `$(...)` knows them
+at spaces, `${F%x}` worked out; a `$(...)` knows them, and the line is reread with a word one may print (`cat $(echo ~/.en)v`)
 **Why:** `sh -c 'echo x > /etc/passwd'` ran unasked, as did `F=/etc/passwd; echo x >$F; F=/dev/null`
-**Guarded by:** `tests/test_known_programs.py::test_a_redirect_inside_a_shell_payload_is_checked`, `test_a_payload_redirect_is_judged_like_any_other_and_reported_once`, `test_a_redirect_is_judged_for_every_value_its_name_is_given`, `test_an_argument_is_judged_for_every_value_a_loop_or_a_branch_may_leave`
+**Guarded by:** `tests/test_known_programs.py::test_a_redirect_inside_a_shell_payload_is_checked`, `test_a_payload_redirect_is_judged_like_any_other_and_reported_once`, `test_a_redirect_is_judged_for_every_value_its_name_is_given`, `test_an_argument_is_judged_for_every_value_a_loop_or_a_branch_may_leave`, `test_a_nested_command_may_print_a_word_of_its_own`
 
 ### 2.90 The power-state and `rm` backstop rows apply only to a line torra could not parse
 
@@ -1520,7 +1520,7 @@ backslash escapes outside quotes, in `"..."` and in `$'...'`, never in `'...'`; 
 count, and its text is still judged. `_strip_heredocs` drops a body only for a real `<<`, up to its exact end marker.
 `join_continued_lines` removes a backslash-newline where bash does, after the bodies are dropped (a quoted body joins nothing).
 **Why:** `echo '\' > /etc/passwd`, `ls # it's` before any line, and a heredoc containing `it's` before a write each hid what
-followed: SAFE, no tick (2026-12-23). Of 12,965 past commands, two wrote to `~/.config` unseen this way. Against bash itself
+followed: SAFE, no tick (2026-12-23). Two of 12,965 past commands wrote to `~/.config` unseen so. Against bash itself
 on random harmless lines the old code missed 362 of 12,000; this one none of 33,000.
 A name split over two lines (`r\⏎m -rf x`) and a spaced fork bomb passed the Claude Code hook in silence.
 **Guarded by:** `tests/test_known_programs.py::test_a_backslash_in_single_quotes_does_not_hide_the_rest`, `test_text_bash_keeps_quoted_after_a_backslash_does_not_ask`, `test_a_comment_or_heredoc_does_not_hide_the_rest`, `test_a_comment_or_heredoc_body_is_not_run`, `test_a_split_line_or_a_fork_bomb_is_critical_however_it_is_spaced`, `test_an_ordinary_continued_line_does_not_ask`
@@ -1541,8 +1541,7 @@ though staging the file by path asks.
 takes it, and its output reaches no shell, wrapper or block. Otherwise `classify` also judges the text with the body in place,
 and a body an interpreter runs also with every body dropped. The strictest reading wins; the old one is always among them.
 **Why:** `echo $[1<<true ]` hid the lines after it (`shred -u` rated SAFE) and `true; sudo su <<EOF` hid its body (2026-12-24
-audit). Against bash on 12,000 harmless texts the old code missed 81, this one none. Of 8,537 past commands none newly asks;
-78 rise to CRITICAL, all `ssh host 'bash -s' <<EOF` bodies now read.
+audit). Against bash on 12,000 harmless texts the old code missed 81, this one none.
 **Guarded by:** `tests/test_heredocs.py::test_text_that_may_run_after_a_heredoc_operator_asks`, `test_a_heredoc_only_a_data_reader_takes_keeps_its_level`, `test_no_reading_of_a_heredoc_is_stricter_than_the_verdict`, `test_whatever_bash_runs_after_a_heredoc_operator_torra_asks_about`
 
 ### 2.98 A step's command is judged in its declared `cwd`
@@ -1561,8 +1560,8 @@ mount as `-v/:/h`, `-itv` or `--mount`, `--pid host`, `--cap-add ALL`; `install 
 `sudo --chdir=DIR` (as a `cd`). A bare `env`, `export`, `set` or `declare`, and `echo "$API_KEY"`, ask as `printenv` does; so does curl
 to a spelled-out scheme other than http or https. So does `install`, `ln` or `rsync` whose destination an option or a redirect
 follows (`_last_operands`), and a redirect glued to a word (`cp a /etc>log`, `part_redirects`).
-**Why:** Each ran without a tick while its plain form asked (2026-12-24 audit). Of 8,964 past commands none changes rating.
-`install a ~/.bashrc 2>&1` did too, until 2026-12-28; of 30,000 past commands the fix changes none.
+**Why:** Each ran without a tick while its plain form asked (2026-12-24 audit).
+`install a ~/.bashrc 2>&1` did too, until 2026-12-28.
 **Guarded by:** `tests/test_same_act_spellings.py::test_one_act_asks_however_it_is_spelled`, `test_an_ordinary_neighbour_keeps_its_level`
 
 ### 2.100 A command run as root asks unless torra knows it only reads
@@ -1598,7 +1597,7 @@ step also asks for an address the operator never typed (`typed_addresses.py`).
 ### 2.104 A model's step that replaces a file asks
 
 **Rule:** `overwrites.py` looks at the disk when a plan is made. A model's step that needs no tick asks if it writes whole a
-file that is not empty, replaces a name in a zip, undoes edits with `git checkout`, writes to a name the line does not show, or unpacks a name the folder holds (`archive_names.py`).
+file that is not empty, replaces a name in a zip, undoes edits with `git checkout`, writes to a name the line does not show, unpacks a name the folder holds (`archive_names.py`), or keeps a backup under an older one's name (`old_backups.py`).
 **Why:** `cp a report.txt` ran without a tick, and a successful run deletes torra's own copy. Residual: in-place edits; what
 changes after the plan.
-**Guarded by:** `tests/test_overwrites.py`
+**Guarded by:** `tests/test_overwrites.py`, `tests/test_old_backups.py`

@@ -23,6 +23,7 @@ from .core import Step, TaskSpec
 from .gates import SafetyClassifier
 from .gates.nesting import expanded
 from .gates.safety import ResolvedCommand
+from .gates.safety_resolve import AS_PRINTED
 
 __all__ = ["missing_path_warnings", "named_paths", "placeholder_tokens", "unset_name_warnings"]
 
@@ -143,6 +144,12 @@ def _unset_names(command: str) -> list[str]:
     ]
 
 
+def _named(resolver: SafetyClassifier, command: str) -> list[ResolvedCommand]:
+    """The commands a line names. One it runs only if a `$(...)` prints a word of its own command is a
+    guess the safety check makes, and names no path."""
+    return [rc for rc in resolver.resolve(command) if rc.unwrapped_from != AS_PRINTED]
+
+
 def _step_warnings(
     step: Step, resolver: SafetyClassifier, exists: Callable[[str], bool], created: set[str]
 ) -> list[str]:
@@ -152,7 +159,7 @@ def _step_warnings(
     )
     named: set[str] = set()
     out: list[str] = []
-    for rc in resolver.resolve(step.command):
+    for rc in _named(resolver, step.command):
         reads, made = _split(rc)
         created.update(made)
         for path in reads:
@@ -209,7 +216,7 @@ def named_paths(command: str, extra: Iterable[str] = ()) -> list[str]:
     order, then any of `extra` (a step's declared `touches`) that is one too."""
     resolver = SafetyClassifier()
     found: list[str] = []
-    for rc in resolver.resolve(command):
+    for rc in _named(resolver, command):
         reads, made = _split(rc)
         found += reads + made
     found += [p for target in _REDIRECT.findall(command) if (p := _local_path(target))]

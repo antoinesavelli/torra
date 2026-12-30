@@ -30,11 +30,12 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 | `typed_addresses.py` | `ask_for_untyped_addresses`: a model's step that contacts an address the operator never typed asks; `typed_text`: what counts as typed (`docs/INVARIANTS.md` §2.103) |
 | `archive_names.py` | Whether unpacking a tar or zip would replace something: its names against the folder's |
 | `overwrites.py` | `ask_before_replacing`: a model's step that replaces a file already on the disk asks (`docs/INVARIANTS.md` §2.104) |
+| `old_backups.py` | `patch_backups`, `sed_backups`: the backup `patch` and `sed -i.bak` keep, whose older copy under that name is lost (`docs/INVARIANTS.md` §2.104) |
 | `saved_lists.py` | Whether a line shows or copies files named only inside another file (`xargs cat < list`, `tar -T list`) |
 | `secret_folders.py` | Whether a line reads the files of a credentials folder without naming one: the whole folder (`tar cf k ~/.ssh`), from inside it (`cd ~/.ssh && cat *`), or through a list (`find ~/.ssh \| xargs cat`) |
 | `whole_home.py` | Whether a line reads all of a home folder or its `.config`, keys included (`grep -r KEY ~`, `find ~ -type f \| xargs cat`, `cat ~/.*/*`) |
 | `unseen_values.py` | `LineValues`: whether a word holds only what the line itself shows, followed through its variables; `sent_words`: which words reach another machine, and so ask otherwise (`docs/INVARIANTS.md` §2.103). `ShellNames`: every value one shell text gives a name, for its redirects and arguments (§2.89) |
-| `expansions.py` | What `${NAME%.pub}`, `${NAME:-x}` and their like stand for when the line shows NAME's value (`docs/INVARIANTS.md` §2.89) |
+| `expansions.py` | What `${NAME%.pub}`, `${NAME:-x}` and their like stand for when the line shows NAME's value; `printed_words`, `fillings`: the words a `$(...)` may print, tried in its place (`docs/INVARIANTS.md` §2.89) |
 | `state.py` | VERIFY_STATE: `StateVerifier`, preconditions rechecked between steps, TTL cached |
 | `script_rules.py` | Recognising the sed programs torra runs without a tick: a parser that accepts only simple sed commands (`docs/INVARIANTS.md` §2.72) |
 | `awk_program.py` | Reading an awk program as awk reads it (strings, regex literals, comments, backslash-newline) and allowing only pure builtins, `print` to stdout and `getline` from the main input; anything else, or anything read two ways, asks (P5.6, `docs/plans/P5_6_TO_P5_9_PLAN.md`) |

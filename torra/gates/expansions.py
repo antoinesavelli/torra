@@ -2,14 +2,20 @@
 
 Only the forms below are worked out; any other (`${!N}`, `${N@P}`) stays as it is written.
 
-Depends on: standard library only.
+`printed_words` and `fillings` do the same for a `$(...)` that prints a word of its own command.
+
+Depends on: torra.gates.safety_types (ResolvedCommand).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from fnmatch import fnmatchcase, translate
+from itertools import combinations, islice, product, zip_longest
+from math import prod
+
+from .safety_types import ResolvedCommand
 
 #: `$NAME` and `${NAME}`.
 REFERENCE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
@@ -18,6 +24,13 @@ _WORKED = re.compile(r"\$\{(\w+)(?:\[[^\]]*\])?([^\w{}\[][^{}]*)?\}")
 _SLICE = re.compile(r":\s*(-?\d*)\s*(?::\s*(-?\d+)\s*)?")
 #: Longer values are left alone: trying a pattern on every part of one would take too long.
 _LONGEST = 1000
+#: A word that reads the same when it is written back into a command line.
+_PLAIN = re.compile(r"[\w@%+=:,./~$*?{}\[\]-]+")
+_PATH_LIKE = re.compile(r"[~/.$*]")
+#: How many readings of a line are tried for what its `$(...)` may print, and how many words for each.
+MOST_PRINTED = 12
+MOST_ALONE = 24
+_MOST_WORDS = 6
 
 
 def expand(word: str, values: Mapping[str, str | None]) -> str:
@@ -89,3 +102,42 @@ def _replaced(known: str, change: str) -> str:
     pattern = translate(old)[:-2]  # without the end of the text it adds
     pattern = {"#": r"\A" + pattern, "%": pattern + r"\Z"}.get(kind, pattern)
     return re.sub(pattern, lambda m: new.replace("&", m[0]), known, count=0 if kind == "/" else 1)
+
+
+def printed_words(commands: Iterable[ResolvedCommand]) -> list[str]:
+    """What a `$(...)` that runs `commands` may print as it stands: an operand of one of them (`echo`, `ls`,
+    `realpath` and `find` print theirs), and `.` for `pwd`. Words that look like a path come first."""
+    commands = list(commands)
+    words = ["." for rc in commands if rc.program == "pwd"]
+    words += [
+        word
+        for rc in commands
+        for word in rc.argv[1:]
+        if not word.startswith("-") and "SUBST" not in word and len(word) <= 200
+    ]
+    plain = dict.fromkeys(word for word in words if _PLAIN.fullmatch(word))
+    return sorted(plain, key=lambda word: _PATH_LIKE.search(word) is None)[:_MOST_WORDS]
+
+
+def fillings(
+    choices: Mapping[str, Sequence[str]], one_at_a_time: bool = True
+) -> list[dict[str, str]]:
+    """Ways to put a printed word in the place of a `$(...)`, each named by its text. In one, the others
+    left as they are (each one's first words first, `MOST_ALONE` in all); in all at once, where the
+    combinations are few; then in two, in three and so on, `MOST_PRINTED` of those."""
+    few = bool(choices) and prod(map(len, choices.values())) <= MOST_PRINTED
+    every = product(*choices.values()) if few else []
+    together = [dict(zip(choices, words, strict=True)) for words in every]
+    if len(choices) < 2 or not one_at_a_time:
+        return together
+    ranks = zip_longest(*([{place: word} for word in words] for place, words in choices.items()))
+    alone = [one for rank in ranks for one in rank if one is not None]
+    return alone[:MOST_ALONE] + together + list(islice(_in_some(choices), MOST_PRINTED))
+
+
+def _in_some(choices: Mapping[str, Sequence[str]]) -> Iterator[dict[str, str]]:
+    """A word in each of two places, then of three, up to all but one."""
+    for size in range(2, len(choices)):
+        for places in combinations(choices, size):
+            for words in product(*(choices[place] for place in places)):
+                yield dict(zip(places, words, strict=True))

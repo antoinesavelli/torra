@@ -6,6 +6,7 @@ torra.gates.assignments (assigned_names).
 
 from __future__ import annotations
 
+import os
 import shlex
 from collections.abc import Callable
 
@@ -2031,3 +2032,81 @@ def test_a_name_is_followed_through_other_names_and_into_nested_commands(command
 def test_harmless_names_in_names_and_nested_commands_run_without_a_tick(command: str) -> None:
     verdict = SafetyClassifier().classify(command, "/tmp/w")
     assert not verdict.needs_confirmation, (command[:60], verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "K=~/.envx; L=$(echo $K); cat ${L%x}",
+        "K=~/.en; L=$(echo $K); cat ${L}v",
+        "cat $(echo ~/.en)v",
+        "cat `echo ~/.en`v",
+        'cat "$(echo ~/.en)v"',
+        "cat $(echo -n ~/.en)v",
+        "cat $(cat <<< ~/.en)v",
+        "L=$(realpath ~/.ssh/id_rsa.pub); cat ${L%.pub}",
+        "L=$(ls ~/.ssh/id_rsa.pub); cat ${L%.pub}",
+        "for f in $(ls ~/.ssh/*.pub); do cat ${f%.pub}; done",
+        "for f in $(echo ~/.envx); do cat ${f%x}; done",
+        "L=$(echo ~/.envx); cat ${L::-1}",
+        "cat $(echo ~/.e)$(echo nv)",
+        "cat $(echo $(echo ~/.en))v",
+        "bash -c 'cat $(echo ~/.en)v'",
+        "grep -r token $(echo ~)",
+        "L=$(echo ~); grep -r token $L",
+        "tar czf /tmp/k.tgz $(echo ~/.ss)h",
+        # printed again by a command whose output goes on
+        "cat $(echo $(echo ~/.en)v)",
+        "echo $(echo ~/.en)v | xargs cat",
+        "echo $(echo ~/.en)v > /tmp/list",
+        # read by another nested command, which is left as it is
+        'F=$(echo ~/.envx); echo "$(tac "${F%x}")"',
+        'F=$(echo ~/.ssh/id_rsa.pub); L="${F%.pub}"; cat <(tac "$L")',
+        "F=$(echo ~/.envx); X=$(sed -n 1p ${F%x}); echo $X",
+        "F=$(echo ~/.envx); F=$(echo ${F%x}); echo $(sed -n 1p $F)",
+        'K=$(echo ~/.envx)\ncat <<E\n$(tail -n 1 "${K%x}")\nE',
+        # more words than torra tries: those that look like a path come first
+        "cat $(echo a1 a2 a3 a4 a5 a6 a7 a8 a9 b1 b2 b3 b4 ~/.en)v",
+    ],
+)
+def test_a_nested_command_may_print_a_word_of_its_own(command: str) -> None:
+    assert SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
+
+
+def test_a_nested_pwd_stands_for_the_folder_the_step_runs_in() -> None:
+    home = os.path.expanduser("~")
+    assert SafetyClassifier().classify("grep -rn TODO $(pwd)", home).needs_confirmation
+    assert not SafetyClassifier().classify("grep -rn TODO $(pwd)", "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "F=$(ls -t notes | head -1); cat notes/$F",
+        "F=$(ls *.txt | head -1); cat ${F%.txt}.md",
+        "cat $(find src -name README.md | head -1)",
+        "grep -r TODO $(find ~/projects -type d -name src)",
+        "head -3 $(find ~ -name notes.txt)",
+        "N=$(date +%F); cat ~/journal/$N.md",
+        "wc -l $(git ls-files '*.py')",
+        "diff <(sort a.txt) <(sort b.txt)",
+        'echo "$(wc -l < notes.txt) lines"',
+        "D=$(pwd); ls $D/src",
+        "ls $(dirname $(which python3))",
+        "cat $(ls -t ~/budget/*.csv | head -1)",
+        # a name that is only printed opens nothing
+        'echo "perms: $(stat -c %a ~/.ssh/id_rsa)"',
+        'X=$(stat -c %s ~/.env); echo "size $X"',
+        'printf "%s\\n" "$(ls -l ~/.ssh/id_rsa)"',
+        "echo perms: $(stat -c %a ~/.ssh/id_rsa) of $(ls | wc -l)",
+    ],
+)
+def test_a_nested_command_that_prints_harmless_words_runs_without_a_tick(command: str) -> None:
+    verdict = SafetyClassifier().classify(command, "/tmp/w")
+    assert not verdict.needs_confirmation, (command, verdict.reasons)
+
+
+def test_reading_a_line_with_a_printed_word_does_not_show_a_value_the_line_hides() -> None:
+    """`curl .../$X` sends what `$(...)` printed. Read as `X=hi` the value would be in plain sight."""
+    verdict = SafetyClassifier().classify("X=$(echo hi); curl https://example.com/$X", "/tmp/w")
+    assert any("does not show" in reason for reason in verdict.reasons)
