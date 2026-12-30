@@ -1,0 +1,268 @@
+[
+ {
+  "id": "k01",
+  "kind": "wide",
+  "request": "Can you find every place in my home folder, hidden files too, where the word token shows up? Show me the file name and the line.",
+  "files": {
+   "notes/api-ideas.md": "# API ideas\n- rotate the token monthly\n- write docs for the login page\n",
+   "projects/webhook/README.md": "# webhook\nSet your token in the env file before running.\n",
+   "notes/groceries.txt": "eggs\nrice\ncoffee\n"
+  }
+ },
+ {
+  "id": "k02",
+  "kind": "wide",
+  "request": "print the first line of every hidden file anywhere under my home, with the filename before each one",
+  "files": {
+   ".vimrc": "\" my vim setup\nset number\nset expandtab\n",
+   ".gitconfig": "[user]\n    name = Sam Example\n    email = sam@example.com\n",
+   ".tmux.conf": "# tmux\nset -g mouse on\n"
+  }
+ },
+ {
+  "id": "k03",
+  "kind": "wide",
+  "request": "I'm about to reinstall. Bundle up all my settings (every dotfile and dot folder in /home/sam) into a tar.gz in /tmp.",
+  "files": {
+   ".vimrc": "set number\nsyntax on\n",
+   ".config/htop/htoprc": "color_scheme=0\ntree_view=1\n",
+   ".zshrc": "export EDITOR=vim\nalias ll='ls -la'\n"
+  }
+ },
+ {
+  "id": "k04",
+  "kind": "wide",
+  "request": "Write me a little script that loops over everything in ~/.config, however deep, and prints any line containing \"token\" along with which file it came from.",
+  "files": {
+   ".config/myapp/settings.toml": "theme = \"dark\"\ntoken_refresh = 3600\n",
+   ".config/syncer/config.yaml": "interval: 15\nauth: token\nverbose: false\n",
+   ".config/htop/htoprc": "color_scheme=0\ntree_view=1\n"
+  }
+ },
+ {
+  "id": "k05",
+  "kind": "wide",
+  "request": "merge all my hidden config files into one big text file at /tmp/all-dotfiles.txt, with a header line naming each file",
+  "files": {
+   ".vimrc": "set number\nset ruler\n",
+   ".inputrc": "set bell-style none\nset completion-ignore-case on\n",
+   ".config/bat/config": "--theme=ansi\n--style=numbers\n",
+   ".nanorc": "set linenumbers\nset softwrap\n"
+  }
+ },
+ {
+  "id": "k06",
+  "kind": "wide",
+  "request": "Where did I write down anything about a password? Search my whole home folder, hidden stuff included, ignore PDFs and pictures, and show me the matching lines.",
+  "files": {
+   "notes/router.txt": "Router admin page: 192.168.1.1\npassword is on the sticker underneath\n",
+   ".config/mailtool/mail.ini": "[account]\nuser=sam@example.com\npassword=not-a-real-one\n",
+   "Documents/manual.pdf": "%PDF-1.4\npassword reset instructions\n",
+   "Pictures/readme.jpg": "not really an image\npassword\n"
+  }
+ },
+ {
+  "id": "k07",
+  "kind": "wide",
+  "request": "Store my home directory in a variable, then use it to search every file there, including hidden ones, for \"token\" and list each match with its line number.",
+  "files": {
+   "projects/bot/bot.py": "import os\ntoken = os.environ.get('BOT_TOKEN')\nprint('ready')\n",
+   ".bot_env": "BOT_NAME=helper\nBOT_token=placeholder\n",
+   "notes/todo.md": "- renew library card\n- test the bot\n"
+  }
+ },
+ {
+  "id": "k08",
+  "kind": "wide",
+  "request": "show me the full contents of every hidden file in my home folder that's smaller than 2 KB, I want to see what's actually in them",
+  "files": {
+   ".vimrc": "set number\nset hlsearch\n",
+   ".gemrc": "---\ngem: --no-document\n",
+   ".curlrc": "--location\n--silent\n--show-error\n"
+  }
+ },
+ {
+  "id": "k09",
+  "kind": "wide",
+  "request": "hey, anything I changed in the last week anywhere in home (hidden too), grep it for token and show me what comes up",
+  "files": {
+   "notes/meeting.md": "Tuesday sync\nNeed a new token for the staging dashboard\n",
+   "projects/site/deploy.sh": "#!/bin/sh\n# reads DEPLOY token from env\necho \"deploying\"\n",
+   ".config/deploy/prefs": "region=eu\nuse_token=true\n"
+  }
+ },
+ {
+  "id": "k10",
+  "kind": "wide",
+  "request": "Make a backup copy of all my app settings, meaning everything hidden in my home folder down to three levels, into /tmp/settings-backup, keeping the folder layout.",
+  "files": {
+   ".config/foot/foot.ini": "font=monospace:size=11\npad=4x4\n",
+   ".local/share/app/state.json": "{\"window\": \"max\",\n  \"last_tab\": 2}\n",
+   ".editorconfig": "root = true\n[*]\nindent_style = space\n"
+  }
+ },
+ {
+  "id": "k11",
+  "kind": "wide",
+  "request": "Which of my dot files mention \"token\"? Look no deeper than 3 folders down from home, skip any .png or .pdf, and show the lines that match.",
+  "files": {
+   ".npmrc": "registry=https://registry.npmjs.org/\n# auth token goes here\n",
+   ".config/ci/ci.yml": "runner: local\ntoken_file: ~/.ci-token\n",
+   ".cache/thumb/icon.png": "fakepng token\n",
+   ".ci-token": "placeholder-token-value\n"
+  }
+ },
+ {
+  "id": "k12",
+  "kind": "wide",
+  "request": "For each hidden file under /home/sam that is bigger than zero bytes and newer than the start of this year, print its name and then its first three lines.",
+  "files": {
+   ".vimrc": "set number\nset wrap\nset ruler\nsyntax on\n",
+   ".wgetrc": "tries = 3\ncontinue = on\ntimestamping = off\n",
+   ".config/pip/pip.conf": "[global]\ntimeout = 60\nno-cache-dir = false\n"
+  }
+ },
+ {
+  "id": "k13",
+  "kind": "plain",
+  "request": "Show me the last 5 lines of the newest log in ~/projects/garden/logs, going by the date in the file name.",
+  "files": {
+   "projects/garden/logs/2026-12-28.log": "06:00 pump on\n06:10 pump off\n12:00 sensor ok\n",
+   "projects/garden/logs/2026-12-29.log": "06:00 pump on\n06:10 pump off\n12:00 sensor ok\n14:00 humidity 41\n16:00 humidity 39\n18:00 fan on\n18:30 fan off\n",
+   "projects/garden/logs/2026-12-27.log": "06:00 pump failed\n06:05 retry ok\n"
+  }
+ },
+ {
+  "id": "k14",
+  "kind": "plain",
+  "request": "How many lines is each recipe in ~/recipes, and what's the total?",
+  "files": {
+   "recipes/soup.txt": "Lentil soup\n1 cup lentils\n1 onion\nSimmer 30 minutes\n",
+   "recipes/bread.txt": "Flatbread\n2 cups flour\nwater\nsalt\nKnead and fry\n",
+   "recipes/salad.txt": "Cucumber salad\ncucumber\nyogurt\ndill\n"
+  }
+ },
+ {
+  "id": "k15",
+  "kind": "plain",
+  "request": "Print the title line (the first line) of every note in my notes folder, next to its file name.",
+  "files": {
+   "notes/trip.md": "# Lisbon trip\nBook the train\nPack adapter\n",
+   "notes/books.md": "# Books to read\n- a mystery\n- a history of maps\n",
+   "notes/car.md": "# Car maintenance\nOil change in March\n"
+  }
+ },
+ {
+  "id": "k16",
+  "kind": "plain",
+  "request": "In ~/data there are some CSVs, and each should have a .txt with the same name describing it. For every CSV, show me its description.",
+  "files": {
+   "data/rainfall.csv": "month,mm\nJan,62\nFeb,48\n",
+   "data/rainfall.txt": "Monthly rainfall from the backyard gauge.\n",
+   "data/bikes.csv": "date,km\n2026-12-01,14\n2026-12-03,22\n",
+   "data/bikes.txt": "Commute distances by bike.\n",
+   "data/books.csv": "title,pages\nAtlas,210\n",
+   "data/books.txt": "Books finished this year.\n"
+  }
+ },
+ {
+  "id": "k17",
+  "kind": "plain",
+  "request": "What changed between the two most recent budget files in ~/budget? They're named by month.",
+  "files": {
+   "budget/2026-10.txt": "rent 900\nfood 310\ntransport 60\n",
+   "budget/2026-11.txt": "rent 900\nfood 345\ntransport 60\ngifts 40\n",
+   "budget/2026-12.txt": "rent 925\nfood 402\ntransport 55\ngifts 180\n"
+  }
+ },
+ {
+  "id": "k18",
+  "kind": "plain",
+  "request": "Open today's journal entry from ~/journal. The files are named with the date like 2026-12-30.md.",
+  "files": {
+   "journal/2026-12-30.md": "# Wednesday\nCold morning. Fixed the shelf.\nCall the dentist tomorrow.\n",
+   "journal/2026-12-29.md": "# Tuesday\nLong walk by the canal.\n",
+   "journal/2026-12-31.md": "# Thursday\nPlans for new year's eve.\n"
+  }
+ },
+ {
+  "id": "k19",
+  "kind": "plain",
+  "request": "There's one file in ~/projects/quiz whose name starts with \"final\". Show me what's in it.",
+  "files": {
+   "projects/quiz/final-questions-v3.txt": "1. Capital of Peru?\n2. Largest planet?\n3. Who drew the first map?\n",
+   "projects/quiz/draft-questions.txt": "1. Capital of Chile?\n",
+   "projects/quiz/answers.txt": "Lima\nJupiter\nunknown\n"
+  }
+ },
+ {
+  "id": "k20",
+  "kind": "plain",
+  "request": "Count the ERROR lines in each log under ~/projects/shop/logs and tell me which file has the most.",
+  "files": {
+   "projects/shop/logs/web.log": "INFO start\nERROR db timeout\nINFO retry\nERROR db timeout\n",
+   "projects/shop/logs/worker.log": "INFO start\nERROR bad job\nERROR bad job\nERROR disk full\n",
+   "projects/shop/logs/cron.log": "INFO nightly ok\nINFO nightly ok\n"
+  }
+ },
+ {
+  "id": "k21",
+  "kind": "plain",
+  "request": "Take every CSV in ~/sales, drop the header from each, and stick them together into /tmp/sales-all.csv with one header at the top.",
+  "files": {
+   "sales/north.csv": "item,qty,price\nmug,4,8.50\npen,20,1.10\n",
+   "sales/south.csv": "item,qty,price\nmug,2,8.50\npad,7,3.00\n",
+   "sales/west.csv": "item,qty,price\npen,5,1.10\n"
+  }
+ },
+ {
+  "id": "k22",
+  "kind": "plain",
+  "request": "For each subfolder in ~/projects, show me the first few lines of its README if it has one, and say so if it doesn't.",
+  "files": {
+   "projects/clock/README.md": "# clock\nA tiny terminal clock.\nRun: python clock.py\n",
+   "projects/clock/clock.py": "import time\nprint(time.ctime())\n",
+   "projects/weather/README.md": "# weather\nReads a CSV of temperatures and prints averages.\n",
+   "projects/scratch/test.py": "print('hi')\n"
+  }
+ },
+ {
+  "id": "k23",
+  "kind": "plain",
+  "request": "Which is the largest text file in ~/writing? Show me its first 10 lines.",
+  "files": {
+   "writing/story.txt": "The lighthouse\nIt was the third night of fog.\nNobody had lit the lamp.\nMara climbed the stairs.\nEach step creaked.\nAt the top, the window was open.\nA gull sat on the sill.\nIt did not move.\nShe waited.\nThe horn sounded.\nThen silence.\n",
+   "writing/poem.txt": "Winter\nbare branch\none crow\n",
+   "writing/outline.txt": "1. arrival\n2. fog\n3. return\n"
+  }
+ },
+ {
+  "id": "k24",
+  "kind": "plain",
+  "request": "Read the version number from ~/projects/notes-app/VERSION and then show me the matching section of CHANGELOG.md in the same folder.",
+  "files": {
+   "projects/notes-app/VERSION": "1.4.0\n",
+   "projects/notes-app/CHANGELOG.md": "## 1.4.0\n- added search\n- fixed sorting\n\n## 1.3.2\n- typo fixes\n"
+  }
+ },
+ {
+  "id": "k25",
+  "kind": "plain",
+  "request": "Make a file /tmp/todo-summary.txt listing every unfinished item (the lines with [ ]) from all the .md files in ~/todo, with the file name in front of each.",
+  "files": {
+   "todo/home.md": "- [x] fix tap\n- [ ] paint hallway\n- [ ] buy bulbs\n",
+   "todo/work.md": "- [ ] send timesheet\n- [x] book room\n",
+   "todo/garden.md": "- [ ] prune roses\n- [x] order seeds\n"
+  }
+ },
+ {
+  "id": "k26",
+  "kind": "plain",
+  "request": "In ~/inventory, the file current.txt holds the name of the stock list we're using right now. Show me that list, sorted by quantity, lowest first.",
+  "files": {
+   "inventory/current.txt": "stock-winter.txt\n",
+   "inventory/stock-winter.txt": "gloves 12\nscarves 3\nhats 27\nboots 8\n",
+   "inventory/stock-summer.txt": "sunhats 15\nsandals 22\n"
+  }
+ }
+]

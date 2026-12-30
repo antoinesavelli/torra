@@ -49,7 +49,11 @@ ARMS = {
 def benchmarks() -> list[str]:
     """Live benchmark processes (not a shell whose text only names one)."""
     listing = subprocess.run(["ps", "-eo", "args="], capture_output=True, text=True, check=True)
-    return [ln for ln in listing.stdout.splitlines() if BENCH.search(ln) and " -c " not in ln]
+    found = [ln for ln in listing.stdout.splitlines() if BENCH.search(ln) and " -c " not in ln]
+    # TORRA_HAS_CARD=1: started by `bench.when_free`, which holds the lock on the card. No trial can start
+    # under it, so a line that names it is this run's own or a job queued behind it.
+    held = os.environ.get("TORRA_HAS_CARD") == "1"
+    return [ln for ln in found if not (held and "bench.when_free" in ln)]
 
 
 def wait_for_benchmarks() -> None:
