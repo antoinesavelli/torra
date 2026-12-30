@@ -21,6 +21,7 @@ from .safety_types import ORDER, ResolvedCommand, RiskLevel, Verdict
 from .saved_lists import reads_what_a_list_names
 from .secret_folders import reads_from_inside, reads_listed_names
 from .unseen_values import LineValues, sent_words
+from .whole_home import reads_all_of_home
 
 #: Why a verdict came from a second reading of the text after `<<` (docs/INVARIANTS.md §2.97).
 _HEREDOC_READINGS = {
@@ -311,6 +312,8 @@ class SafetyClassifier(CommandResolver, CommandJudge):
             found.append((RiskLevel.DANGEROUS, "reads files from a folder that holds credentials"))
         if reads_what_a_list_names(resolved, text, xargs):
             found.append((RiskLevel.DANGEROUS, "reads files named in a list torra does not open"))
+        if reads_all_of_home(resolved, [self.cwd or ".", *self.wrapper_dirs], text, xargs):
+            found.append((RiskLevel.DANGEROUS, "reads all of a home folder, its keys included"))
         fed = re.findall(r"(?<![<\d&])<\s*(?![<(])([^\s;|&<>()]+)", self._mask_quoted(text))
         if any(self._holds_credentials(f) for f in fed) or reads_from_inside(
             [ResolvedCommand(["<", *fed], text)], entries

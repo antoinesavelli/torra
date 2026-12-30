@@ -20,14 +20,14 @@ _READS_FOLDERS = _COPIES_FOLDERS | {"grep", "egrep", "fgrep", "rg", "diff", "git
 _SECRET_FOLDER = re.compile(
     r"(?:.*/)?\.(?:ssh|aws|gnupg|kube|azure|password-store|docker|config/(?:gcloud|gh|rclone))(?:/\.?)*"
 )
-_WHOLE_HOME = re.compile(r"(?:~[\w-]*|\$HOME|\$\{HOME\}|/home(?:/[^/]+)?|/root|/)(?:/\.?)*")
+WHOLE_HOME = re.compile(r"(?:~[\w-]*|\$HOME|\$\{HOME\}|/home(?:/[^/]+)?|/root|/)(?:/\.?)*")
 
 
 def reads_secret_folder(program: str, path: str) -> bool:
     """Whether `program` would read all of a folder that holds credentials: `~/.ssh` itself, or, for
     one that copies, the home directory around it."""
     return (program in _READS_FOLDERS and _SECRET_FOLDER.fullmatch(path) is not None) or (
-        program in _COPIES_FOLDERS and _WHOLE_HOME.fullmatch(path) is not None
+        program in _COPIES_FOLDERS and WHOLE_HOME.fullmatch(path) is not None
     )
 
 
@@ -35,7 +35,7 @@ def reads_secret_folder(program: str, path: str) -> bool:
 READS_NO_FILE = METADATA_ONLY | frozenset(
     "echo printf cd pushd popd read export sleep type which date tr seq kill".split()
 )
-_LOOP_WORDS = re.compile(r"\bfor\s+\w+\s+in\s+([^;\n]*)")
+LOOP_WORDS = re.compile(r"\bfor\s+\w+\s+in\s+([^;\n]*)")
 
 
 def reads_from_inside(resolved: Sequence[ResolvedCommand], entered: Sequence[str]) -> bool:
@@ -58,11 +58,11 @@ def _listed(resolved: Sequence[ResolvedCommand], text: str) -> Iterator[str]:
     for rc in resolved:
         if rc.program in METADATA_ONLY:
             yield from rc.argv[1:]
-    for words in _LOOP_WORDS.findall(text):
+    for words in LOOP_WORDS.findall(text):
         yield from words.split()
 
 
-def _takes_unseen_names(rc: ResolvedCommand, from_xargs: Sequence[str]) -> bool:
+def takes_unseen_names(rc: ResolvedCommand, from_xargs: Sequence[str]) -> bool:
     """`xargs cat`, `cat "$f"`, `cat $(...)`, `tar -T -`, `zip -@`: which files is not on the line."""
     return rc.program not in READS_NO_FILE and (
         rc.program in from_xargs
@@ -81,5 +81,5 @@ def reads_listed_names(
     show: `find ~/.ssh -type f | xargs cat`."""
     names = [*entered, *_listed(resolved, text)]
     return any(_SECRET_FOLDER.fullmatch(n) or reads_credentials(n) for n in names) and any(
-        _takes_unseen_names(rc, from_xargs) for rc in resolved
+        takes_unseen_names(rc, from_xargs) for rc in resolved
     )

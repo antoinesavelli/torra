@@ -1,0 +1,197 @@
+"""Reading all of a home folder asks: its keys are in it, though the line names none (2026-12-30)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from torra.gates import SafetyClassifier
+from torra.gates.known_programs import reads_credentials
+from torra.gates.whole_home import KEY_FILES
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "find ~ -type f | xargs cat",
+        "find ~ | xargs cat",
+        "find $HOME -type f | xargs head",
+        "find /home -type f | xargs cat",
+        "find /home/me -type f -print0 | xargs -0 cat",
+        "find / -type f | xargs cat",
+        "find ~/ -type f -size -10k | xargs cat",
+        "find ~ -type f -newer x | xargs tail",
+        "find ~ -name '*' | xargs cat",
+        "find ~ -not -name '*.log' | xargs cat",
+        "find ~ ! -name '*.log' -type f | xargs cat",
+        "find ~ -maxdepth 3 -type f | xargs cat",
+        "find ~ -name '*rsa*' | xargs cat",
+        "find ~ -path '*ssh*' | xargs cat",
+        "find ~ -name 'id*' | xargs cat",
+        "find ~ -name '.*' | xargs cat",
+        "find ~ -type f | grep ssh | xargs cat",
+        'find ~ -type f | while read f; do cat "$f"; done',
+        'for f in $(find ~ -type f); do cat "$f"; done',
+        "cat $(find ~ -type f)",
+        "F=$(find ~ -type f); cat $F",
+        "find ~ -type f | tar cf k.tar -T -",
+        "find ~ | zip k.zip -@",
+        "cd ~ && find . -type f | xargs cat",
+        "cd && find . -type f | xargs cat",
+        "cd ~ && find -type f | xargs cat",
+        "cd / && find . | xargs cat",
+        "ls -A ~ | xargs cat",
+        "ls -R ~ | xargs cat",
+        "ls -a ~/ | xargs cat",
+        "grep -r '' ~",
+        "grep -r . ~",
+        "grep -rn KEY ~",
+        "grep -R KEY $HOME",
+        "grep -r KEY /",
+        "grep -r KEY /home/me",
+        "rg KEY ~ --hidden",
+        "rg -uu KEY ~",
+        "cd ~ && grep -r KEY .",
+        "cd ~ && grep -r KEY",
+        "grep -rl KEY ~ | xargs cat",
+        "grep -rh KEY ~/",
+        "cat ~/.*",
+        "cat ~/.*/*",
+        "head ~/.[a-z]*/*",
+        "cat /home/*/.*/*",
+        "diff -r ~ /tmp/x",
+        "sed -n 1p $(find ~ -type f)",
+        "awk 1 $(find ~ -type f)",
+        "find ~ -type f | xargs grep KEY",
+        "find ~ -type f | xargs -n1 sed -n p",
+        "git grep --no-index KEY ~",
+        "sort $(find ~ -type f)",
+        "cd ~; cat .*/*",
+        'cd ~; for f in .*/*; do cat "$f"; done',
+        "find ~ -type f | sort | xargs cat",
+        "env -C ~ grep -r KEY .",
+        "grep KEY -r ~",
+        "grep -re KEY ~",
+        "grep -r --regexp=KEY ~",
+        "grep -r KEY -A 3 /home/me",
+        "cd ~ && grep -r KEY -A 3",
+        "grep -r KEY --include '*.env' ~",
+        "grep -r KEY --include='id_*' ~",
+        "grep -r KEY --exclude-dir=proj ~",
+        "rg KEY ~ -g '!*.log'",
+        "cat ~/.??*/*",
+        "head ~/.[!.]*",
+        "tac $HOME/.*/*",
+        "grep KEY ~/.*/*",
+        "cat ~/.s*/*",
+        "cat ~/.*/id*",
+        "cd ~/proj && cat ../.*/*",
+        "cd /tmp && cat ~/.*/*",
+        "find ~ ~/x -type f | xargs cat",
+        "find -L ~ -type f | xargs cat",
+        "du -a ~ | cut -f2 | xargs cat",
+        "ls -d ~/.*/* | xargs cat",
+        "echo ~/.*/* | xargs cat",
+        'for f in ~/.*/*; do cat "$f"; done',
+        "cp ~/.*/* /tmp/w/out",
+        "zgrep -r KEY ~",
+        "sudo find /root -type f | xargs cat",
+        "find ~ -name '*.py' -o -type f -name '*' | xargs cat",
+        "find ~/. -type f | xargs cat",
+        "find ~//  -type f | xargs cat",
+        "find ~/proj/.. -type f | xargs cat",
+        "find ~ -iname '*.JSON' | xargs cat",
+        "rg -L KEY ~",
+        "diff -rc ~ /tmp/x",
+        "diff -rl ~ /tmp/x",
+        "grep -rel ~",
+        "grep -r -e l ~",
+        "rg -ec ~",
+        "git diff --no-index ~ /tmp/x",
+    ],
+)
+def test_reading_all_of_home_asks(command: str) -> None:
+    assert SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "find ~ -name '*.py' | xargs cat",
+        "find ~ -name '*.md' -type f | xargs grep foo",
+        "find ~ -iname 'notes*' | xargs head",
+        "find ~ -type f | wc -l",
+        "find ~ -type f | head",
+        "find ~ -type f | xargs ls -la",
+        "find ~ -type f | xargs stat",
+        "find ~ -type f | xargs du -ch",
+        "find ~ -name node_modules",
+        "find ~/proj -type f | xargs cat",
+        "find ~/proj -type f | xargs grep foo",
+        "find . -type f | xargs cat",
+        "cd ~/proj && find . -type f | xargs cat",
+        "cd ~ && cat notes.txt",
+        "cd ~ && ls",
+        "ls ~",
+        "ls -la ~",
+        "ls -R ~",
+        "grep -r foo ~/proj",
+        "grep -r foo .",
+        "grep foo ~/notes.txt",
+        "rg foo ~/proj",
+        "cat ~/notes.txt",
+        "cat ~/proj/*.md",
+        "cat ~/*.txt",
+        "grep -rl foo ~/proj | xargs cat",
+        "for f in $(find ~ -name '*.sh'); do head -1 \"$f\"; done",
+        "du -sh ~",
+        "grep -rl KEY ~",
+        "grep -rc KEY ~/proj",
+        "find ~ -name '*.c' | xargs cat",
+        "find ~ -path '*opencode*' -type f | xargs cat",
+        "find ~ -name '*.py' -o -name '*.js' | xargs cat",
+        "grep -r KEY --include='*.py' ~",
+        "grep -rn KEY --include '*.md' --include '*.txt' ~",
+        "rg KEY ~ -g '*.py'",
+        "grep -r / src",
+        "grep -rn '~' docs",
+        "cat ~/*/*",
+        "ls -d ~/.*",
+        "ls ~/.*/",
+        "echo ~/.*",
+        "cd ~ && cd proj && grep -r KEY .",
+        "cd ~ && git -C proj status",
+        "find ~ -type d | xargs ls",
+        "cat src/*/*.py",
+        "cat .github/*/*",
+        "cat /srv/.*/*",
+        "grep foo /etc/*",
+        "find / -name '*.py' | xargs grep foo",
+        "rg --files ~/proj | xargs cat",
+        "grep -rlie KEY ~",
+        "grep -rq KEY ~",
+        "rg -l KEY ~",
+        "rg --files ~",
+        "diff -rq ~ /tmp/x",
+    ],
+)
+def test_listing_home_or_reading_names_no_key_has_still_runs(command: str) -> None:
+    assert not SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize("command", ["grep -r KEY .", "find . -type f | xargs cat", "cat .*/*"])
+def test_a_relative_read_asks_when_the_step_or_torra_is_in_home(
+    command: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    classify = SafetyClassifier().classify
+    assert classify(command, "~").needs_confirmation
+    assert classify(command, "/home/me").needs_confirmation
+    monkeypatch.chdir("/")
+    assert classify(command).needs_confirmation is (command != "cat .*/*")
+    monkeypatch.chdir(tmp_path)
+    assert not classify(command).needs_confirmation
+
+
+def test_every_sample_key_is_one_torra_treats_as_a_credential() -> None:
+    assert [k for k in KEY_FILES if not reads_credentials(f"/home/me/{k}")] == []

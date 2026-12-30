@@ -1183,7 +1183,7 @@ corrupted the file.
 `tests/test_remote_files.py`, the hostile-reply cases in `tests/test_agent.py`
 **See:** §2.66, §2.72
 
-### 2.74 Second review round: what a credential read is, what the audit file holds, what a hostile model field can do
+### 2.74 What a credential read is, what the audit file holds, what a hostile model field can do
 
 **Rule:**
 - `reads_credentials` also sees `key=value` operands (`dd if=.env`), shell globs that could expand to a
@@ -1192,8 +1192,9 @@ corrupted the file.
   azure and `gh` directories, in any case.
 - A `< file` redirect is checked the same way (`_context_findings`); a string constant naming a credential
   inside an inline `python -c` makes it ask; `printenv` with no names, or a secret-sounding name, asks.
-- So does showing or copying a file named only in another (`xargs cat < list`, `tar -T list`): an earlier step
-  can put key names there (`tests/test_saved_lists.py`). Listing them runs.
+- So does showing or copying a file named in another (`xargs cat < list`, `tar -T list`): an earlier step
+  can put keys there (`tests/test_saved_lists.py`). So does reading all of home (`grep -r KEY ~`),
+  but not by names no key has (`tests/test_whole_home.py`).
 - `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before the write, one
   string at a time so a line-end pattern cannot eat a closing quote.
 - Every unbounded quantifier in `REDACTIONS` is bounded, and a `Cookie:` header is redacted mid-line as well
@@ -1201,16 +1202,13 @@ corrupted the file.
 - A hostile task field (a path with a NUL byte or over 4096 characters, a non-string entry, a non-list
   `rollback`, an `estimated_seconds` too large for a float, a JSON integer past the parser's digit limit) is
   a `TaskSpecError`/`ReplyError`, not a traceback.
-- `resume.load` tolerates a path the filesystem rejects, and `_pid_alive` tolerates a pid outside the
-  platform's range.
-- `UndoGenerator.cleanup` clears its snapshot list, so a later plan's undo coverage cannot count a deleted
-  shadow copy.
+- `resume.load` tolerates a path the filesystem rejects, and `_pid_alive` a pid out of range.
+- `UndoGenerator.cleanup` clears its snapshot list, so a later plan cannot count a deleted copy.
 - Service restore never stops a unit whose state was `unknown`.
 - More read-only diagnostics need no tick: `lsns lvs pvs vgs acpi glxinfo fc-list upower`, `swapon --show`,
   `zpool`/`zfs` queries, `rfkill list`, `ethtool` without its writing flags, `gsettings get`, `wpctl
   status`, `arecord -l`, `hdparm -I/-i`, `xrandr --query`, `systemd-resolve --status`, `go version`,
-  compiler `--version`, `python -m pip list`, and `fdisk`/`parted`/`sfdisk`/`sgdisk` when they only list or
-  print.
+  compiler `--version`, `python -m pip list`, and `fdisk`/`parted`/`sfdisk`/`sgdisk` when only listing.
 
 **Why:** A second pass over §2.66-2.73 found these, slow redaction patterns and fields that crashed the loop among them.
 **Guarded by:** `tests/test_pipeline.py::test_a_secret_in_the_request_or_a_steps_output_reaches_no_file_on_disk`,

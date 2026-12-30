@@ -154,7 +154,7 @@ def test_reading_a_whole_folder_of_credentials_asks(command: str) -> None:
 
 @pytest.mark.parametrize(
     "command",
-    ["tar cf k.tar ~/Documents", "rsync -a ~/Documents k", "grep -rn x ~", "cp .docker/Dockerfile x",
+    ["tar cf k.tar ~/Documents", "rsync -a ~/Documents k", "grep -rn x ~/Documents", "cp .docker/Dockerfile x",
      "echo ~/.ssh", "cd ~/.ssh && ls", "tar tf k.tar", "grep Host ~/.ssh/config", "tar cf k.tar ."],
 )  # fmt: skip
 def test_a_folder_that_is_not_all_credentials_still_runs(command: str) -> None:
