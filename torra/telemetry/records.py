@@ -24,17 +24,21 @@ __all__ = ["TaskRecord", "TaskLogger", "redact_secrets"]
 #: quote a secret as the request it's commenting on -- goes through the
 #: same scrub instead of a second, drifting copy of these patterns.
 REDACTIONS: list[tuple[str, str]] = [
+    # A key may follow a `_` (`task_sk-...`), which `\b` does not see as its start.
     (r"\b[A-Za-z0-9_-]{20,200}\.[A-Za-z0-9_-]{10,200}\.[A-Za-z0-9_-]{20,200}\b", "<JWT>"),
-    (r"\b(gh[pousr]|github_pat)_[A-Za-z0-9_]{20,}\b", "<GITHUB_TOKEN>"),
-    (r"\bsk-[A-Za-z0-9_-]{20,}", "<API_KEY>"),
-    (r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}", "<API_KEY>"),
-    (r"\b(?:npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{30,}|glpat-[A-Za-z0-9_-]{16,})", "<API_KEY>"),
-    (r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}", "<API_KEY>"),
-    (r"\bxox[abprs]-[A-Za-z0-9-]{10,}", "<SLACK_TOKEN>"),
+    (r"(?<![A-Za-z0-9])(gh[pousr]|github_pat)_[A-Za-z0-9_]{20,}\b", "<GITHUB_TOKEN>"),
+    (r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}", "<API_KEY>"),
+    (r"(?<![A-Za-z0-9])[sr]k_(?:live|test)_[A-Za-z0-9]{16,}", "<API_KEY>"),
+    (
+        r"(?<![A-Za-z0-9])(?:npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{30,}|glpat-[A-Za-z0-9_-]{16,})",
+        "<API_KEY>",
+    ),
+    (r"(?<![A-Za-z0-9])SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}", "<API_KEY>"),
+    (r"(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{10,}", "<SLACK_TOKEN>"),
     (r"hooks\.slack\.com/services/[A-Za-z0-9/]+", "hooks.slack.com/services/<REDACTED>"),
-    (r"\bAIza[0-9A-Za-z_-]{30,}", "<API_KEY>"),
-    (r"\bhf_[A-Za-z0-9]{30,}", "<API_KEY>"),
-    (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", "<AWS_KEY>"),
+    (r"(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{30,}", "<API_KEY>"),
+    (r"(?<![A-Za-z0-9])hf_[A-Za-z0-9]{30,}", "<API_KEY>"),
+    (r"(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])", "<AWS_KEY>"),
     (r"(?i)\bauthorization:\s*(?:basic|bearer|token)\s+\S+", "Authorization: <REDACTED>"),
     (r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}", "Bearer <TOKEN>"),
     (r"(?i)\b((?:set-)?cookie:[ \t]*)[^\r\n]{1,4000}", r"\1<REDACTED>"),

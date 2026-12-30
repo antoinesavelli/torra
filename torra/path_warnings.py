@@ -61,7 +61,7 @@ _CREATES_LAST = frozenset({"cp", "mv", "ln", "install", "rsync"})
 _REDIRECT = re.compile(r"(?<![<&\d])>{1,2}\s*([^\s;|&<>()]+)")
 #: Built at run time: a variable, a glob, brace expansion, or `SUBST`, the placeholder
 #: SafetyClassifier.resolve leaves where a `$(...)` or backtick substitution was.
-_UNKNOWABLE = re.compile(r"[$`*?\[\]{}\n]|SUBST")
+_UNKNOWABLE = re.compile(r"[$`*?\[\]{}\n]|(?<![A-Z])SUBST(?![A-Z])")
 #: The two variables a step's shell is known to share with torra (steps run as the operator).
 #: Seen live 2026-10-12: gpt-oss:20b writes `"$HOME/Downloads/..."`, which used to be skipped.
 _KNOWN_VARIABLE = re.compile(r"\$(?:\{(HOME|USER)\}|(HOME|USER)\b)")

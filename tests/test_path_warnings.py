@@ -669,3 +669,12 @@ def test_a_step_that_may_change_files_is_still_sent_back_for_touches(run: str) -
 
     assert "declares no `touches`" in complaint
     assert "do not make up what it would show" in complaint
+
+
+def test_a_folder_whose_name_holds_the_placeholder_word_is_still_checked() -> None:
+    """Only a whole `SUBST` stands for text torra cannot read."""
+    for path in ("/data/SUBSTITUTIONS.log", "/data/NOSUBST/x"):
+        warnings = _warn(_step(f"cat {path}"))
+        assert len(warnings) == 1 and path in warnings[0]
+    for path in ("/proc/SUBST/fd", "/data/x_SUBST", "/data/SUBST_old"):
+        assert _warn(_step(f"cat {path}")) == []

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from torra.telemetry import (
     CorpusExporter,
     CrashReporter,
@@ -261,6 +263,14 @@ class TestRedaction:
         key = "sk-or-v1-" + "a1b2c3d4" * 6
         scrubbed = TaskLogger(tmp_path / "tasks.jsonl").scrub(f"use {key} for the call")
         assert key[:12] not in scrubbed and "<API_KEY>" in scrubbed
+
+    @pytest.mark.parametrize(
+        "head", ["sk-", "ghp_", "sk_live_", "npm_", "xoxb-", "AIza", "hf_", "AKIA"]
+    )
+    def test_a_key_after_an_underscore_is_redacted(self, tmp_path: Path, head: str) -> None:
+        key = head + ("Q7" * 8 if head == "AKIA" else "Q7" * 20)
+        scrubbed = TaskLogger(tmp_path / "tasks.jsonl").scrub(f"task_{key}")
+        assert "Q7Q7" not in scrubbed and scrubbed.startswith("task_<")
 
     def test_an_env_style_assignment_is_redacted(self, tmp_path: Path) -> None:
         """`\\b` never matches between `_` and `API`, so `NAME_API_KEY=` leaked."""

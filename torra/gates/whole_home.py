@@ -14,7 +14,7 @@ import re
 from collections import deque
 from collections.abc import Iterable, Iterator, Sequence
 from fnmatch import fnmatchcase
-from itertools import dropwhile, takewhile
+from itertools import dropwhile, pairwise, takewhile
 
 from .assignments import REDIRECT
 from .known_programs import REDIRECT_WORD
@@ -28,6 +28,8 @@ KEY_FILES = tuple(
     .config/rclone/rclone.conf .config/gcloud/credentials.db .config/gcloud/credentials.json""".split()
 )
 _HOMES = ("/home/me", "/root")
+#: Another user's home is read as this one, but not through a wildcard, which could match further.
+_ANY_HOME = re.compile(r"^/home/[^/*?\[]+(?=/|$)")
 _HOME_WORD = re.compile(r"(?:~[\w-]*|\$HOME|\$\{HOME\})(?=/|$)")
 _GREPS = frozenset({"grep", "egrep", "fgrep", "zgrep"})
 #: The second form has a value glued on (`-rnC2`, `-re'a.b'`), so no letter before the `r` takes one.
@@ -45,6 +47,12 @@ _GREP_NAMES = re.compile(r"-(?!-)[^efABCmdD]*[lLcq].*|--(?:files|count|quiet|sil
 #: Programs that only list the names in the folders they are given.
 _LISTS = frozenset({"ls", "du", "tree"})
 _NAMES = _LISTS | {"find", "fd", "fdfind"}
+#: What a number may follow and belong to (`-A 3`, `ls -w 80`); any other is a folder or the pattern.
+_TAKES_COUNT = re.compile(
+    r"-(?!-)[a-zA-Z\d]*[ABCmMjd]|--(?:(?:after-|before-)?context|(?:max|min|exact)-[a-z]+|threads)"
+)
+#: What takes the next word whatever it is (`grep -r -e KEY`); to `diff` and `fd` these mean other things.
+_TAKES_WORD = re.compile(r"-(?!-)[^ef]*[ef]|--(?:regexp|file|exclude(?:-dir|-from)?)")
 #: Before the search pattern, these are likely redirects; `<html>` is more likely the pattern itself.
 _LIKELY_REDIRECT = re.compile(r">|[\d&]+[<>]|</dev/null")
 _PATTERN_OPTION = re.compile(r"-(?!-)[a-zA-Z\d]*[ef]|--(?:regexp|file=|files$)")
@@ -101,7 +109,7 @@ class _Find:
             return found
         if word in _FIND_BY and self.words:
             path = self.path.rsplit("/", 1)[-1] if word in ("-name", "-iname") else self.path
-            hit = fnmatchcase(path, self.words.popleft().lower())
+            hit = fnmatchcase(path, _ANY_HOME.sub("/home/me", self.words.popleft().lower()))
             return hit, not hit
         self.shown |= reached and word in _FIND_ACTS
         while word in _FIND_RUNS and self.words and self.words.popleft() not in (";", "+"):
@@ -127,7 +135,7 @@ def _glob_takes_keys(path: str) -> bool:
 def _placed(folder: str, word: str) -> str:
     """Where `word` is, seen from `folder`, with any spelling of home as `/home/me`."""
     word = _HOME_WORD.sub("/home/me", word, count=1) if word[:1] in "~$" else word
-    return os.path.normpath(os.path.join(folder, word))
+    return _ANY_HOME.sub("/home/me", os.path.normpath(os.path.join(folder, word)))
 
 
 def _patterns(argv: Sequence[str]) -> Iterator[str]:
@@ -170,9 +178,20 @@ def _past_pattern(words: Sequence[str]) -> list[str]:
     return [folder for w in either for folder in _no_redirects(w) or ["."]]
 
 
+def _is_value(rc: ResolvedCommand, before: str, word: str) -> bool:
+    """Whether `word` belongs to the option `before` it, so it is no folder and no pattern to look for."""
+    if rc.program in _LISTS:
+        return word.isdigit() and before.startswith("-")
+    if rc.program not in ("diff", "fd", "fdfind") and _TAKES_WORD.fullmatch(before):
+        return True
+    return word.isdigit() and _TAKES_COUNT.fullmatch(before) is not None
+
+
 def _searched(rc: ResolvedCommand) -> list[str] | None:
     """The folders a command goes through (none named is the one it is in), or None if it does not."""
-    words = [w for w in rc.argv[1:] if not w.startswith("-") and not w.isdigit()]
+    words = [
+        w for old, w in pairwise(rc.argv) if not w.startswith("-") and not _is_value(rc, old, w)
+    ]
     if rc.program == "find":
         return _find_folders(rc.argv[1:])
     recurses = any(map(_RECURSES.fullmatch, rc.argv))
@@ -210,12 +229,25 @@ def _with_folders(
         yield rc, folder
 
 
+def _shows_only_names(rc: ResolvedCommand, globbed: bool) -> bool:
+    """Whether a command prints names or counts, not text; `-c` is that to a search, not to `head`."""
+    quiet = _ONLY_NAMES.get(rc.program, _GREP_NAMES)
+    asked = any(map(quiet.fullmatch, rc.argv[1:]))
+    if globbed:
+        searches = rc.program in _GREPS or rc.program in _ONLY_NAMES
+        return rc.program in READS_NO_FILE or (searches and asked)
+    return rc.program in _NAMES or asked
+
+
 def reads_all_of_home(
     resolved: Sequence[ResolvedCommand], starts: Sequence[str], text: str, from_xargs: Sequence[str]
 ) -> bool:
     """Whether the line shows or copies files from all of a home folder, or a glob that takes in keys.
     `starts`: the folders it may begin in, the step's own and any a wrapper names (`env -C DIR`)."""
-    here = os.getcwd()
+    try:
+        here = os.getcwd()
+    except OSError:  # its folder was deleted, and holds nothing to read
+        here = ""
     placed = [pair for s in starts for pair in _with_folders(resolved, _placed(here, s))]
     listed = any(
         _glob_takes_keys(_placed(folder, w))
@@ -224,12 +256,9 @@ def reads_all_of_home(
         for _, folder in placed
     )
     for rc, folder in placed:
-        found = _searches_home(rc, folder)
-        quiet = _ONLY_NAMES.get(rc.program, _GREP_NAMES)
-        names = rc.program in _NAMES or any(map(quiet.fullmatch, rc.argv[1:]))
-        if any(_glob_takes_keys(_placed(folder, w)) for w in rc.argv[1:]):
-            found, names = True, rc.program in READS_NO_FILE
-        if found and not names:
+        globbed = any(_glob_takes_keys(_placed(folder, w)) for w in rc.argv[1:])
+        found = globbed or _searches_home(rc, folder)
+        if found and not _shows_only_names(rc, globbed):
             return True
         listed |= found
     return listed and any(takes_unseen_names(rc, from_xargs) for rc in resolved)
