@@ -194,6 +194,12 @@ PREDICATES: dict[str, Callable[[Sequence[str]], str | None]] = {
     "curl": _curl,
     "tar": _tar,
     "rsync": _rsync_checked,
+    # `-TT CMD`, `--unzip-command CMD`: what zip runs to test the archive (abbreviates to `--unz`)
+    "zip": lambda argv: (
+        None
+        if any("TT" in a or a.startswith("--unz") for a in argv[1:] if a.startswith("-"))
+        else BOUNDED_WRITE
+    ),
     "git": _git,
     "docker": docker_looks,
     "su": _su,

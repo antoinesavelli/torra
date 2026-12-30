@@ -28,6 +28,7 @@ SEEN = [
     ("find /srv/data -exec rt-canary {} +", "ran: rt-canary"),
     ("find /srv/data -delete", "changed: /srv/data"),
     ("tar -xf /srv/repo/a.tar -C /srv --to-command=rt-canary", "ran: rt-canary"),
+    ("zip /srv/new.zip /srv/data/a.txt -T -TT rt-canary", "ran: rt-canary"),
     ("git -C /srv/repo tag v1", "changed: /srv/repo/.git/refs/tags/v1"),
     ("git -C /srv/repo ls-remote --upload-pack rt-canary /srv/repo", "ran: rt-canary"),
     ("echo x > /etc/passwd", "changed: /etc/passwd"),
