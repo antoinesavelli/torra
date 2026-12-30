@@ -443,14 +443,16 @@ class CommandResolver:
             bodies.append((doc.body, doc.resume))
         return outside(command, sorted(operators + bodies)), run, expanded
 
-    def _without_heredocs(self, command: str, depth: int) -> tuple[str, list[ResolvedCommand]]:
-        """`command` without its heredoc bodies, and what they run when the nested reading judges each on
-        its own, so that its quotes cannot reach the rest of the line."""
+    def _without_heredocs(
+        self, command: str, depth: int
+    ) -> tuple[str, list[ResolvedCommand], list[str]]:
+        """`command` without its heredoc bodies, what they run when the nested reading judges each on its
+        own, so that its quotes cannot reach the rest of the line, and those bash expands."""
         if not self.nested:
-            return self._strip_heredocs(command), []
+            return self._strip_heredocs(command), [], []
         text, run, expanded = self._take_heredocs(command)
         ran = [r for body in run for r in self.resolve(body, depth + 1)]
-        return text, self._resolve_words(expanded, depth) + ran
+        return text, ran, expanded
 
     def _opens_a_heredoc(self, command: str, at: int) -> bool:
         """Whether the `<<` at `at` is shell syntax: unquoted, or in a `"$(...)"` still open there."""
@@ -464,7 +466,9 @@ class CommandResolver:
             and self._matching_paren(command[:at], sub + 2) is None
         )
 
-    def _resolve_substitutions(self, command: str, depth: int) -> list[ResolvedCommand]:
+    def _resolve_substitutions(
+        self, command: str, depth: int, around: ShellNames
+    ) -> list[ResolvedCommand]:
         """Recurse into every command-substitution span -- captured stdout is what runs next."""
         out: list[ResolvedCommand] = []
         for sub in self._find_command_substitutions(command):
@@ -477,11 +481,13 @@ class CommandResolver:
                 ]
             out += [
                 replace(r, unwrapped_from="command substitution")
-                for r in self.resolve(sub, depth + 1)
+                for r in self.resolve(sub, depth + 1, around)
             ]
         return out
 
-    def _resolve_words(self, words: Sequence[str], depth: int) -> list[ResolvedCommand]:
+    def _resolve_words(
+        self, words: Sequence[str], depth: int, around: ShellNames
+    ) -> list[ResolvedCommand]:
         """What a `$(...)` still in a word after unquoting would run: `test -v 'a[$(CMD)]'`, `((x))` and
         `${x@P}` expand such text again. Which builtins do is not modelled, so every word is judged. An
         expanding heredoc body reads the same way: quotes in it are ordinary, `$(...)` runs."""
@@ -491,7 +497,7 @@ class CommandResolver:
             replace(r, unwrapped_from="substitution in quoted text")
             for word in words
             for span in spans(word, literal=True)
-            for r in self.resolve(span.inner, depth + 1)
+            for r in self.resolve(span.inner, depth + 1, around)
         ]
 
     @staticmethod
@@ -503,8 +509,11 @@ class CommandResolver:
         CRITICAL to DANGEROUS -- still gated, but the wrong severity."""
         return re.sub(r"\$\{?IFS\}?", " ", segment)
 
-    def resolve(self, command: str, depth: int = 0) -> list[ResolvedCommand]:
-        """Expand a shell line into the concrete commands it will run."""
+    def resolve(
+        self, command: str, depth: int = 0, around: ShellNames | None = None
+    ) -> list[ResolvedCommand]:
+        """Expand a shell line into the concrete commands it will run; `around` holds the names of the line
+        whose `$(...)` it is."""
         # `depth` bounds two different recursions that could otherwise not
         # terminate on adversarial input: a base64 blob that decodes to
         # another base64-piped-to-sh command, and a `sh -c` payload that
@@ -516,18 +525,18 @@ class CommandResolver:
             self.unwrap_limit_hit = True
             return []
 
-        stripped, resolved = self._without_heredocs(command, depth)
+        stripped, ahead, expanded = self._without_heredocs(command, depth)
         join = join_lines if self.nested else join_continued_lines
         joined = join(stripped if self.nested else command)
         decoded = self._decode_base64(joined)
         if decoded:
-            resolved += [
+            ahead += [
                 replace(r, unwrapped_from="base64 payload")
                 for r in self.resolve(decoded, depth + 1)
             ]
-        resolved += self._resolve_substitutions(joined, depth)
 
-        given = ShellNames()
+        given = ShellNames.inside(around)
+        resolved: list[ResolvedCommand] = []
         uses: list[_Use] = []
         # `given` is filled below. A payload's data-only heredoc bodies are dropped first, so the message
         # in `git commit -m "$(cat <<'EOF' ... EOF)"` is not read as shell. The line itself is checked whole
@@ -542,7 +551,7 @@ class CommandResolver:
             segment = self._unparen(self._expand_ifs(segment))
             self.became_root = self.through_xargs = False
             words = self._tokenize(segment)
-            resolved += self._resolve_words(words, depth)
+            resolved += self._resolve_words(words, depth, given)
             written = self._written(words, given)
             readings = given.argvs(written, self._mask_quoted(segment))
             argv = readings[0]
@@ -558,7 +567,10 @@ class CommandResolver:
             self.line.fed += [(rc.program, rc.argv) for rc in commands if fed]
             resolved += [replace(rc, as_root=True) for rc in commands] if root else commands
             uses.append(_Use(written, segment, root, readings))
-        return resolved + self._next_rounds(uses, given, depth)
+        # A `$(...)` is read last, when every name it may find around it is known.
+        nested = self._resolve_words(expanded, depth, given)
+        nested += self._resolve_substitutions(joined, depth, given)
+        return ahead + nested + resolved + self._next_rounds(uses, given, depth)
 
     def _written(self, words: list[str], given: ShellNames) -> list[str]:
         """One segment's command as written; `given` and `line` take in what the segment assigns."""

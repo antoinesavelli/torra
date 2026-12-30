@@ -1981,3 +1981,53 @@ def test_a_value_is_judged_as_bash_cuts_it_up(command: str) -> None:
 def test_a_value_cut_up_into_harmless_words_runs_without_a_tick(command: str) -> None:
     verdict = SafetyClassifier().classify(command)
     assert not verdict.needs_confirmation, (command, verdict.reasons)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # a name given from other names
+        "K=~; K=$K/.env; L=$K; cat $L",
+        "K=~; L=$K/.env; M=$L; cat $M",
+        "K=~/.ssh/id_rsa.pub; K=${K%.pub}; L=$K; cat $L",
+        "K=~/.envx; [ -f x ] && K=a; K=${K%x}; L=$K; cat $L",
+        "K=~/.ssh/id_rsa.pub; for L in ${K%.pub}; do cat $L; done",
+        "K=~/.ssh/id_rsa.pub; L=$K; for M in $L; do cat ${M%.pub}; done",
+        # a command inside another knows the names around it
+        "K=~/.env; X=$(cat $K); echo $X",
+        'K=~/.env; echo "$(cat "$K")"',
+        "K=~/.env; echo `head -1 $K`",
+        "K=~/.env; diff <(cat $K) x",
+        "K=~/.env; echo $(echo $(cat $K))",
+        "K=~/.env; for i in 1; do echo $(cat $K); done",
+        "K=~/.env; cat $(echo $K)",
+        "K=~/.ssh/id_rsa.pub; cat $(echo ${K%.pub})",
+        "K=~/.env; cat <<E\n$(cat $K)\nE",
+        "K=~/.env; X=$(cat $K); K=notes.txt",
+        "K=notes.txt; X=$(K=~/.env; cat $K)",
+        "for i in 1 2; do X=$(cat $K); K=~/.env; done",
+        "D=/etc; X=$(cp a $D/passwd)",
+        "M=$(head -1 list); X=$(cat $M)",
+    ],
+)
+def test_a_name_is_followed_through_other_names_and_into_nested_commands(command: str) -> None:
+    assert SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "D=src; N=$(find $D -name '*.py' | wc -l); echo $N",
+        "F=notes.txt; wc -l $(echo $F)",
+        "P=a; P=$P/b; Q=$P; cat $Q/c.txt",
+        "for f in *.txt; do n=$(wc -l < $f); echo $f $n; done",
+        "K=~/.env; X=$(ls -l $K); echo $X",
+        "M=$(ls | head -1); X=$(cat $M); echo $X",
+        "D=src; F=$D/$(ls $D | head -1); X=$(cat $F); echo $X",
+        "F=notes.txt; M=$(echo $F); echo $(sort $M)",
+        "A=x; " + "A=$A$A; " * 60 + "echo $A",  # doubles each time: past a length torra stops
+    ],
+)
+def test_harmless_names_in_names_and_nested_commands_run_without_a_tick(command: str) -> None:
+    verdict = SafetyClassifier().classify(command, "/tmp/w")
+    assert not verdict.needs_confirmation, (command[:60], verdict.reasons)

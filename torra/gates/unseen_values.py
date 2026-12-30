@@ -41,6 +41,8 @@ _BRANCHES = re.compile(r"[&|(]|\b(?:if|case|for|select|while|until)\b")
 _LOOPS = re.compile(r"\b(?:for|select|while|until)\b")
 #: Above this many readings of one word or argv, torra does not vouch for it.
 _MOST_READINGS = 64
+#: A longer value is not followed: `A=$A$A` doubles one each time.
+_LONGEST = 1000
 
 #: Programs torra runs without a tick that send their arguments to another machine, or look them up there.
 _ASKS_OUT = frozenset(
@@ -150,6 +152,11 @@ class LineValues:
         return all(v is not None and self.shows(v, seen | {name}) for v in given)
 
 
+def _first(value: str) -> str:
+    """`NAME=(value)` makes a list, of which `$NAME` is the first."""
+    return value[1:-1] if value.startswith("(") and value.endswith(")") else value
+
+
 @dataclass
 class ShellNames:
     """What the names of one shell text stand for (docs/INVARIANTS.md §2.89)."""
@@ -161,12 +168,49 @@ class ShellNames:
     code: str = ""  # the shell text, its quoted characters blank
     #: `for p in ~/.ssh/*.pub`: the names are not shown, but `${p%.pub}` of the pattern tells enough.
     globs: list[tuple[str, str]] = field(default_factory=list)
+    #: `now` and `ever` with the names inside each value replaced, as they stood when it was given.
+    full_now: dict[str, str] = field(default_factory=dict)
+    full_ever: dict[str, set[str | None]] = field(default_factory=dict)
+    nested: bool = (
+        False  # the text of a `$(...)`, which may run between any two of the outer commands
+    )
+
+    @staticmethod
+    def inside(around: ShellNames | None) -> ShellNames:
+        """What a `$(...)` in a text with these names knows: each of them, as a shell of its own. What another
+        `$(...)` printed is unknown to it, not a file called SUBST."""
+        if not around:
+            return ShellNames()
+
+        def seen(value: str | None) -> str | None:
+            return value and value.replace("SUBST", "$_")
+
+        return ShellNames(
+            now={k: v.replace("SUBST", "$_") for k, v in around.now.items()},
+            ever={k: set(map(seen, vs)) for k, vs in around.ever.items()},
+            unsettled=set(around.unsettled),
+            globs=list(around.globs),
+            full_now={k: v.replace("SUBST", "$_") for k, v in around.full_now.items()},
+            full_ever={k: set(map(seen, vs)) for k, vs in around.full_ever.items()},
+            nested=True,
+        )
+
+    def _follow(self, name: str, value: str) -> str:
+        """Keep what `value` may stand for once the names in it are replaced; the likeliest is returned."""
+        givens: list[Mapping[str, str | None]] = [
+            *self._branched([value], self.full_now, self.full_ever),
+            self.full_now,
+        ]
+        found = [work_out(expand(value, given), given) for given in givens]
+        shown = [_first(w) if len(w) <= _LONGEST else value for w in found]
+        self.full_ever.setdefault(name, set()).update(shown)
+        return shown[-1]
 
     def assign(self, name: str, value: str) -> None:
-        """`NAME=value`; `NAME=(value)` makes a list, of which `$NAME` is the first."""
+        """`NAME=value`."""
+        self.full_now[name] = self._follow(name, value)
         self.now[name] = value
-        first = value[1:-1] if value.startswith("(") and value.endswith(")") else value
-        self.ever.setdefault(name, set()).update({value, first})
+        self.ever.setdefault(name, set()).update({value, _first(value)})
         self.unsettled.discard(name)
 
     def note(self, argv: Sequence[str]) -> None:
@@ -176,7 +220,11 @@ class ShellNames:
             self.globs += [(argv[1], w) for w in argv[3:] if _GLOB.search(w)]
         for name, value in [*values_given(argv), *gone]:
             # `for f in $(ls)`: a name the text does not show, not one called SUBST.
-            self.ever.setdefault(name, set()).update({None if value == "SUBST" else value, None})
+            shown = None if value == "SUBST" else value
+            self.ever.setdefault(name, set()).update({shown, None})
+            self.full_ever.setdefault(name, set()).add(None)
+            if shown:
+                self._follow(name, shown)
             self.unsettled.add(name)
 
     @property
@@ -190,7 +238,10 @@ class ShellNames:
         `${NAME%x}` worked out, and with the values of names in `bare`, the segment without its quoted
         text, cut at their spaces."""
         settled = {k: v for k, v in self.now.items() if k not in self.unsettled}
-        readings: list[Mapping[str, str | None]] = [self.now, settled, *self._branched(words)]
+        readings: list[Mapping[str, str | None]] = [self.now, settled, self.full_now]
+        readings += self._branched(words, self.now, self.ever)
+        readings += self._branched(words, self.full_now, self.full_ever)
+        readings += [{}] if self.nested else []  # as written: the outer names may not be set yet
         bare_names = set(_NAMED.findall(bare))
         cut = [not bare_names.isdisjoint(_NAMED.findall(w)) for w in words]
         out: list[list[str]] = []
@@ -208,17 +259,17 @@ class ShellNames:
         for given in [values, *({name: pattern} for name, pattern in self.globs)]:
             yield [work_out(w, given) for w in argv]
 
-    def _branched(self, words: Sequence[str]) -> list[dict[str, str | None]]:
+    def _branched(
+        self, words: Sequence[str], now: Mapping[str, str], ever: Mapping[str, set[str | None]]
+    ) -> list[dict[str, str | None]]:
         """The values the names in `words` may have in a line that branches; none known if too many to try."""
-        if not _BRANCHES.search(self.code):
+        if not (self.nested or _BRANCHES.search(self.code)):
             return []
         names = dict.fromkeys(name for w in words for name in _NAMED.findall(w))
-        given = {n: self.ever[n] for n in names if len(self.ever.get(n, ())) > 1}
+        given = {n: ever[n] for n in names if len(ever.get(n, ())) > 1}
         if prod(map(len, given.values())) > _MOST_READINGS:
-            return [{k: v for k, v in self.now.items() if k not in given}]
-        return [
-            {**self.now, **dict(zip(given, vs, strict=True))} for vs in product(*given.values())
-        ]
+            return [{k: v for k, v in now.items() if k not in given}]
+        return [{**now, **dict(zip(given, vs, strict=True))} for vs in product(*given.values())]
 
     def _set_in(self, before: str, name: str) -> bool:
         """Whether `NAME=value` is a command of its own in `before`, not an argument (`echo NAME=`) or the
