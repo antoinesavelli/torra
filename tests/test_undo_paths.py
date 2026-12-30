@@ -150,3 +150,90 @@ def test_a_relative_path_beside_a_cd_is_uncovered_not_faked(tmp_path: Path, raw:
     assert generator.for_step(steps[0]) == []
     assert generator.coverage(steps)["uncovered"] == ["s"]
     assert "changes folder" in generator.skipped[0]
+
+
+@pytest.mark.parametrize(
+    "command, touches",
+    [
+        ("mkdir made", []),
+        ("mkdir \"made here\" 'and here'", []),
+        ("mkdir -p x/y/z", []),
+        ("mkdir -m 700 made; mkdir --mode 755 two 2>/dev/null", []),
+        ("mkdir -p x/y && echo hi > x/y/f", ["x/y/f"]),
+        ("mkdir made && echo hi > made/f", ["made", "made/f"]),
+        ("mkdir -p d/new", []),
+        ("echo x > $HOME/work/a", ["$HOME/work/a"]),
+        ("echo x > ${HOME}/work/a", ["${HOME}/work/a"]),
+    ],
+)
+def test_an_undo_removes_every_folder_a_step_made(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, touches: list[str]
+) -> None:
+    """`mkdir "a b"` looked for a folder named `"a`, `-m 700` for one named 700, and `-p x/y/z` left
+    x and x/y: all three said "undone" (2026-12-29)."""
+    folder = tmp_path / "work"
+    folder.mkdir()
+    _setup(folder)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    before = _tree(folder), sorted(p for p in folder.rglob("*"))
+    raw = {"run": command, "touches": touches, "cwd": str(folder)}
+    step = TaskSpec.validate({"task_id": "t", "request": "r", "steps": [raw]}).to_steps()[0]
+    generator, rollback = UndoGenerator(shadow_dir=tmp_path / "shadow"), VerifiedRollback()
+    rollback.push_many(generator.for_step(step))
+    assert generator.coverage([step])["uncovered"] == []
+    subprocess.run(["bash", "-c", command], cwd=folder, check=True)
+    assert sorted(p for p in folder.rglob("*")) != before[1] or _tree(folder) != before[0]
+
+    report = rollback.rollback()
+
+    assert (_tree(folder), sorted(p for p in folder.rglob("*"))) == before
+    assert report.ok and {r.status for r in report.results} == {"undone"}
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"run": "echo x > $D/f", "touches": ["$D/f"]},
+        {"run": "echo x > $(date).txt", "touches": ["$(date).txt"]},
+        {"run": "touch /srv/{a,b}", "touches": ["/srv/{a,b}"]},
+        {"run": "touch /srv/f{1..3}", "touches": ["/srv/f{1..3}"]},
+        {"run": 'mkdir "$D/new"'},
+        {"run": "mkdir -p src/{a,b}"},
+        {"run": 'mkdir "a;b"'},
+    ],
+)
+def test_a_name_torra_does_not_expand_is_uncovered_not_faked(tmp_path: Path, raw: dict) -> None:
+    spec = TaskSpec.validate({"task_id": "t", "request": "r", "steps": [{"id": "s", **raw}]})
+    generator = UndoGenerator(shadow_dir=tmp_path / "shadow")
+    steps = spec.to_steps()
+
+    assert [a for a in generator.for_step(steps[0]) if a.snapshot is None] == []
+    assert generator.coverage(steps)["uncovered"] == ["s"]
+    assert generator.skipped
+
+
+def test_a_real_file_with_a_dollar_in_its_name_is_still_undone(tmp_path: Path) -> None:
+    price = tmp_path / "$x{a,b}"
+    price.write_text("1")
+    action = UndoGenerator(shadow_dir=tmp_path / "shadow").capture_file(price)
+    price.write_text("2")
+
+    assert action is not None
+    action.undo()
+    assert price.read_text() == "1"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can look into any folder")
+def test_a_mkdir_in_a_folder_torra_cannot_open_is_uncovered_and_does_not_raise(
+    tmp_path: Path,
+) -> None:
+    closed = tmp_path / "closed"
+    closed.mkdir(mode=0o600)
+    raw = {"id": "s", "run": f"sudo mkdir -p {closed}/x/y"}
+    spec = TaskSpec.validate({"task_id": "t", "request": "r", "steps": [raw]})
+    generator = UndoGenerator(shadow_dir=tmp_path / "shadow")
+    steps = spec.to_steps()
+
+    assert generator.for_step(steps[0]) == []
+    assert generator.coverage(steps)["uncovered"] == ["s"]
+    assert "cannot check it exists" in generator.skipped[0]

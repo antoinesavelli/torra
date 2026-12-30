@@ -32,7 +32,7 @@ def reads_secret_folder(program: str, path: str) -> bool:
 
 
 #: Programs whose words are not files they read, besides those that only report names.
-_READS_NO_FILE = METADATA_ONLY | frozenset(
+READS_NO_FILE = METADATA_ONLY | frozenset(
     "echo printf cd pushd popd read export sleep type which date tr seq kill".split()
 )
 _LOOP_WORDS = re.compile(r"\bfor\s+\w+\s+in\s+([^;\n]*)")
@@ -46,7 +46,7 @@ def reads_from_inside(resolved: Sequence[ResolvedCommand], entered: Sequence[str
         reads_credentials(path) or _SECRET_FOLDER.fullmatch(path) is not None
         for folder in folders
         for rc in resolved
-        if rc.program not in _READS_NO_FILE
+        if rc.program not in READS_NO_FILE
         for word in rc.argv[1:]
         if not word.startswith(("-", "/", "~", "$")) and not word.isdigit()
         for path in [posixpath.normpath(f"/{folder}/{word}")]
@@ -64,7 +64,7 @@ def _listed(resolved: Sequence[ResolvedCommand], text: str) -> Iterator[str]:
 
 def _takes_unseen_names(rc: ResolvedCommand, from_xargs: Sequence[str]) -> bool:
     """`xargs cat`, `cat "$f"`, `cat $(...)`, `tar -T -`, `zip -@`: which files is not on the line."""
-    return rc.program not in _READS_NO_FILE and (
+    return rc.program not in READS_NO_FILE and (
         rc.program in from_xargs
         or any(EXPANSION.search(word) or "SUBST" in word for word in rc.argv[1:])
         or (rc.program in _COPIES_FOLDERS and not {"-", "-@"}.isdisjoint(rc.argv))

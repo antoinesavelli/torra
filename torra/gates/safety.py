@@ -18,6 +18,7 @@ from .safety_judge import _GIT_DIR_WHY, CommandJudge
 from .safety_resolve import CommandResolver
 from .safety_tables import ANSI_C_QUOTED, EXPANSION, SAFE_REDIRECT_TARGETS, WORD_ENDS
 from .safety_types import ORDER, ResolvedCommand, RiskLevel, Verdict
+from .saved_lists import reads_what_a_list_names
 from .secret_folders import reads_from_inside, reads_listed_names
 from .unseen_values import LineValues, sent_words
 
@@ -308,6 +309,8 @@ class SafetyClassifier(CommandResolver, CommandJudge):
             resolved, entries, text, xargs
         ):
             found.append((RiskLevel.DANGEROUS, "reads files from a folder that holds credentials"))
+        if reads_what_a_list_names(resolved, text, xargs):
+            found.append((RiskLevel.DANGEROUS, "reads files named in a list torra does not open"))
         fed = re.findall(r"(?<![<\d&])<\s*(?![<(])([^\s;|&<>()]+)", self._mask_quoted(text))
         if any(self._holds_credentials(f) for f in fed) or reads_from_inside(
             [ResolvedCommand(["<", *fed], text)], entries

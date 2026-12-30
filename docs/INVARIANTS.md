@@ -1007,8 +1007,8 @@ runs, failed step clears it and keeps finished ones, changed command, no digests
   shadow and pulled files are written as bytes, so trailing newlines and non-UTF-8 content survive.
 - `UndoGenerator.coverage()` credits a step's `touches` only if every touched path has a snapshot (service,
   package and mkdir steps are covered by their own derived undo).
-- `touches` means the step's own `~` and `cwd` (`to_steps`). An undo puts a link back as a link; it fails if the folder
-  now leads elsewhere, and a relative path beside a `cd` gets none (`undo_paths.py`).
+- `touches` means the step's own `~` and `cwd` (`to_steps`). An undo puts a link back as a link and fails if the folder
+  now leads elsewhere; a `$X`, `{a,b}`, or relative path beside a `cd` gets none (`undo_paths.py`).
 
 **Why:** `build_ssh_runner` strips output, so `cat` lost a trailing newline and the restore still verified;
 coverage counted a step whose snapshot was skipped. After `ln -sf b a` an undo wrote a's text into b (2026-12-29).
@@ -1192,6 +1192,8 @@ corrupted the file.
   azure and `gh` directories, in any case.
 - A `< file` redirect is checked the same way (`_context_findings`); a string constant naming a credential
   inside an inline `python -c` makes it ask; `printenv` with no names, or a secret-sounding name, asks.
+- So does showing or copying a file named only in another (`xargs cat < list`, `tar -T list`): an earlier step
+  can put key names there (`tests/test_saved_lists.py`). Listing them runs.
 - `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before the write, one
   string at a time so a line-end pattern cannot eat a closing quote.
 - Every unbounded quantifier in `REDACTIONS` is bounded, and a `Cookie:` header is redacted mid-line as well
@@ -1210,11 +1212,8 @@ corrupted the file.
   compiler `--version`, `python -m pip list`, and `fdisk`/`parted`/`sfdisk`/`sgdisk` when they only list or
   print.
 
-**Why:** A second independent pass over §2.66-2.73 found residue: credential reads matched by file name
-only, an unscrubbed audit JSON, redaction patterns that could be made slow (seconds on hostile input), and
-model fields that crashed the loop.
-**Guarded by:** `tests/test_review_round_two.py::test_the_remaining_credential_reads_ask`,
-`tests/test_pipeline.py::test_a_secret_in_the_request_or_a_steps_output_reaches_no_file_on_disk`,
+**Why:** A second pass over §2.66-2.73 found these, slow redaction patterns and fields that crashed the loop among them.
+**Guarded by:** `tests/test_pipeline.py::test_a_secret_in_the_request_or_a_steps_output_reaches_no_file_on_disk`,
 `tests/test_review_round_two.py`
 **See:** §2.62, §2.63, §2.72
 

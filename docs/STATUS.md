@@ -211,8 +211,7 @@ Open, each small.
     path; and a file torra's own step wrote before locking reads `modified` once a later step restores access
     without declaring it, which blocks and drops its undo (on main it raised PermissionError instead).
 
-  Also open: a `$VAR` or `{a,b}` in `touches`, or quotes in a `mkdir` path, are taken literally, so that undo finds
-  nothing to do and says "undone"; `remote_edit` reads a `remote_push` step's `reads` file with no regular-file or size check (after approval).
+  Also open: `remote_edit` reads a `remote_push` step's `reads` file with no regular-file or size check (after approval).
 - **Files that hold a secret are known by name** (`docs/INVARIANTS.md §2.74`): `secret.env`, `credentials.json` and
   their like ask since 2026-12-28; a password in `notes.txt` or `config.yml`, and a `.pem` not named as a key, do not.
 - **A made-up name in small letters is not caught**: `$(game_dir)` runs as an unknown command, which

@@ -30,8 +30,8 @@ from .undo_paths import (
     clear_for_file,
     delete_new,
     link_text,
+    made_folders,
     place_known,
-    placed,
     put_link_back,
 )
 from .undo_remote import RemoteCapture
@@ -41,8 +41,9 @@ __all__ = ["SnapshotKind", "Snapshot", "UndoAction", "UndoGenerator", "unexpande
 
 
 def unexpanded_glob(target: os.PathLike[str] | str) -> bool:
-    """Glob characters and no file of that literal name: `touches` is never shell-expanded."""
-    if not any(c in str(target) for c in "*?["):
+    """Characters a shell would expand (`*`, `$X`, `{a,b}`) and no file of that literal name: `touches`
+    is never shell-expanded."""
+    if not re.search(r"[*?[`]|\$[\w{(]|\{[^{}]*(?:,|\.\.)[^{}]*\}", str(target)):
         return False
     try:
         os.lstat(target)
@@ -51,6 +52,11 @@ def unexpanded_glob(target: os.PathLike[str] | str) -> bool:
     except OSError:
         return False
     return False
+
+
+def _nearest(path: str) -> str:
+    """The closest folder above `path` that is there."""
+    return next(str(p) for p in Path(path).absolute().parents if os.path.lexists(p))
 
 
 def _file_kind(mode: int) -> str:
@@ -78,7 +84,6 @@ def _file_kind(mode: int) -> str:
 #: concern from "can this generator actually invert it," which is the
 #: only thing this pattern controls.
 PACKAGE_PATTERN = re.compile(r"\b(?:apt|apt-get)\s+(install|remove|purge)\s+(.+)", re.IGNORECASE)
-MKDIR_PATTERN = re.compile(r"\bmkdir\b(?:\s+-\w+)*\s+([^\s;|&]+)")
 
 
 class UndoGenerator(RemoteCapture):
@@ -226,7 +231,8 @@ class UndoGenerator(RemoteCapture):
         # naming no file deletes nothing and still verifies as undone. A real `app[1].conf` is a file.
         if unexpanded_glob(target):
             self.skipped.append(
-                f"{target} is a glob; torra does not expand it, so no undo generated"
+                f"{target} holds a pattern or a variable; torra does not expand it, so no undo "
+                "generated"
             )
             return None
         try:
@@ -390,7 +396,11 @@ class UndoGenerator(RemoteCapture):
     def capture_mkdir(self, path: str, step_id: str = "") -> UndoAction | None:
         """Build an undo that removes a directory the step will create."""
         target = Path(path)
-        if target.exists():
+        try:
+            if target.exists():
+                return None
+        except OSError as exc:
+            self.skipped.append(f"{target}: cannot check it exists {exc!r}; no undo generated")
             return None
         snap = Snapshot(SnapshotKind.DIR_ABSENT, str(target), "did not exist before")
         self.snapshots.append(snap)
@@ -429,13 +439,47 @@ class UndoGenerator(RemoteCapture):
                     f"{path} is relative, the step changes folder; no undo generated"
                 )
 
+    def _new_folders(self, command: str, cwd: str | None, step_id: str) -> Iterator[UndoAction]:
+        """An undo for each folder the step makes, parents first: a rollback goes in reverse."""
+        folders = made_folders(command, cwd)
+        if folders is None:
+            self.skipped.append("a mkdir whose quotes torra cannot follow; no undo generated")
+        for path in self._known(folders or [], command):
+            if unexpanded_glob(path):
+                self.skipped.append(f"{path} is not expanded by torra; no undo generated")
+            elif action := self.capture_mkdir(path, step_id):
+                yield action
+
+    def _new_packages(self, command: str, step_id: str) -> Iterator[UndoAction]:
+        """An undo for each `apt install`; a removal is named as one torra cannot undo."""
+        for verb, packages in PACKAGE_PATTERN.findall(command):
+            if verb.lower() == "install":
+                yield self.capture_packages(packages.strip(), step_id)
+            else:
+                self.skipped.append(
+                    f"'{verb} {packages.strip()}' removes packages and cannot be "
+                    "auto-inverted; declare a rollback entry"
+                )
+
+    @staticmethod
+    def _folders_known(command: str, cwd: str | None) -> bool:
+        """Whether the step makes folders and torra can tell which are new."""
+        folders = made_folders(command, cwd)
+        return bool(folders) and all(
+            place_known(p, command) and not unexpanded_glob(p) and os.access(_nearest(p), os.X_OK)
+            for p in folders or []
+        )
+
     def for_step(self, step: Any) -> list[UndoAction]:
         """Every undo derivable from one step, in push order."""
         actions: list[UndoAction] = []
         step_id = getattr(step, "step_id", "")
         command = getattr(step, "command", "") or ""
-        cwd = getattr(step, "cwd", None)
-        for path in self._known(getattr(step, "touches", []) or [], command):
+        # Folders go on first, so a rollback empties them before it removes them.
+        actions += self._new_folders(command, getattr(step, "cwd", None), step_id)
+        made = {a.snapshot.target for a in actions if a.snapshot}
+        touches = [t for t in getattr(step, "touches", []) or [] if str(Path(t)) not in made]
+        for path in self._known(touches, command):
             action = self.capture_file(path, step_id)
             if action:
                 actions.append(action)
@@ -453,18 +497,7 @@ class UndoGenerator(RemoteCapture):
 
         for unit in service_units(command):
             actions.append(self.capture_service(unit, step_id))
-        for verb, packages in PACKAGE_PATTERN.findall(command):
-            if verb.lower() == "install":
-                actions.append(self.capture_packages(packages.strip(), step_id))
-            else:
-                self.skipped.append(
-                    f"'{verb} {packages.strip()}' removes packages and cannot be "
-                    "auto-inverted; declare a rollback entry"
-                )
-        for path in self._known(MKDIR_PATTERN.findall(command), command):
-            action = self.capture_mkdir(placed(path, cwd, command), step_id)
-            if action:
-                actions.append(action)
+        actions += self._new_packages(command, step_id)
         return actions
 
     def coverage(self, steps: Sequence[Any]) -> dict[str, Any]:
@@ -482,7 +515,7 @@ class UndoGenerator(RemoteCapture):
                 and all(str(Path(t)) in snapped for t in touches)
                 or service_units(command)
                 or PACKAGE_PATTERN.search(command)
-                or any(place_known(p, command) for p in MKDIR_PATTERN.findall(command))
+                or self._folders_known(command, getattr(step, "cwd", None))
             )
             (covered if derivable else uncovered).append(getattr(step, "step_id", "?"))
         return {

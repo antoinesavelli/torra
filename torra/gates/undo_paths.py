@@ -1,4 +1,5 @@
-"""Where a declared path really is, and putting a file or link back at exactly that place.
+"""Where a declared path really is, which folders a `mkdir` makes, and putting a file or link back at
+exactly that place.
 
 Depends on: stdlib only. Used by `torra.gates.undo` and `torra.core.tasks`.
 """
@@ -7,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import stat
 from pathlib import Path
 
@@ -15,11 +17,14 @@ __all__ = [
     "clear_for_file",
     "delete_new",
     "link_text",
+    "made_folders",
     "place_known",
     "placed",
     "put_link_back",
 ]
 
+_HOME = re.compile(r"\$(?:HOME|\{HOME\})(?=/|$)")
+_MKDIR = re.compile(r"\bmkdir\b([^\n;|&]*)")
 _MOVES = re.compile(r"(?:^|[\s;&|(])(?:cd|pushd)\s")
 
 
@@ -29,9 +34,30 @@ def place_known(path: str, command: str) -> bool:
 
 
 def placed(path: str, cwd: str | None, command: str) -> str:
-    """The file a step means by `path`: `~` is home, and a relative one is under the step's `cwd`."""
-    path = os.path.expanduser(path)
+    """The file a step means by `path`: `~` or `$HOME` is home, and a relative one is under the step's `cwd`."""
+    path = os.path.expanduser(_HOME.sub("~", path, count=1) if path.startswith("$") else path)
     return os.path.join(str(cwd or ""), path) if place_known(path, command) else path
+
+
+def made_folders(command: str, cwd: str | None) -> list[str] | None:
+    """The folders `mkdir` is told to make, a missing parent before what is in it (`-p` makes both).
+    None when a quote is still open where the command seems to end."""
+    made: list[str] = []
+    for tail in _MKDIR.findall(command):
+        try:
+            words = shlex.split(tail)
+        except ValueError:
+            return None
+        at = next((i for i, w in enumerate(words) if re.match(r"\d*[<>]", w)), len(words))
+        named = [
+            w
+            for before, w in zip(["", *words], words[:at], strict=False)
+            if not w.startswith("-") and before not in ("-m", "--mode")
+        ]
+        for path in (Path(placed(w, cwd, command)) for w in named):
+            missing = [p for p in path.parents if not os.path.lexists(p)]
+            made += [str(p) for p in (*reversed(missing), path)]
+    return list(dict.fromkeys(made))
 
 
 def link_text(path: Path) -> str | None:

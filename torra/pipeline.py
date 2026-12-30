@@ -294,7 +294,7 @@ class Torra(StepRunner):
         self.conflicts.baseline(tracked, roots=spec.watch_roots or None)
         # Live wire: docs/LIVE_WIRES.md §5.26
         plan.warnings.extend(
-            f"{path} is a glob, which torra does not expand, so it has no undo"
+            f"{path} holds a pattern or a variable, which torra does not expand, so it has no undo"
             for path in tracked
             if unexpanded_glob(path)
         )
