@@ -130,8 +130,9 @@ def _split(rc: ResolvedCommand) -> tuple[list[str], list[str]]:
 
 
 def _expanded_text(command: str) -> str:
-    """The parts of a command line bash expands."""
-    return _LITERAL.sub(lambda m: re.sub(r"\\.", "", m.group(1) or "", flags=re.DOTALL), command)
+    """The parts of a command line bash expands. A space stands for what is left out, so that the `$` of
+    `"^$\\|Docs"` does not run into `Docs`."""
+    return _LITERAL.sub(lambda m: re.sub(r"\\.", " ", m.group(1) or " ", flags=re.DOTALL), command)
 
 
 def _unset_names(command: str) -> list[str]:

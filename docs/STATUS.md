@@ -36,7 +36,7 @@ Measured 2026-10-25 at commit `57a4f04`, from the repo root with `uv run`.
 
 | Result | Measured how |
 |---|---|
-| 6,092 tests pass and 7 are expected failures on Linux (Python 3.12, bash 5.2; 2026-12-30; the rows below are from 2026-10-25). On macOS 52 fail, on Linux-only behaviour | `uv run pytest -q` |
+| 6,095 tests pass and 7 are expected failures on Linux (Python 3.12, bash 5.2; 2026-12-30; the rows below are from 2026-10-25). On macOS 52 fail, on Linux-only behaviour | `uv run pytest -q` |
 | `ruff check`, `ruff format --check` and `mypy --strict` clean | `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy` |
 | Branch coverage 98% overall (floor 96) and 99% on the safety path (floor 97) | `.github/workflows/ci.yml`'s two `coverage report` lines |
 | Defensive-coding scorecard strong (band mean 3.83), with 0 decision-path files over 500 functional LOC | `uv run python scripts/dev/defensive_coding_report.py --verbose --enforce` |

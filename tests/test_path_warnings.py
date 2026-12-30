@@ -281,6 +281,9 @@ def test_placeholder_tokens(run: str, expected: list[str]) -> None:
         ("(( TARGET = 5 )); rm -rf /srv/$TARGET", []),
         ("IFS=: read -r A TARGET < list; rm -rf /srv/$TARGET", []),
         ("exec {TARGET}>/tmp/x; echo a >&$TARGET", []),
+        ('grep -v "^$\\|TARGET" log > out', []),  # the `$` ends a pattern
+        ("echo $'\\n'TARGET > out", []),
+        ("rm -rf /srv/$TARGET'_old'", ["TARGET"]),
     ],
 )
 def test_a_variable_nothing_sets_is_named(
