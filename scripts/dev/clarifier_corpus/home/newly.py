@@ -5,7 +5,6 @@ not counted here.
 """
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -19,11 +18,14 @@ json.dump([SafetyClassifier().classify(run, cwd).needs_confirmation for run, cwd
 
 
 def asks(repo: str, steps: list[list[str | None]]) -> list[bool]:
-    env = os.environ | {"PYTHONPATH": repo}
-    line = [sys.executable, "-W", "ignore", "-c", ASK]
-    done = subprocess.run(
-        line, input=json.dumps(steps), capture_output=True, text=True, cwd=repo, env=env, check=True
-    )
+    # Started in the made home, as `run.py plan` is: a step that names no folder is judged from there.
+    # fmt: off
+    line = ["bwrap", "--die-with-parent", "--unshare-all", "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev",
+            "--tmpfs", "/home", "--dir", "/home/sam", "--ro-bind", repo, "/home/src", "--setenv", "HOME", "/home/sam",
+            "--setenv", "USER", "sam", "--setenv", "PYTHONPATH", "/home/src", "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+            "--chdir", "/home/sam", sys.executable, "-W", "ignore", "-c", ASK]
+    # fmt: on
+    done = subprocess.run(line, input=json.dumps(steps), capture_output=True, text=True, check=True)
     return json.loads(done.stdout)
 
 
