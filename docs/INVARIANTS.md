@@ -1605,6 +1605,6 @@ changes after the plan.
 
 ### 2.105 A reader that gets its file names elsewhere is judged by those names
 
-**Rule:** `find A -exec P {} +` rates as `find A | xargs P` (`find_runs.py`). A command is placed in every folder its line may be in: a `cd` surely holds only as a leading `cd DIR &&`. A line that asks only for reading what a list names runs when no earlier step writes and `opened_lists.py` can open it (`$(cat FILE)` or a `while read` loop, 20 plain names), judged as typed. `xdg-open` of one local document or folder only reads, as does `base64`. `IFS=` in front of `read` holds for it alone.
+**Rule:** `find A -exec P {} +` rates as `find A | xargs P` (`find_runs.py`). A command is placed in every folder its line may be in: a `cd` surely holds only as a leading `cd DIR &&`. A line that asks only for reading what a list names runs when no earlier step writes and `opened_lists.py` can open it (`$(cat FILE)` or a `while read` loop, 20 plain names), as typed. `xdg-open` of one document or folder by a path from `/` or `~/` only reads, as does `base64`. `IFS=` in front of `read` holds for it alone.
 **Why:** 7 of 34 everyday plans asked needlessly; `cd ~ && cat $(ls -A)` ran when torra started elsewhere. Residual: a list changed after the plan by something outside it.
 **Guarded by:** `tests/test_find_runs.py`, `tests/test_opened_lists.py`, `tests/test_whole_home.py`, `tests/test_opening_a_document.py`, `tests/test_env_and_git_dir.py`

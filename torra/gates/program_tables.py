@@ -104,34 +104,31 @@ from .system_checks import (
     _torra,
 )
 
-#: What `xdg-open` shows without a tick: one file of a kind a viewer only displays, by a path with no
-#: `:` in it (a word with one is an address, which a browser would fetch).
+#: What `xdg-open` shows without a tick: one file of a kind a viewer only displays, by a path from
+#: `/` or `~/` with no `:` in it (a word with one is an address, which a browser would fetch).
 _FOLDER = re.compile(r"[\w~./+@%,=-]+")
-_DOCUMENT = re.compile(
-    r"(?!-)[\w~.+@%,=-]*(?:/[\w.+@%,=-]+)*\.(?:md|txt|log|csv|pdf|png|jpe?g|gif|webp)", re.I
-)
+_DOCUMENT = re.compile(r"~?(?:/[\w.+@%,=-]+)+\.(?:md|txt|log|csv|pdf|png|jpe?g|gif|webp)", re.I)
+
+
+def _rooted(word: str) -> bool:
+    """From `/` or `~/`. A relative name is left out: KDE opens one that is no file in the folder as
+    `http://NAME`. So is `//host`, a share, and a `$(...)` that could print that start."""
+    return word.startswith(("/", "~/")) and not word.startswith(("//", "/SUBST"))
 
 
 def _is_folder(word: str) -> bool:
-    """A plain path from `/` or `~/` that ends in `/` or is a folder now. A relative word is left
-    out: it is not sure that every desktop takes `host.example/` for a folder."""
+    """A plain path that ends in `/` or is a folder now, and holds no credentials."""
     if not _FOLDER.fullmatch(word) or reads_credentials(word.rstrip("/") + "/"):
         return False
-    rooted = word.startswith(("/", "~/")) and not word.startswith("//")
-    return rooted and (word.endswith("/") or os.path.isdir(os.path.expanduser(word)))
+    return word.endswith("/") or os.path.isdir(os.path.expanduser(word))
 
 
 def _xdg_open(argv: Sequence[str]) -> str | None:
-    """READ_ONLY for `xdg-open notes/today.md`, and for a folder, which opens as a list of names. A
-    `$(...)` may fill in the name, not the start of it, where what it prints could make the word an
-    address."""
+    """READ_ONLY for `xdg-open ~/notes/today.md`, and for a folder, which opens as a list of names."""
     words = list(argv[1:])
-    if len(words) == 1 and _is_folder(words[0]):
-        return READ_ONLY
-    if len(words) != 1 or not _DOCUMENT.fullmatch(words[0]):
+    if len(words) != 1 or not _rooted(words[0]):
         return None
-    printed = words[0].find("SUBST")
-    return READ_ONLY if printed < 0 or "/" in words[0][:printed] else None
+    return READ_ONLY if _is_folder(words[0]) or _DOCUMENT.fullmatch(words[0]) else None
 
 
 _FIND_WRITES = frozenset(
