@@ -54,6 +54,7 @@ from .gates import (
     Verdict,
     VerifiedRollback,
 )
+from .gates.kept_keys import ask_before_using_kept
 from .gates.overwrites import ask_before_replacing
 from .gates.typed_addresses import ask_for_untyped_addresses
 from .gates.undo import unexpanded_glob
@@ -265,6 +266,7 @@ class Torra(StepRunner):
                 ask_for_untyped_addresses(verdict, plan.typed)
                 if step.kind not in ("remote_pull", "remote_push"):
                     ask_before_replacing(verdict, step.cwd, [s.verdict for s in plan.steps])
+            ask_before_using_kept(verdict, step.cwd, [(s.verdict, s.step.cwd) for s in plan.steps])
             escalate_remote_push(verdict, step.kind)
             self._judge_pull(verdict, step, plan.typed)
             undos = self.undo.for_step(step)

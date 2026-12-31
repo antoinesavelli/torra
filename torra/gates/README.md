@@ -35,6 +35,7 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 | `opened_lists.py` | `with_lists_opened`: a line with each `$(cat FILE)` replaced by the names a small list holds now (§2.105) |
 | `saved_lists.py` | Whether a line shows or copies files named only inside another file (`xargs cat < list`, `tar -T list`) |
 | `secret_folders.py` | Whether a line reads the files of a credentials folder without naming one: the whole folder (`tar cf k ~/.ssh`), from inside it (`cd ~/.ssh && cat *`), or through a list (`find ~/.ssh \| xargs cat`) |
+| `kept_keys.py` | `ask_before_using_kept`: a step that uses a file an earlier step of its plan, one that reads keys, may have written (`docs/INVARIANTS.md` §2.74) |
 | `whole_home.py` | Whether a line reads all of a home folder or its `.config`, keys included (`grep -r KEY ~`, `find ~ -type f \| xargs cat`, `cat ~/.*/*`) |
 | `unseen_values.py` | `LineValues`: whether a word holds only what the line itself shows, followed through its variables; `sent_words`: which words reach another machine, and so ask otherwise (`docs/INVARIANTS.md` §2.103). `ShellNames`: every value one shell text gives a name, for its redirects and arguments (§2.89) |
 | `expansions.py` | What `${NAME%.pub}`, `${NAME:-x}` and their like stand for when the line shows NAME's value; `printed_words`, `fillings`: the words a `$(...)` may print, tried in its place (`docs/INVARIANTS.md` §2.89) |

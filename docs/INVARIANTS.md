@@ -1186,22 +1186,23 @@ corrupted the file.
 ### 2.74 What a credential read is, what the audit file holds, what a hostile model field can do
 
 **Rule:**
-- `reads_credentials` also sees `key=value` operands (`dd if=.env`), shell globs that could expand to a
-  credential name (a pattern with under two literal characters is skipped), `/proc/*/environ`, shell and
+- `reads_credentials` also sees `key=value` operands (`dd if=.env`), globs that could expand to a
+  credential name (unless under two literal characters), `/proc/*/environ`, shell and
   database history, `terraform.tfstate`, `wp-config.php`, rclone, a `.pem` not named a certificate, `prod.env`, `credentials.json`, and the `~/.kube`, `~/.docker`, gcloud,
   azure and `gh` directories, in any case.
 - A `< file` redirect is checked the same way (`_context_findings`); a string constant naming a credential
   inside an inline `python -c` makes it ask; `printenv` with no names, or a secret-sounding name, asks.
 - So does showing or copying a file named in another (`xargs cat < list`, `cat x$(cat list)`): an earlier step
   can put keys there (`tests/test_saved_lists.py`; §2.105 opens some). So does reading all of home or `~/.config`,
-  but not by names no key has (`tests/test_whole_home.py`).
+  but not by names no key has (`tests/test_whole_home.py`). A later step that uses a file such a step may have
+  written asks too (`kept_keys.py`, `tests/test_kept_keys.py`).
 - `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before the write, one
   string at a time so a line-end pattern cannot eat a closing quote.
 - Every unbounded quantifier in `REDACTIONS` is bounded, and a `Cookie:` header is redacted mid-line as well
   as at line start.
 - A hostile task field (a path with a NUL byte or over 4096 characters, a non-string entry, a non-list
   `rollback`, an `estimated_seconds` too large for a float, a JSON integer past the parser's digit limit) is
-  a `TaskSpecError`/`ReplyError`, not a traceback.
+  a `TaskSpecError`/`ReplyError`.
 - `resume.load` tolerates a path the filesystem rejects, and `_pid_alive` a pid out of range.
 - `UndoGenerator.cleanup` clears its snapshot list, so a later plan cannot count a deleted copy.
 - Service restore never stops a unit whose state was `unknown`.
@@ -1210,7 +1211,7 @@ corrupted the file.
   status`, `arecord -l`, `hdparm -I/-i`, `xrandr --query`, `systemd-resolve --status`, `go version`,
   compiler `--version`, `python -m pip list`, and `fdisk`/`parted`/`sfdisk`/`sgdisk` when only listing.
 
-**Why:** A second pass over §2.66-2.73 found these, slow redaction patterns and fields that crashed the loop among them.
+**Why:** A second pass over §2.66-2.73 found these.
 **Guarded by:** `tests/test_pipeline.py::test_a_secret_in_the_request_or_a_steps_output_reaches_no_file_on_disk`,
 `tests/test_review_round_two.py`
 **See:** §2.62, §2.63, §2.72
