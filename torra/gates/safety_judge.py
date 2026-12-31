@@ -175,7 +175,12 @@ class CommandJudge:
         rules: list[tuple[bool, Callable[[], list[tuple[RiskLevel, str]]]]] = [
             (program == "rm", lambda: self._judge_rm(chars, flags, protected)),
             (program == "dd", lambda: self._judge_dd(argv)),
-            (program == "find", lambda: self._judge_find(argv, protected)),
+            (
+                program == "find",
+                lambda: self._judge_find(
+                    argv, protected, trust(rc.argv, self._protected_here) == READ_ONLY
+                ),
+            ),
             (program == "systemctl", lambda: self._judge_systemctl(argv)),
             (program == "git", lambda: self._judge_git(argv)),
             (
@@ -261,8 +266,11 @@ class CommandJudge:
         return []
 
     @staticmethod
-    def _judge_find(argv: list[str], protected: bool) -> list[tuple[RiskLevel, str]]:
-        if "-delete" in argv or "-exec" in argv:
+    def _judge_find(
+        argv: list[str], protected: bool, only_reads: bool
+    ) -> list[tuple[RiskLevel, str]]:
+        """`-exec` asks unless every command it runs only reads (`only_reads`: `trust` on the find)."""
+        if "-delete" in argv or ("-exec" in argv and not only_reads):
             return [
                 (
                     RiskLevel.CRITICAL if protected else RiskLevel.DANGEROUS,

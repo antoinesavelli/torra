@@ -16,6 +16,7 @@ import posixpath
 import re
 from collections.abc import Callable, Sequence
 
+from .find_runs import exec_clauses, without_exec
 from .git_specs import _subcommand_at
 from .options import OptionSpec, parse, subcommand_index
 from .program_basics import (
@@ -280,12 +281,22 @@ def _destinations(program: str, argv: Sequence[str]) -> list[str]:
     return (_last_operands(argv) if last else _operands(argv)) + options(argv)
 
 
+def _find_as_it_reads(
+    program: str, argv: Sequence[str], protected: Callable[[str], bool]
+) -> Sequence[str]:
+    """A `find` without its `-exec` clauses when each runs a command that only reads: `-exec wc -l {} +`
+    reads as `| xargs wc -l` does. Any other command leaves the find the writer it was."""
+    runs = exec_clauses(argv) or [] if program == "find" else []
+    reads = runs and all(trust(run, protected) == READ_ONLY for run in runs)
+    return without_exec(argv) if reads else argv
+
+
 def trust(argv: Sequence[str], protected: Callable[[str], bool]) -> str | None:
     """READ_ONLY, BOUNDED_WRITE, PROTECTED_WRITE (a known writer aimed at a system path), or None."""
     program = _program(argv[0]) if argv else None
     if program is None or "()" in argv[:2] or argv[0].endswith("()"):
         return None  # an unknown path, or a function definition hiding its body
-    verdict = _lookup(program, argv)
+    verdict = _lookup(program, _find_as_it_reads(program, argv, protected))
     if verdict == BOUNDED_WRITE and any(
         protected(d) or _unresolved(d) for d in _destinations(program, argv)
     ):

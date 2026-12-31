@@ -12,6 +12,7 @@ import re
 import shlex
 
 from .known_programs import REDIRECT_WORD
+from .opened_lists import with_lists_opened
 from .program_basics import names_git_dir
 from .quoting import join_continued_lines
 from .safety_judge import _GIT_DIR_WHY, CommandJudge
@@ -34,6 +35,8 @@ _SENDS_UNSEEN = (
     "a command's output or a variable"
 )
 
+_READS_A_LIST = "reads files named in a list torra does not open"
+_LIST_OPENED = "the list this line takes names from was opened, and the line judged with them"
 _NESTED_READING = "read with the quotes inside each `$(...)` or backtick span nested as bash does"
 
 __all__ = ["RiskLevel", "ResolvedCommand", "Verdict", "SafetyClassifier"]
@@ -155,9 +158,30 @@ class SafetyClassifier(CommandResolver, CommandJudge):
             return RiskLevel.DANGEROUS, f"redirect writes {target}: {_GIT_DIR_WHY}"
         return None
 
-    def classify(self, command: str, cwd: str | None = None) -> Verdict:
+    def classify(self, command: str, cwd: str | None = None, opens_lists: bool = False) -> Verdict:
         """Classify a command as it runs in `cwd`, a step's declared working directory (§2.98): the
-        strictest verdict of every way its heredocs (§2.97) and substitutions (§2.102) may be read."""
+        strictest verdict of every way its heredocs (§2.97) and substitutions (§2.102) may be read.
+        With `opens_lists`, a line that asks only for reading what a list names is judged with the
+        names the list holds now (§2.105); the caller vouches that nothing changes the list first."""
+        verdict = self._classify_line(command, cwd)
+        text = (command or "").strip()
+        asks_for_the_list = any(_READS_A_LIST in why for why in verdict.reasons)
+        opened = with_lists_opened(text, cwd) if opens_lists and asks_for_the_list else None
+        if opened is None:
+            return verdict
+        self.lists_opened = True
+        try:
+            as_written = self._classify_line(text, cwd)  # the list itself, and all the line does
+        finally:
+            self.lists_opened = False
+        as_named = self._classify_line(opened, cwd)  # the names, as if they were typed
+        if as_written.level != RiskLevel.SAFE or as_named.level != RiskLevel.SAFE:
+            return verdict
+        as_written.reasons.append(f"NOTE: {_LIST_OPENED}")
+        return as_written
+
+    def _classify_line(self, command: str, cwd: str | None = None) -> Verdict:
+        """`classify` with no list opened."""
         text = (command or "").strip()
         self._declare_cwd(cwd)
         self.overwritten: list[str] = []
@@ -313,8 +337,8 @@ class SafetyClassifier(CommandResolver, CommandJudge):
             resolved, entries, text, xargs
         ):
             found.append((RiskLevel.DANGEROUS, "reads files from a folder that holds credentials"))
-        if reads_what_a_list_names(resolved, text, xargs):
-            found.append((RiskLevel.DANGEROUS, "reads files named in a list torra does not open"))
+        if not self.lists_opened and reads_what_a_list_names(resolved, text, xargs):
+            found.append((RiskLevel.DANGEROUS, _READS_A_LIST))
         if reads_all_of_home(resolved, [self.cwd or ".", *self.wrapper_dirs], text, xargs):
             found.append(
                 (RiskLevel.DANGEROUS, "reads all of a home folder or its .config, keys included")

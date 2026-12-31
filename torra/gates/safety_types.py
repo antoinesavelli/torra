@@ -38,6 +38,9 @@ class ResolvedCommand:
     source: str
     unwrapped_from: str = ""
     as_root: bool = False  # behind `sudo`, `doas` or `su -c` (docs/INVARIANTS.md §2.100)
+    #: Listed before the commands written ahead of it: a `$(...)`'s, a heredoc body's, or a guess at
+    #: what a `$(...)` prints. Which `cd` it follows is then not in the order of the list.
+    hoisted: bool = False
 
     @property
     def program(self) -> str:
@@ -46,9 +49,10 @@ class ResolvedCommand:
         return "python3" if re.fullmatch(r"python3\.[0-9]+", name) else name
 
     def to_dict(self) -> dict[str, Any]:
-        """Serializable dict form, for the audit trail: `as_root` stays out, so its format is unchanged."""
+        """Serializable dict form, for the audit trail: `as_root` and `hoisted` stay out, so its format
+        is unchanged."""
         d = asdict(self)
-        del d["as_root"]
+        del d["as_root"], d["hoisted"]
         d["program"] = self.program
         return d
 

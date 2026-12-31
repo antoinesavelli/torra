@@ -7,6 +7,7 @@ torra.gates.subcommand_specs (the options around a subcommand), torra.gates.prog
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 
 from .docker_checks import docker_looks
@@ -99,6 +100,23 @@ from .system_checks import (
     _sysctl,
     _torra,
 )
+
+#: What `xdg-open` shows without a tick: one file of a kind a viewer only displays, by a path with no
+#: `:` in it (a word with one is an address, which a browser would fetch).
+_DOCUMENT = re.compile(
+    r"(?!-)[\w~.+@%,=-]*(?:/[\w.+@%,=-]+)*\.(?:md|txt|log|csv|pdf|png|jpe?g|gif|webp)", re.I
+)
+
+
+def _xdg_open(argv: Sequence[str]) -> str | None:
+    """READ_ONLY for `xdg-open notes/today.md`. A `$(...)` may fill in the name, not the start of it,
+    where what it prints could make the word an address."""
+    words = list(argv[1:])
+    if len(words) != 1 or not _DOCUMENT.fullmatch(words[0]):
+        return None
+    printed = words[0].find("SUBST")
+    return READ_ONLY if printed < 0 or "/" in words[0][:printed] else None
+
 
 _FIND_WRITES = frozenset(
     {"-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"}
@@ -216,6 +234,7 @@ PREDICATES: dict[str, Callable[[Sequence[str]], str | None]] = {
     "pvs": allowing(LVM_REPORT),
     "vgs": allowing(LVM_REPORT),
     "xdg-user-dir": allowing(XDG_USER_DIR, names_a_user_dir),
+    "xdg-open": _xdg_open,
     "file": allowing(FILE),
     "hash": allowing(HASH),  # `hash -p PROG ls` makes a later `ls` run PROG
     "rg": allowing(RG),

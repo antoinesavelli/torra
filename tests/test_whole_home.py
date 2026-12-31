@@ -366,6 +366,67 @@ def test_one_apps_config_or_a_projects_own_still_runs(command: str) -> None:
     assert not SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd ~ && cat $(ls -A)",
+        "cd ~ && cat $(ls)",
+        "cd ~ && grep -r token $(ls)",
+        "cd ~; X=$(ls -A | head -3); cat $X",
+        "cd ~ && cat $(find . -maxdepth 1 -type f)",
+        "cd ~ && cat `ls -A`",
+        "cd /home/sam && cat $(ls -A)",
+        "bash -c 'cd ~ && cat $(ls -A)'",
+        "cat $(ls -A); cd ~",
+        "cd ~/budget && cd ~ && cat $(ls -A)",
+        "cd ~/budget && echo hi && cd ~ && cat $(ls -A)",
+        "cd /tmp && cat $(cd ~ && ls -A)",
+        "cd ~ && cat <(ls -A | xargs cat)",
+    ],
+)
+def test_a_nested_listing_is_placed_in_the_folder_the_line_has_entered(command: str) -> None:
+    """Started elsewhere, the `$(ls -A)` lists home: the line's own `cd` took it there."""
+    classify = SafetyClassifier().classify
+    assert classify(command, "/tmp/w").needs_confirmation
+    assert classify(command, "~").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'cd ~/budget && files=($(ls -1t | head -2)) && diff "${files[1]}" "${files[0]}"',
+        "cd ~/budget && cat $(ls -t | head -1)",
+        "cd ~/budget && cat `ls -A`",
+        "cd ~/budget && cat $(ls -A) | head",
+        "cd ~/budget && cd 2026 && cat $(ls -A)",
+        "cd ~/budget &&\n  cat $(ls -A)",
+    ],
+)
+def test_a_nested_listing_after_a_sure_cd_is_not_placed_in_home(command: str) -> None:
+    """Started in home, the listing still runs in the folder the line entered first."""
+    classify = SafetyClassifier().classify
+    assert not classify(command, "~").needs_confirmation
+    assert not classify(command, "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd ~/budget; cat $(ls -A)",
+        "cd ~/budget || cat $(ls -A)",
+        "cd ~/budget & cat $(ls -A)",
+        "cd ~/budget && echo hi; cat $(ls -A)",
+        "(cd ~/budget) && cat $(ls -A)",
+        "cd $D && cat $(ls -A)",
+        "cd -P ~/budget && cat $(ls -A)",
+        "cd ~/budget && pushd ~ && cat $(ls -A)",
+        "cd ~/budget && cat $(ls | head -1) && cd ~ && cat $(ls -A)",
+    ],
+)
+def test_a_cd_that_may_not_hold_leaves_the_listing_in_home(command: str) -> None:
+    assert SafetyClassifier().classify(command, "~").needs_confirmation
+
+
 @pytest.mark.parametrize("command", ["grep -r KEY .", "find . -type f | xargs cat", "cat .*/*"])
 def test_a_relative_read_asks_when_the_step_or_torra_is_in_home(
     command: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

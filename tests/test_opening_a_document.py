@@ -1,0 +1,60 @@
+"""`xdg-open` on one local document runs without a tick; an address, a program or a key file asks.
+
+Depends on: torra.gates.program_tables, torra.gates.safety.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from torra.gates import SafetyClassifier
+
+
+def _asks(command: str) -> bool:
+    return SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "xdg-open ~/journal/2026-12-30.md",
+        "xdg-open ~/journal/$(date +%Y-%m-%d).md",
+        "xdg-open report.PDF",
+        "xdg-open ./scans/page-1.jpeg",
+        "xdg-open /tmp/w/out.csv",
+    ],
+)
+def test_opening_one_local_document_runs_without_a_tick(command: str) -> None:
+    assert not _asks(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "xdg-open https://example.com/?q=secret",
+        "xdg-open https://example.com/a.md",
+        "xdg-open file:///etc/passwd.txt",
+        "xdg-open mailto:x@example.com",
+        "xdg-open notes.html",
+        "xdg-open drawing.svg",
+        "xdg-open run.desktop",
+        "xdg-open script.sh",
+        "xdg-open book.docx",
+        "xdg-open notes",
+        "xdg-open $(cat link).md",
+        "xdg-open $(echo http://x.example)/a.md",
+        "xdg-open `cat link`/a.md",
+        "xdg-open $NAME.md",
+        "xdg-open a.md b.md",
+        "xdg-open -x a.md",
+        "xdg-open --version",
+        "xdg-open",
+        'xdg-open "my notes.md"',
+        "xdg-open ~/docs/*.pdf",
+        "xdg-open ~/.ssh/id_rsa",
+        "xdg-open ~/.aws/credentials.txt",
+        "xdg-open .env.txt",
+    ],
+)
+def test_opening_anything_else_asks(command: str) -> None:
+    assert _asks(command)

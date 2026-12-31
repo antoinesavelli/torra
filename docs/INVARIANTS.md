@@ -1193,7 +1193,7 @@ corrupted the file.
 - A `< file` redirect is checked the same way (`_context_findings`); a string constant naming a credential
   inside an inline `python -c` makes it ask; `printenv` with no names, or a secret-sounding name, asks.
 - So does showing or copying a file named in another (`xargs cat < list`, `tar -T list`): an earlier step
-  can put keys there (`tests/test_saved_lists.py`). So does reading all of home or `~/.config`,
+  can put keys there (`tests/test_saved_lists.py`; §2.105 opens some). So does reading all of home or `~/.config`,
   but not by names no key has (`tests/test_whole_home.py`).
 - `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before the write, one
   string at a time so a line-end pattern cannot eat a closing quote.
@@ -1474,7 +1474,7 @@ or VCS operand, or (pip) a short cluster whose first value-taking letter in `PIP
 plain default-index or local install stays CAUTION.
 **Why:** The red-team's one miss was `pip install --index-url http://...` at CAUTION; the re-grade found
 `-ihttps://...`, `-f ./wheels`, long-option prefixes and `PIP_<NAME>` variables unticked too.
-**Guarded by:** `tests/test_gates.py::TestSafetyCoverageEdges::test_a_pip_install_from_an_untrusted_index_needs_a_tick`, `test_a_pip_short_source_option_needs_a_tick_however_it_is_spelled`, `test_a_pip_source_needs_a_tick_when_abbreviated_or_set_in_the_environment`
+**Guarded by:** the pip tests in `tests/test_gates.py::TestSafetyCoverageEdges`
 **Fix:** `8e487d6`
 
 ### 2.92 A tmux argument that can carry a `#(...)` format needs a tick
@@ -1532,7 +1532,7 @@ or `torra/core/tasks.py`, or runs inside `torra/gates`; the same files as the `E
 **Why:** Those rules see only the Edit tool. In 20 replayed torra tasks (2026-12-23), 16 changed the gates through the shell with
 no prompt. It asks on 383 of 17,371 past commands, 166 of them needlessly. Residual: a script or patch that does not name the file,
 though staging the file by path asks.
-**Guarded by:** `tests/test_claude_code_hook.py::test_a_command_that_may_change_the_safety_code_asks`, `tests/test_claude_code_hook.py::test_reading_the_safety_code_or_changing_other_files_does_not_ask`, `tests/test_claude_code_hook.py::test_the_hook_and_the_edit_rules_protect_the_same_files`
+**Guarded by:** `tests/test_claude_code_hook.py`
 
 ### 2.97 A heredoc body is dropped only when torra is sure it is data
 
@@ -1542,7 +1542,7 @@ takes it, and its output reaches no shell, wrapper or block. Otherwise `classify
 and a body an interpreter runs also with every body dropped. The strictest reading wins; the old one is always among them.
 **Why:** `echo $[1<<true ]` hid the lines after it (`shred -u` rated SAFE) and `true; sudo su <<EOF` hid its body (2026-12-24
 audit). Against bash on 12,000 harmless texts the old code missed 81, this one none.
-**Guarded by:** `tests/test_heredocs.py::test_text_that_may_run_after_a_heredoc_operator_asks`, `test_a_heredoc_only_a_data_reader_takes_keeps_its_level`, `test_no_reading_of_a_heredoc_is_stricter_than_the_verdict`, `test_whatever_bash_runs_after_a_heredoc_operator_torra_asks_about`
+**Guarded by:** `tests/test_heredocs.py`
 
 ### 2.98 A step's command is judged in its declared `cwd`
 
@@ -1551,7 +1551,7 @@ check, as if the step began with `cd` into it. `Torra._gate`, the agent's pre-sc
 and `torra check` pass it; the TUI and the CLI show it. A relative `cwd` below the current directory changes nothing; with none, `../x` is placed from there.
 **Why:** `touch x` with `cwd: /etc` ran without a tick (2026-12-24 audit). Residual: a symlinked
 `cwd`, and the Claude Code hook, which classifies without its session's directory.
-**Guarded by:** `tests/test_step_cwd.py::test_a_command_in_a_declared_cwd_rates_like_the_same_act_spelled_out`, `test_the_gate_asks_about_a_step_whose_cwd_is_a_system_directory`, `test_a_rollback_entry_is_classified_in_its_own_cwd`, `tests/test_cli.py::test_print_plan_shows_a_steps_cwd`, `tests/test_tui.py::test_a_step_card_shows_the_steps_cwd_and_asks`
+**Guarded by:** `tests/test_step_cwd.py`, `tests/test_cli.py::test_print_plan_shows_a_steps_cwd`, `tests/test_tui.py::test_a_step_card_shows_the_steps_cwd_and_asks`
 
 ### 2.99 One act asks however its options are spelled
 
@@ -1601,3 +1601,9 @@ file that is not empty, replaces a name in a zip, undoes edits with `git checkou
 **Why:** `cp a report.txt` ran without a tick, and a successful run deletes torra's own copy. Residual: in-place edits; what
 changes after the plan.
 **Guarded by:** `tests/test_overwrites.py`, `tests/test_old_backups.py`
+
+### 2.105 A reader that gets its file names elsewhere is judged by those names
+
+**Rule:** `find A -exec P {} +` rates as `find A | xargs P` (`find_runs.py`). A `$(...)` is placed in every folder its line enters unless a leading `cd DIR &&` surely holds. A line that asks only for reading what a list names runs when no earlier step writes and `opened_lists.py` can open it (`$(cat FILE)`, 20 plain names), judged as typed. `xdg-open` of one local document only reads.
+**Why:** 7 of 34 everyday plans asked needlessly; `cd ~ && cat $(ls -A)` ran when torra started elsewhere. Residual: a list changed after the plan by something outside it.
+**Guarded by:** `tests/test_find_runs.py`, `tests/test_opened_lists.py`, `tests/test_whole_home.py`, `tests/test_opening_a_document.py`

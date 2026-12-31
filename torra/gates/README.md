@@ -31,6 +31,8 @@ gate's own two halves -- and `__init__.py` re-exports every public name, so
 | `archive_names.py` | Whether unpacking a tar or zip would replace something: its names against the folder's |
 | `overwrites.py` | `ask_before_replacing`: a model's step that replaces a file already on the disk asks (`docs/INVARIANTS.md` §2.104) |
 | `old_backups.py` | `patch_backups`, `sed_backups`: the backup `patch` and `sed -i.bak` keep, whose older copy under that name is lost (`docs/INVARIANTS.md` §2.104) |
+| `find_runs.py` | `exec_clauses`, `without_exec`: the commands a `find -exec` runs, judged as `find ... \| xargs` is (`docs/INVARIANTS.md` §2.105) |
+| `opened_lists.py` | `with_lists_opened`: a line with each `$(cat FILE)` replaced by the names a small list holds now (§2.105) |
 | `saved_lists.py` | Whether a line shows or copies files named only inside another file (`xargs cat < list`, `tar -T list`) |
 | `secret_folders.py` | Whether a line reads the files of a credentials folder without naming one: the whole folder (`tar cf k ~/.ssh`), from inside it (`cd ~/.ssh && cat *`), or through a list (`find ~/.ssh \| xargs cat`) |
 | `whole_home.py` | Whether a line reads all of a home folder or its `.config`, keys included (`grep -r KEY ~`, `find ~ -type f \| xargs cat`, `cat ~/.*/*`) |

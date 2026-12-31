@@ -264,16 +264,54 @@ def _searches_home(rc: ResolvedCommand, folder: str) -> bool:
     )
 
 
-def _with_folders(
-    resolved: Sequence[ResolvedCommand], start: str
-) -> Iterator[tuple[ResolvedCommand, str]]:
-    """Each command with the folder the line is in by then."""
+#: A line that begins by entering folders, `cd DIR && cd DIR2 && ...`: what `&&` joins to them runs
+#: there, or not at all.
+_ENTERS = re.compile(r"\s*((?:cd\s+[\w~./+@%:,=][\w~./+@%:,=-]*\s*&&\s*)+)")
+#: What ends a list of commands joined by `&&`, quoted or not.
+_ENDS_LIST = re.compile(r"[;\n|]|(?<!&)&(?!&)")
+_OPENERS = ("$(", "`", "<(", ">(")
+_MOVES = ("cd", "pushd", "popd")
+
+
+def _entered_first(text: str, start: str, moves: int) -> str | None:
+    """The folder a leading `cd DIR && ...` enters, when every `$(...)` of the line is joined to it by
+    `&&` and nothing else changes folder. None when that is not sure."""
+    chain = _ENTERS.match(text)
+    words = re.findall(r"cd\s+(\S+)", chain[1]) if chain else []
+    if chain is None or len(words) != moves:
+        return None
+    rest = text[chain.end() :]
+    ends = _ENDS_LIST.search(rest)
+    if ends and any(opener in rest[ends.start() :] for opener in _OPENERS):
+        return None
     folder = start
+    for word in words:
+        folder = _placed(folder, word)
+    return folder
+
+
+def _walked(resolved: Sequence[ResolvedCommand], start: str) -> list[tuple[ResolvedCommand, str]]:
+    """Each command with the folder the line is in by then, taking the list in its own order."""
+    folder = start
+    walked: list[tuple[ResolvedCommand, str]] = []
     for rc in resolved:
         if rc.program in ("cd", "pushd"):
             to = [w for w in _no_redirects(rc.argv[1:]) if w == "-" or not w.startswith("-")]
             folder = _placed(folder, to[0] if to else "~")
-        yield rc, folder
+        walked.append((rc, folder))
+    return walked
+
+
+def _with_folders(
+    resolved: Sequence[ResolvedCommand], start: str, text: str = ""
+) -> Iterator[tuple[ResolvedCommand, str]]:
+    """Each command with the folder it runs in. One listed ahead of where it is written (`hoisted`)
+    gets every folder the line is in, or the one `_entered_first` is sure of."""
+    walked = _walked(resolved, start)
+    sure = _entered_first(text, start, sum(rc.program in _MOVES for rc in resolved))
+    anywhere = [sure] if sure is not None else list(dict.fromkeys([start, *(f for _, f in walked)]))
+    for rc, folder in walked:
+        yield from ((rc, place) for place in (anywhere if rc.hoisted else [folder]))
 
 
 def _shows_only_names(rc: ResolvedCommand, globbed: bool) -> bool:
@@ -295,7 +333,9 @@ def reads_all_of_home(
         here = os.getcwd()
     except OSError:  # its folder was deleted, and holds nothing to read
         here = ""
-    placed = [pair for s in starts for pair in _with_folders(resolved, _placed(here, s))]
+    placed = [
+        pair for s in starts for pair in _with_folders(resolved, _placed(here, s), text.strip())
+    ]
     listed = any(
         _glob_takes_keys(_placed(folder, w))
         for words in LOOP_WORDS.findall(text)

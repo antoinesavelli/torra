@@ -22,6 +22,7 @@ from typing import NamedTuple
 
 from .assignments import UNSEEN, assigned_names, exported_names
 from .expansions import fillings, printed_words
+from .find_runs import exec_clauses
 from .heredocs import outside, surely_data
 from .nesting import Span, heredocs, join_lines, spans
 from .quoting import join_continued_lines, part_redirects, quote_states
@@ -86,6 +87,11 @@ def _opens_a_root_shell(popped: Sequence[str]) -> bool:
     )
 
 
+def _hoisted(commands: Sequence[ResolvedCommand]) -> list[ResolvedCommand]:
+    """Commands marked as listed ahead of where the line writes them."""
+    return [replace(rc, hoisted=True) for rc in commands]
+
+
 class CommandResolver:
     """Quotes, `VAR=value`, wrappers, `sh -c`, `$(...)` and base64 resolved to concrete argv lists."""
 
@@ -110,6 +116,7 @@ class CommandResolver:
         #: not surely data, "data" drops all. classify() judges each reading that differs (§2.97).
         self.heredoc_reading = "rule"
         #: Whether substitutions are read with bash's nesting of quotes instead of the flat reading (§2.102).
+        self.lists_opened = False  # judging a line whose list `classify` has opened (§2.105)
         self.nested = False
         self.heredocs_run = self.heredocs_unsure = False  # what the text just resolved held
         #: Every shell text resolve() parsed (the line, each `sh -c`/`eval`/`$(...)`/base64 payload) with
@@ -645,10 +652,11 @@ class CommandResolver:
         nested = self._resolve_words(expanded, depth, given)
         printed: dict[str, list[ResolvedCommand]] = {}
         nested += self._resolve_substitutions(joined, depth, given, printed)
-        usual = ahead + nested + resolved + self._next_rounds(uses, given, depth)
+        first = _hoisted(ahead + nested)
+        usual = first + resolved + self._next_rounds(uses, given, depth)
         more, only_printed = self._as_printed(joined, printed, depth, around, usual)
         self.only_printed = only_printed
-        return usual + more
+        return usual + _hoisted(more)
 
     def _written(self, words: list[str], given: ShellNames) -> list[str]:
         """One segment's command as written; `given` and `line` take in what the segment assigns."""
@@ -675,10 +683,19 @@ class CommandResolver:
         """What the segment runs under each reading of its names."""
         return [rc for argv in readings for rc in self._unwrap(argv, segment, depth)]
 
+    def _run_by_find(self, program: str, argv: list[str], segment: str) -> list[ResolvedCommand]:
+        """What a find's `-exec` runs. It takes its file names from the find, as a command behind
+        xargs does, so it is noted as fed."""
+        runs = exec_clauses(argv) or [] if program == "find" else []
+        out = [ResolvedCommand(run, segment, "find -exec") for run in runs]
+        self.line.fed += [(rc.program, rc.argv) for rc in out]
+        return out
+
     def _unwrap(self, argv: list[str], segment: str, depth: int) -> list[ResolvedCommand]:
         """The commands one segment runs: its `eval` or `sh -c` payload, or itself."""
         program = ResolvedCommand(argv, segment).program
         out: list[ResolvedCommand] = []
+        out += self._run_by_find(program, argv, segment)
         if program == "eval" and len(argv) > 1:
             out += [
                 replace(r, unwrapped_from="eval")

@@ -46,6 +46,7 @@ from .gates import (
     Clarifier,
     DecisionLog,
     ModelRouter,
+    RiskLevel,
     SafetyClassifier,
     StateVerifier,
     UndoAction,
@@ -255,7 +256,9 @@ class Torra(StepRunner):
         )
 
         for step in steps:
-            verdict = self.safety.classify(step.command, step.cwd)
+            # A list is opened only while no earlier step of the plan could have rewritten it.
+            untouched = all(s.verdict.level == RiskLevel.SAFE for s in plan.steps)
+            verdict = self.safety.classify(step.command, step.cwd, opens_lists=untouched)
             # Remote steps are torra-authored: their command text names no real
             # program, so their verdicts come from what they do instead.
             if plan.typed is not None:
