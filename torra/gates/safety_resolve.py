@@ -250,7 +250,9 @@ class CommandResolver:
                     out.insert(0, "su")  # `sudo -s` with no command is the shell `sudo su` opens
         # In front of a command (or `env`, `sudo`) an assignment reaches that command's environment.
         for name in names:
-            self._note_assignment(name, exported=bool(out) or wrapped)
+            # `IFS=, read -r a b` splits that one line of input and nothing after it.
+            if not (name == "IFS" and out[:1] == ["read"] and not wrapped):
+                self._note_assignment(name, exported=bool(out) or wrapped)
         return out or (["printenv"] if lists_env else [])  # `env` with no command prints everything
 
     def _note_assignment(self, name: str, exported: bool) -> None:

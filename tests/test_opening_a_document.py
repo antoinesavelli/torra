@@ -1,4 +1,4 @@
-"""`xdg-open` on one local document runs without a tick; an address, a program or a key file asks.
+"""`xdg-open` on one local document or folder runs without a tick; an address, a program or a key file asks.
 
 Depends on: torra.gates.program_tables, torra.gates.safety.
 """
@@ -22,6 +22,9 @@ def _asks(command: str) -> bool:
         "xdg-open report.PDF",
         "xdg-open ./scans/page-1.jpeg",
         "xdg-open /tmp/w/out.csv",
+        "xdg-open ~/Pictures/garden/",
+        "xdg-open /usr/share/",
+        "xdg-open /usr/share",
     ],
 )
 def test_opening_one_local_document_runs_without_a_tick(command: str) -> None:
@@ -54,6 +57,18 @@ def test_opening_one_local_document_runs_without_a_tick(command: str) -> None:
         "xdg-open ~/.ssh/id_rsa",
         "xdg-open ~/.aws/credentials.txt",
         "xdg-open .env.txt",
+        "xdg-open .",
+        "xdg-open /no/such/folder",
+        "xdg-open ~/.ssh",
+        "xdg-open ~/.ssh/",
+        "xdg-open https://example.com/",
+        "xdg-open ftp://x.example/pub/",
+        "xdg-open $(cat link)/",
+        "xdg-open notes/ more/",
+        "xdg-open notes/",
+        "xdg-open www.example.com/",
+        "xdg-open //example.com/share/",
+        'xdg-open "my notes/"',
     ],
 )
 def test_opening_anything_else_asks(command: str) -> None:

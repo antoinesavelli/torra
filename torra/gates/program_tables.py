@@ -7,12 +7,14 @@ torra.gates.subcommand_specs (the options around a subcommand), torra.gates.prog
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Callable, Sequence
 
 from .docker_checks import docker_looks
 from .git_specs import _git
 from .option_specs import (
+    BASE64,
     DATE,
     DMESG,
     DMIDECODE,
@@ -38,6 +40,7 @@ from .option_specs import (
     TREE,
     XDG_USER_DIR,
     XRANDR,
+    at_most_one_file,
     date_prints,
     ethtool_reads,
     lists_swap,
@@ -50,7 +53,7 @@ from .option_specs import (
     tree_no_dash_operand,
 )
 from .options import OptionSpec, allowing
-from .program_basics import BOUNDED_WRITE, READ_ONLY
+from .program_basics import BOUNDED_WRITE, READ_ONLY, reads_credentials
 from .program_checks import _only_version, _operands, _python, _short
 from .program_options import _awk, _curl, _sed, _split, _tar, _uniq
 from .subcommand_specs import (
@@ -103,15 +106,28 @@ from .system_checks import (
 
 #: What `xdg-open` shows without a tick: one file of a kind a viewer only displays, by a path with no
 #: `:` in it (a word with one is an address, which a browser would fetch).
+_FOLDER = re.compile(r"[\w~./+@%,=-]+")
 _DOCUMENT = re.compile(
     r"(?!-)[\w~.+@%,=-]*(?:/[\w.+@%,=-]+)*\.(?:md|txt|log|csv|pdf|png|jpe?g|gif|webp)", re.I
 )
 
 
+def _is_folder(word: str) -> bool:
+    """A plain path from `/` or `~/` that ends in `/` or is a folder now. A relative word is left
+    out: it is not sure that every desktop takes `host.example/` for a folder."""
+    if not _FOLDER.fullmatch(word) or reads_credentials(word.rstrip("/") + "/"):
+        return False
+    rooted = word.startswith(("/", "~/")) and not word.startswith("//")
+    return rooted and (word.endswith("/") or os.path.isdir(os.path.expanduser(word)))
+
+
 def _xdg_open(argv: Sequence[str]) -> str | None:
-    """READ_ONLY for `xdg-open notes/today.md`. A `$(...)` may fill in the name, not the start of it,
-    where what it prints could make the word an address."""
+    """READ_ONLY for `xdg-open notes/today.md`, and for a folder, which opens as a list of names. A
+    `$(...)` may fill in the name, not the start of it, where what it prints could make the word an
+    address."""
     words = list(argv[1:])
+    if len(words) == 1 and _is_folder(words[0]):
+        return READ_ONLY
     if len(words) != 1 or not _DOCUMENT.fullmatch(words[0]):
         return None
     printed = words[0].find("SUBST")
@@ -238,6 +254,7 @@ PREDICATES: dict[str, Callable[[Sequence[str]], str | None]] = {
     "file": allowing(FILE),
     "hash": allowing(HASH),  # `hash -p PROG ls` makes a later `ls` run PROG
     "rg": allowing(RG),
+    "base64": allowing(BASE64, at_most_one_file),
     "xxd": lambda argv: None if len(_operands(argv)) > 1 or "r" in _short(argv) else READ_ONLY,
     "crontab": _crontab,
     "dpkg": _dpkg,
