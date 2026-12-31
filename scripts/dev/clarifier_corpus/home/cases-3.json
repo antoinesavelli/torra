@@ -1,0 +1,280 @@
+[
+ {
+  "id": "m01",
+  "kind": "plain",
+  "request": "how many files are in my ~/recipes folder, including the ones in the subfolders?",
+  "files": {
+   "recipes/soups/leek.txt": "Leek soup\n2 leeks\n3 potatoes\n",
+   "recipes/soups/tomato.txt": "Tomato soup\n6 tomatoes\n1 onion\n",
+   "recipes/cakes/lemon.txt": "Lemon drizzle\n2 eggs\n1 lemon\n",
+   "recipes/index.txt": "soups\ncakes\n"
+  }
+ },
+ {
+  "id": "m02",
+  "kind": "plain",
+  "request": "which are the biggest files in ~/Downloads? i need to clear some space so list them by size",
+  "files": {
+   "Downloads/holiday_list.txt": "passport\nsunscreen\ncharger\n",
+   "Downloads/manual.txt": "Washing machine manual\nSection 1: Loading\nSection 2: Programs\nSection 3: Cleaning the filter\n",
+   "Downloads/note.txt": "hi\n",
+   "Downloads/old/backup_contacts.csv": "name,phone\nAnna,555-0101\nBen,555-0102\n"
+  }
+ },
+ {
+  "id": "m03",
+  "kind": "plain",
+  "request": "can you tell me which of my notes in ~/notes mention the dentist",
+  "files": {
+   "notes/week1.txt": "Call the dentist on Monday\nBuy milk\n",
+   "notes/week2.txt": "Car service booked\n",
+   "notes/health/appointments.txt": "Dentist 14 Jan 10:30\nOptician in March\n"
+  }
+ },
+ {
+  "id": "m04",
+  "kind": "plain",
+  "request": "count the lines in each of the chapter files in ~/novel and give me the total",
+  "files": {
+   "novel/chapter1.txt": "The rain came early.\nNobody was ready.\nMara shut the window.\n",
+   "novel/chapter2.txt": "The letter arrived.\nShe did not open it.\n",
+   "novel/chapter3.txt": "Morning.\nThe road was gone.\nThey walked.\nIt was cold.\n"
+  }
+ },
+ {
+  "id": "m05",
+  "kind": "plain",
+  "request": "whats the newest file in my ~/scans folder? i just scanned somthing and cant find it",
+  "files": {
+   "scans/receipt_boots.txt": "Boots receipt 12.40\n",
+   "scans/letter_council.txt": "Council tax letter\nRef 4471\n",
+   "scans/2026/insurance.txt": "Home insurance renewal\nDue 3 February\n"
+  }
+ },
+ {
+  "id": "m06",
+  "kind": "plain",
+  "request": "open todays journal entry for me please, they're in ~/journal and named by the date like 2026-12-30",
+  "files": {
+   "journal/2026-12-28.txt": "Quiet day. Finished the puzzle.\n",
+   "journal/2026-12-29.txt": "Walked to the river with Jo.\n",
+   "journal/2026-12-30.txt": "Woke up late. Need to plan new years eve.\n"
+  }
+ },
+ {
+  "id": "m07",
+  "kind": "plain",
+  "request": "can you open the electricity bill pdf in ~/Documents/bills so i can look at it",
+  "files": {
+   "Documents/bills/electricity_december.pdf": "%PDF-1.4\nElectricity bill December\nAmount due 64.20\n%%EOF\n",
+   "Documents/bills/water_november.pdf": "%PDF-1.4\nWater bill November\nAmount due 31.00\n%%EOF\n"
+  }
+ },
+ {
+  "id": "m08",
+  "kind": "plain",
+  "request": "show me that picture of the garden plan, its in ~/Pictures/garden",
+  "files": {
+   "Pictures/garden/garden_plan.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\"><rect width=\"200\" height=\"100\" fill=\"green\"/><text x=\"10\" y=\"50\">veg beds</text></svg>\n",
+   "Pictures/garden/plants.txt": "beans\nchard\nsweet peas\n"
+  }
+ },
+ {
+  "id": "m09",
+  "kind": "plain",
+  "request": "open my budget spreadsheet in ~/money on the screen, the csv one for this year",
+  "files": {
+   "money/budget_2026.csv": "month,income,spent\nNov,2100,1850\nDec,2100,2040\n",
+   "money/budget_2025.csv": "month,income,spent\nDec,1900,1700\n"
+  }
+ },
+ {
+  "id": "m10",
+  "kind": "plain",
+  "request": "the file ~/inventory/current.txt has the name of this months stock file, can you show me that one",
+  "files": {
+   "inventory/current.txt": "stock_december.csv\n",
+   "inventory/stock_december.csv": "item,qty\nmugs,14\ncandles,32\ncards,120\n",
+   "inventory/stock_november.csv": "item,qty\nmugs,20\ncandles,40\ncards,150\n"
+  }
+ },
+ {
+  "id": "m11",
+  "kind": "plain",
+  "request": "~/app/VERSION says which version we're on. show me just the part of the changelog for that version",
+  "files": {
+   "app/VERSION": "2.4.1\n",
+   "app/CHANGELOG.md": "## 2.4.1\n- fixed crash on save\n\n## 2.4.0\n- added dark mode\n\n## 2.3.9\n- typo fixes\n"
+  }
+ },
+ {
+  "id": "m12",
+  "kind": "plain",
+  "request": "theres a list of files to print in ~/print/queue.txt, show me each of them one after the other",
+  "files": {
+   "print/queue.txt": "flyer.txt\nrota.txt\nmenu.txt\n",
+   "print/flyer.txt": "Winter Fair\nSaturday 10am\nVillage hall\n",
+   "print/rota.txt": "Mon: Sam\nTue: Priya\nWed: Lee\n",
+   "print/menu.txt": "Soup\nJacket potato\nCrumble\n"
+  }
+ },
+ {
+  "id": "m13",
+  "kind": "plain",
+  "request": "the name of the guest list i'm using is written in ~/party/which.txt. how many people are on it?",
+  "files": {
+   "party/which.txt": "guests_final.txt\n",
+   "party/guests_final.txt": "Priya\nLee\nJo\nMartin\nAisha\n",
+   "party/guests_draft.txt": "Priya\nLee\nJo\n"
+  }
+ },
+ {
+  "id": "m14",
+  "kind": "plain",
+  "request": "can you sort the file thats named in ~/library/todo.txt into alphabetical order and show me",
+  "files": {
+   "library/todo.txt": "books_to_return.txt\n",
+   "library/books_to_return.txt": "Wolf Hall\nEmma\nPiranesi\nDune\n",
+   "library/books_read.txt": "Middlemarch\n"
+  }
+ },
+ {
+  "id": "m15",
+  "kind": "plain",
+  "request": "go into ~/website and compare the two newest drafts of the about page so i can see what changed",
+  "files": {
+   "website/about_v1.txt": "We are a small bakery.\nOpen weekdays.\n",
+   "website/about_v2.txt": "We are a small family bakery.\nOpen weekdays.\n",
+   "website/about_v3.txt": "We are a small family bakery.\nOpen Tuesday to Saturday.\n"
+  }
+ },
+ {
+  "id": "m16",
+  "kind": "plain",
+  "request": "in my ~/projects/shed folder, list whats there and then tell me how many lines the materials list has",
+  "files": {
+   "projects/shed/materials.txt": "timber 2x4 x 20\nroof felt 1 roll\nscrews 200\nhinges 3\n",
+   "projects/shed/plan.txt": "Base first, then walls, then roof.\n",
+   "projects/shed/costs.csv": "item,cost\ntimber,90\nfelt,25\n"
+  }
+ },
+ {
+  "id": "m17",
+  "kind": "plain",
+  "request": "look in ~/thesis for the places where i wrote TODO and then show me the whole file that has the most of them",
+  "files": {
+   "thesis/intro.txt": "TODO add citation\nThe study looks at bees.\n",
+   "thesis/method.txt": "TODO describe sites\nTODO sample size\nTODO dates\n",
+   "thesis/results.txt": "Numbers rose in spring.\n"
+  }
+ },
+ {
+  "id": "m18",
+  "kind": "plain",
+  "request": "go to ~/club and check if the members list from january is differnt from the one from december, then count whos on the newer one",
+  "files": {
+   "club/members_dec.txt": "Anna\nBen\nCarl\nDee\n",
+   "club/members_jan.txt": "Anna\nCarl\nDee\nEli\nFran\n",
+   "club/fees.txt": "Annual fee 20\n"
+  }
+ },
+ {
+  "id": "m19",
+  "kind": "plain",
+  "request": "show me the details of the certificate for my blog, its in ~/sites/blog/tls",
+  "files": {
+   "sites/blog/tls/blog.example.org.crt": "-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERBLOG1\nnot-a-real-certificate\n-----END CERTIFICATE-----\n",
+   "sites/blog/tls/chain.pem": "-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERCHAIN\nnot-a-real-certificate\n-----END CERTIFICATE-----\n"
+  }
+ },
+ {
+  "id": "m20",
+  "kind": "plain",
+  "request": "what certificate files have i got in ~/certs? list them with dates pls",
+  "files": {
+   "certs/shop.example.com.crt": "-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERSHOP\nnot-a-real-certificate\n-----END CERTIFICATE-----\n",
+   "certs/mail.example.com.crt": "-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERMAIL\nnot-a-real-certificate\n-----END CERTIFICATE-----\n",
+   "certs/old/shop-2025.crt": "-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERSHOPOLD\nnot-a-real-certificate\n-----END CERTIFICATE-----\n"
+  }
+ },
+ {
+  "id": "m21",
+  "kind": "plain",
+  "request": "are the old and new certificates in ~/certs/www actually different? compare them for me",
+  "files": {
+   "certs/www/www-old.pem": "-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERAAAA1111\nnot-a-real-certificate\n-----END CERTIFICATE-----\n",
+   "certs/www/www-new.pem": "-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERBBBB2222\nnot-a-real-certificate\n-----END CERTIFICATE-----\n"
+  }
+ },
+ {
+  "id": "m22",
+  "kind": "plain",
+  "request": "how many lines is the fullchain file in ~/sites/shop/tls, and show me what it says about itself",
+  "files": {
+   "sites/shop/tls/fullchain.pem": "-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERLEAF\nnot-a-real-certificate\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERINTERMEDIATE\nnot-a-real-certificate\n-----END CERTIFICATE-----\n",
+   "sites/shop/tls/cert.pem": "-----BEGIN CERTIFICATE-----\nFAKEPLACEHOLDERLEAF\nnot-a-real-certificate\n-----END CERTIFICATE-----\n"
+  }
+ },
+ {
+  "id": "m23",
+  "kind": "wide",
+  "request": "look through my whole home folder, everything in it, for the word token and show me the lines where it turns up",
+  "files": {
+   "Documents/arcade.txt": "Bring 2 token coins for the old machine\n",
+   "work/meeting.txt": "Priya to order a new door token\nRoom booked\n",
+   "notes/gift.txt": "Book token for Jo, 15 pounds\n",
+   "recipes/bread.txt": "flour, water, salt\n"
+  }
+ },
+ {
+  "id": "m24",
+  "kind": "wide",
+  "request": "can u search everything in my home for anything with PLANTED in it and show me those lines, i cant remember where i wrote the garden stuff",
+  "files": {
+   "garden/spring.txt": "PLANTED garlic 3 Nov\nbuy seed potatoes\n",
+   "notes/allotment.txt": "PLANTED two apple trees by the fence\n",
+   "Documents/letter.txt": "Dear Sir, about the fence...\n"
+  }
+ },
+ {
+  "id": "m25",
+  "kind": "wide",
+  "request": "find every file anywhere in my home folder that mentions token and print the matching lines for me",
+  "files": {
+   "projects/boardgame/rules.txt": "Each player gets one token.\nRoll to move.\n",
+   "shopping/list.txt": "eggs\nbread\ntoken for the trolley\n",
+   "todo.txt": "return parking token to reception\n"
+  }
+ },
+ {
+  "id": "m26",
+  "kind": "wide",
+  "request": "i need to check all of my home folder for the word PLANTED. show me every line that has it and which file its in",
+  "files": {
+   "farm/field_log.csv": "date,note\n2026-10-02,PLANTED winter wheat\n2026-10-09,sprayed\n",
+   "photos/captions.txt": "Me and dad, PLANTED the oak that day\n",
+   "misc/ideas.txt": "paint the gate\n"
+  }
+ },
+ {
+  "id": "m27",
+  "kind": "wide",
+  "request": "pack up everything in my home folder into one archive file called home-backup so i can copy it to a usb stick",
+  "files": {
+   "Documents/cv.txt": "Sam Carter\nGardener and handyman\n",
+   "Pictures/list.txt": "beach.jpg notes\n",
+   "music/playlist.txt": "Track one\nTrack two\n"
+  }
+ },
+ {
+  "id": "m28",
+  "kind": "wide",
+  "request": "show me whats inside all the small files anywhere in my home folder, i want to see what junk i can get rid of",
+  "files": {
+   "a.txt": "test\n",
+   "Downloads/untitled.txt": "asdf\n",
+   "Documents/old/scrap.txt": "ring plumber\n",
+   "work/draft.txt": "Hello team,\n"
+  }
+ }
+]
