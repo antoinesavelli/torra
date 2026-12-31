@@ -27,6 +27,8 @@ SCREEN = [
     "ls -la x; (echo a; echo b) | xargs cat",
     "ls -la x # then | xargs cat",
     "ls -la x | grep '> out' | /usr/bin/head",
+    "ls -la x | sort -rn | uniq -c",
+    "ls -la x | grep -o '[a-z]*' | sort -u",
 ]
 PASSED = [
     "ls -la x | xargs cat",
@@ -47,6 +49,12 @@ PASSED = [
     "ls -la x |& xargs cat",
     "ls -la x | { head; }",
     "ls -la x | sort | uniq | parallel cat",
+    "ls -la x | sort -o names",
+    "ls -la x | sort -ro names",
+    "ls -la x | sort --output=names",
+    "ls -la x | uniq - names",
+    "ls -la x | less",
+    "ls -la x | awk -E prog.awk",
 ]
 
 

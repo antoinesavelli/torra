@@ -23,13 +23,15 @@ _NEXT = re.compile(
 _PROGRAM = re.compile(r"\s*([\w./+-]+)")
 #: Programs that print what is piped to them, or part of it, and do nothing else with it.
 _FILTERS = frozenset(
-    "head tail grep egrep fgrep cut sort uniq tr column nl cat tac rev less more fold".split()
+    "head tail grep egrep fgrep cut sort uniq tr column nl cat tac rev fold".split()
 )
+#: What turns one of them into a writer of a file: `sort -o FILE`, and a name of its own to `uniq`.
+_WRITES = {"sort": re.compile(r"\s(?:-[a-zA-Z]*o|--output)"), "uniq": re.compile(r"\s[^-\s]")}
 #: `wc` prints counts: no name gets past it.
 _COUNTS = frozenset({"wc"})
 _AWKS = frozenset({"awk", "gawk", "mawk"})
 #: What lets an `awk` run a command, read or write a file; and the one `sed` that only prints lines.
-_AWK_ACTS = re.compile(r"system|getline|[|>]|\s-f")
+_AWK_ACTS = re.compile(r"system|getline|[|>]|\s-[fEi]|--(?:file|exec|include|load)")
 _SED_PRINTS = re.compile(r"\s*sed\s+-n\s+(['\"]?)[\d,$]+p\1\s*")
 #: What opens and closes a group of commands: `( )`, `{ }`, a loop, an `if`, a `case`.
 _GROUPS = re.compile(r"[(){}]|\b(?:do|done|if|fi|case|esac)\b")
@@ -55,6 +57,8 @@ def _only_prints(name: str, words: str) -> bool:
     """Whether the program a pipe leads to only prints what it is sent."""
     if name in _AWKS:
         return not _AWK_ACTS.search(words)
+    if name in _WRITES and _WRITES[name].search(words.strip()):
+        return False
     return name in _FILTERS or name in _COUNTS or _SED_PRINTS.fullmatch(words) is not None
 
 
