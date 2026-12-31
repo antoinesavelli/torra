@@ -2,6 +2,8 @@
 
 torra judges a step by the names on its line. A list saved by an earlier step can hold any name, a
 private key's included, so reading what a list names asks. Listing or printing the names does not.
+The lines a search prints are such a list (`grep -rh KEY src | xargs cat`): they come from inside
+the files it went through. The names it prints (`grep -rl`) are not.
 
 Depends on: torra.gates.secret_folders (`READS_NO_FILE`), torra.gates.safety_types (`ResolvedCommand`).
 """
@@ -21,12 +23,28 @@ _NOT_FILES = READS_NO_FILE | frozenset("git ps systemctl journalctl rm mkdir tou
 _PATTERN_FIRST = frozenset("grep egrep fgrep rg sed awk gawk jq tr".split())
 
 _START = r"(?:^|[;(`\n]|&&|\|\||\b(?:do|then|else)\b)\s*"
+
+
+def _names_only(takes: str, names: str) -> str:
+    """A search told, by an option, to print file names or counts and no line. The words before
+    that option hold no quote (a quoted pattern may hold ` -l`) and end no command (`; ls -l`), and
+    none of them is the word another option takes (`-e -l`, `-- -l`): any long option, and a short
+    one ending in `takes`."""
+    taker = rf"(?:--[\w-]*|-(?!-)\w*[{takes}])[ \t]+"
+    bare = rf"(?:[ \t]+(?:{taker}[^\s|;&()`'\"]+|(?!{taker})[^\s|;&()`'\"]+))*?[ \t]+"
+    return rf"{bare}(?:-(?!-)[^\W{takes}]*[{names}]|--(?:files|count))"
+
+
 _PRINTER = (
     r"(?:(?:cat|head|tail|tac|sort|uniq|cut|sed|awk|tr|shuf|nl|jq|comm|paste)\b"
-    r"|grep\b(?![^|\n]*\s-\w*[lLrRc]))[^|;&()`\n]*"
+    # A search prints lines of the files it goes through, folders too, unless it prints names only.
+    rf"|[efz]?grep\b(?!{_names_only('efABCmdD', 'lLc')})"
+    rf"|rg\b(?!{_names_only('efgtTrABCmMj', 'lc')}))[^|;&()`\n]*"
 )
-#: A pipeline that starts by printing a file, up to its last `|`.
-_PRINTED_INTO = rf"{_START}{_PRINTER}(?:\|(?!\|)[^|;&()`\n]*)*\|\s*"
+#: The same run on names piped to it: `find . | xargs grep -h KEY`.
+_THROUGH_XARGS = r"\|\s*xargs\b[^|;&()`\n]*?\s"
+#: A pipeline that starts by printing a file, or goes through one that does, up to its last `|`.
+_PRINTED_INTO = rf"(?:{_START}|{_THROUGH_XARGS}){_PRINTER}(?:\|(?!\|)[^|;&()`\n]*)*\|\s*"
 _FROM = r"<\s*[^\s<(&]"
 #: `$(cat list)`, `` `sort list | head -1` ``, `$(<list)`.
 _PRINTED = rf"[\"']?(?:\$\(|`)\s*(?:{_PRINTER}|{_FROM})"
@@ -46,6 +64,9 @@ _USED_NAME = re.compile(r"\$\{?[#!]?(\w+)")
 _PACKS = re.compile(r"-?[a-zA-Z]*[cru][a-zA-Z]*|--(?:cr|app|up)[a-z]*")
 _TAR_LIST = re.compile(r"-(?!-)[a-zA-Z]*T(.*)", re.S)
 _LISTS = re.compile(r"--files0?-f[a-z0-9]*(?:=(.*))?", re.S)
+#: An option of a program in `_PATTERN_FIRST` that gives its pattern or script, or a file of them:
+#: then no other word is one. Alone (`-e`, `--regexp`), the next word is it.
+_GIVES_PATTERN = re.compile(r"-(?!-)[^\Wef]*[ef](.*)|--(?:regexp|file|expression)(=.*)?", re.S)
 
 
 def _listed_names(text: str) -> set[str]:
@@ -56,10 +77,29 @@ def _listed_names(text: str) -> set[str]:
     return names
 
 
+def _given(head: Sequence[str]) -> tuple[bool, list[str]]:
+    """Whether an option gives the pattern, and the words that are not that pattern."""
+    left: list[str] = []
+    given = taken = False
+    for word in head:
+        gives = None if taken else _GIVES_PATTERN.fullmatch(word)
+        if gives:
+            given = True
+        elif not taken:
+            left.append(word)
+        taken = gives is not None and not (gives[1] or gives[2])
+    return given, left
+
+
 def _files(rc: ResolvedCommand) -> list[str]:
-    """The words of a command that may be files it reads."""
-    words = [w for w in rc.argv[1:] if not w.startswith("-")]
-    return words[1:] if rc.program in _PATTERN_FIRST else words
+    """The words of a command that may be files it reads: no option, and not its pattern or script.
+    A lone `-` and every word after `--` are no options (`grep -- -x $(cat list)`)."""
+    words = list(rc.argv[1:])
+    cut = words.index("--") if "--" in words else len(words)
+    first = rc.program in _PATTERN_FIRST
+    given, head = _given(words[:cut]) if first else (False, words[:cut])
+    loose = [w for w in head if w == "-" or not w.startswith("-")] + words[cut + 1 :]
+    return loose[1:] if first and not given else loose
 
 
 def _own_lists(rc: ResolvedCommand) -> Iterator[str]:

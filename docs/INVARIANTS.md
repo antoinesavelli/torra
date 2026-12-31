@@ -1191,20 +1191,20 @@ corrupted the file.
   database history, `terraform.tfstate`, `wp-config.php`, rclone, a `.pem` not named a certificate, `prod.env`, `credentials.json`, and the `~/.kube`, `~/.docker`, gcloud,
   azure and `gh` folders, in any case.
 - A `< file` redirect is checked alike (`_context_findings`); a credential named in a string
-  of an inline `python -c` asks; `printenv` with no names, or a secret-sounding name, asks.
-- So does showing or copying a file named in another (`xargs cat < list`, `cat x$(cat list)`): an earlier step
+  of an inline `python -c` asks; `printenv` with no names or a secret-sounding name asks.
+- So does showing or copying a file named in another or in a search's lines (`xargs cat < list`, `cat x$(cat list)`): an earlier step
   can put keys there (`tests/test_saved_lists.py`; §2.105 opens some). So does reading all of home, `~/.config`
   or a folder or glob with a key, or packing one (`keys_on_disk.py`), unless by names no key has
   (`tests/test_whole_home.py`) or for a plain word no key there holds (`word_sought.py`). So does using a file such a step or an unknown program may have written
   (`kept_keys.py`, `tests/test_kept_keys.py`).
-- `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before the write, string
+- `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before writing, string
   by string so a line-end pattern cannot eat a closing quote.
-- Every unbounded quantifier in `REDACTIONS` is bounded, and a `Cookie:` header is also redacted mid-line.
-- A hostile task field (a path with a NUL byte or over 4096 characters, a non-string entry, a non-list
+- Every quantifier in `REDACTIONS` is bounded, and a `Cookie:` header is redacted mid-line too.
+- A hostile task field (a path with a NUL or over 4096 characters, a non-string entry, a non-list
   `rollback`, an `estimated_seconds` too large for a float, a JSON integer past the parser's digit limit) is
   a `TaskSpecError`/`ReplyError`.
-- `resume.load` tolerates a path the filesystem rejects, and `_pid_alive` a pid out of range.
-- `UndoGenerator.cleanup` clears its snapshot list, so a later plan cannot count a deleted copy.
+- `resume.load` tolerates a path the filesystem rejects and `_pid_alive` a pid out of range.
+- `UndoGenerator.cleanup` clears its snapshot list, so a later plan counts no deleted copy.
 - Service restore never stops a unit whose state was `unknown`.
 - More read-only diagnostics need no tick: `lsns lvs pvs vgs acpi glxinfo fc-list upower`, `swapon --show`,
   `zpool`/`zfs` queries, `rfkill list`, `ethtool` without its writing flags, `gsettings get`, `wpctl

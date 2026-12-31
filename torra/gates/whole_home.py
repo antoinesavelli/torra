@@ -272,11 +272,26 @@ def _searched(rc: ResolvedCommand, text: str = "") -> list[str] | None:
     return words and _or_here(words, text)
 
 
+def _operands(rc: ResolvedCommand) -> list[str]:
+    """The words of a command that are no option and no word an option takes. A lone `-` is one,
+    and so is every word after `--` (`grep -r -- -a ~`); a word an option took takes none itself
+    (`grep --include -A KEY ~`)."""
+    found: list[str] = []
+    taken = ended = False
+    for old, word in pairwise(rc.argv):
+        taken = not (taken or ended) and _is_value(rc, old, word)
+        if taken:
+            continue
+        if word == "--" and not ended:
+            ended = True
+        elif ended or word == "-" or not word.startswith("-"):
+            found.append(word)
+    return found
+
+
 def _named(rc: ResolvedCommand, text: str) -> list[str] | None:
     """The folders named for a command to go through, or None if it goes through none."""
-    words = [
-        w for old, w in pairwise(rc.argv) if not w.startswith("-") and not _is_value(rc, old, w)
-    ]
+    words = _operands(rc)
     if rc.program == "find":
         return _find_folders(rc.argv[1:])
     recurses = _recurses(rc.argv)

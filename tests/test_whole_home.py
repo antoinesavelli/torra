@@ -196,6 +196,14 @@ from torra.gates.whole_home import KEY_FILES
         "find ~ -path '*/.ssh/*' ! -path '*/.SSH/*' | xargs cat",
         r"find ~ -name '\.netrc' | xargs cat",
         "find ~ -name '.[!A-Z]etrc' | xargs cat",
+        # a pattern that is, or begins with, a dash: ran until 2026-12-31
+        "grep -r - ~",
+        "grep -r -- -a ~",
+        "grep -rh - ~ | head",
+        "grep -r -- - ~",
+        "rg -- -a ~",
+        # a word an option took takes none itself
+        "grep -r --exclude -A KEY ~",
     ],
 )
 def test_reading_all_of_home_asks(command: str) -> None:
@@ -332,6 +340,8 @@ def test_listing_home_or_reading_names_no_key_has_still_runs(command: str) -> No
         "tar cf k.tar -C ~ .",
         "cat ~/.config/*/*",
         "find ~/.config ~/proj -type f | xargs cat",
+        "grep -r - ~/.config",
+        "grep -r -- -a ~/.config",
     ],
 )
 def test_reading_or_packing_all_of_dot_config_asks(command: str) -> None:
