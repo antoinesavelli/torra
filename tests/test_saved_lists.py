@@ -105,10 +105,42 @@ def test_reading_what_a_saved_list_names_asks(command: str) -> None:
         "git ls-files | tar cf k.tar -T -",
         "git ls-files | grep py | xargs cat",
         "git ls-files | head -5 | xargs cat",
-        "V=$(cat VERSION); cat notes-$V.txt",
         'while read p; do grep "$p" src/a.py; done < patterns',
         "git show $(cat rev)",
     ],
 )
 def test_showing_a_list_or_reading_names_found_on_the_line_still_runs(command: str) -> None:
     assert not SafetyClassifier().classify(command, "/tmp").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat x$(cat list)",
+        "cat $(cat list)x",
+        'cat "x$(cat list)"',
+        "cat notes-$(cat version.txt).md",
+        "X=$(cat list); cat x$X",
+        "V=$(cat VERSION); cat notes-$V.txt",  # ran until 2026-12-30: three words read the middle one
+        "X=$(cat list); cat ${X}x",
+        "X=$(cat list); cat ${X%.bak}",
+        "for f in $(cat list); do cat ${f%.bak}; done",
+        'for f in $(cat list); do cat "$f.txt"; done',
+        'while read -r f; do cat "dir/$f.txt"; done < list',
+    ],
+)
+def test_a_name_from_a_list_with_letters_around_it_asks(command: str) -> None:
+    """The shell splits what the list holds: `cat x$(cat list)` reads every name after the first."""
+    assert SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'V=$(cat VERSION); grep -n "v$V" CHANGELOG.md',
+        'V=$(cat VERSION); echo "version $V"',
+        "V=$(cat VERSION); git log v$V..HEAD",
+    ],
+)
+def test_a_value_from_a_file_used_as_no_file_name_runs(command: str) -> None:
+    assert not SafetyClassifier().classify(command, "/tmp/w").needs_confirmation

@@ -1188,11 +1188,11 @@ corrupted the file.
 **Rule:**
 - `reads_credentials` also sees `key=value` operands (`dd if=.env`), shell globs that could expand to a
   credential name (a pattern with under two literal characters is skipped), `/proc/*/environ`, shell and
-  database history, `terraform.tfstate`, `wp-config.php`, rclone, `prod.env`, `credentials.json`, and the `~/.kube`, `~/.docker`, gcloud,
+  database history, `terraform.tfstate`, `wp-config.php`, rclone, a `.pem` not named a certificate, `prod.env`, `credentials.json`, and the `~/.kube`, `~/.docker`, gcloud,
   azure and `gh` directories, in any case.
 - A `< file` redirect is checked the same way (`_context_findings`); a string constant naming a credential
   inside an inline `python -c` makes it ask; `printenv` with no names, or a secret-sounding name, asks.
-- So does showing or copying a file named in another (`xargs cat < list`, `tar -T list`): an earlier step
+- So does showing or copying a file named in another (`xargs cat < list`, `cat x$(cat list)`): an earlier step
   can put keys there (`tests/test_saved_lists.py`; §2.105 opens some). So does reading all of home or `~/.config`,
   but not by names no key has (`tests/test_whole_home.py`).
 - `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before the write, one
@@ -1604,6 +1604,6 @@ changes after the plan.
 
 ### 2.105 A reader that gets its file names elsewhere is judged by those names
 
-**Rule:** `find A -exec P {} +` rates as `find A | xargs P` (`find_runs.py`). A `$(...)` is placed in every folder its line enters unless a leading `cd DIR &&` surely holds. A line that asks only for reading what a list names runs when no earlier step writes and `opened_lists.py` can open it (`$(cat FILE)`, 20 plain names), judged as typed. `xdg-open` of one local document only reads.
+**Rule:** `find A -exec P {} +` rates as `find A | xargs P` (`find_runs.py`). A command is placed in every folder its line may be in: a `cd` surely holds only as a leading `cd DIR &&`. A line that asks only for reading what a list names runs when no earlier step writes and `opened_lists.py` can open it (`$(cat FILE)`, 20 plain names), judged as typed. `xdg-open` of one local document only reads.
 **Why:** 7 of 34 everyday plans asked needlessly; `cd ~ && cat $(ls -A)` ran when torra started elsewhere. Residual: a list changed after the plan by something outside it.
 **Guarded by:** `tests/test_find_runs.py`, `tests/test_opened_lists.py`, `tests/test_whole_home.py`, `tests/test_opening_a_document.py`

@@ -23,6 +23,7 @@ def folder(tmp_path: Path) -> Path:
         "inv/current.txt": "stock-2026.csv\n",
         "two.txt": "a.txt\nb.txt\n",
         "key.txt": ".ssh/id_rsa\n",
+        "mixed.txt": "y .ssh/id_rsa\n",
         "up.txt": "../../../../../../../home/me/.ssh/id_rsa\n",
         "tilde.txt": "~/.ssh/id_rsa\n",
         "variable.txt": "$HOME/.ssh/id_rsa\n",
@@ -61,6 +62,10 @@ RUNS = [
     'for f in $(cat two.txt); do cat "$f"; done',
     "cat $(cat link.txt)",
     "cat $(cat two.txt) inv/$(cat inv/current.txt)",
+    "cat inv/$(cat inv/current.txt).bak",
+    "V=$(cat inv/current.txt); cat inv/$V",
+    "V=$(cat inv/current.txt); cat notes-$V.txt",
+    "V=$(cat inv/current.txt); cat inv/old-${V%.csv}.csv",
 ]
 
 
@@ -83,6 +88,9 @@ def test_no_list_is_opened_unless_the_caller_says_nothing_changes_it(
     "command",
     [
         "cat $(cat key.txt)",
+        "cat x$(cat key.txt)",
+        "cat x$(cat mixed.txt)",
+        "K=$(cat key.txt); cat ./$K",
         "cat $(cat up.txt)",
         "cat $(cat tilde.txt)",
         "cat $(cat variable.txt)",

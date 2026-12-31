@@ -269,49 +269,64 @@ def _searches_home(rc: ResolvedCommand, folder: str) -> bool:
 _ENTERS = re.compile(r"\s*((?:cd\s+[\w~./+@%:,=][\w~./+@%:,=-]*\s*&&\s*)+)")
 #: What ends a list of commands joined by `&&`, quoted or not.
 _ENDS_LIST = re.compile(r"[;\n|]|(?<!&)&(?!&)")
+#: What lets a later command run though the first `cd` failed: `;`, a new line, `||`, a lone `&`.
+_RUNS_ANYWAY = re.compile(r"[;\n]|\|\||(?<![&>|])&(?![&>])")
+_JOINED_LINES = re.compile(r"(&&|\|)[ \t]*\n\s*|\\\n")
 _OPENERS = ("$(", "`", "<(", ">(")
+#: Beyond this many folders a line may be in, home is taken to be one of them.
+_MOST_FOLDERS = 16
 _MOVES = ("cd", "pushd", "popd")
 
 
-def _entered_first(text: str, start: str, moves: int) -> str | None:
+def _entered_first(text: str, start: str, moves: int) -> tuple[str | None, bool]:
     """The folder a leading `cd DIR && ...` enters, when every `$(...)` of the line is joined to it by
-    `&&` and nothing else changes folder. None when that is not sure."""
+    `&&` and nothing else changes folder; None when that is not sure. And whether the whole line is so
+    joined, so that no command of it runs anywhere else."""
     chain = _ENTERS.match(text)
     words = re.findall(r"cd\s+(\S+)", chain[1]) if chain else []
     if chain is None or len(words) != moves:
-        return None
+        return None, False
     rest = text[chain.end() :]
     ends = _ENDS_LIST.search(rest)
     if ends and any(opener in rest[ends.start() :] for opener in _OPENERS):
-        return None
+        return None, False
     folder = start
     for word in words:
         folder = _placed(folder, word)
-    return folder
+    return folder, _RUNS_ANYWAY.search(_JOINED_LINES.sub(r"\1 ", rest).strip()) is None
 
 
-def _walked(resolved: Sequence[ResolvedCommand], start: str) -> list[tuple[ResolvedCommand, str]]:
-    """Each command with the folder the line is in by then, taking the list in its own order."""
-    folder = start
-    walked: list[tuple[ResolvedCommand, str]] = []
+def _walked(
+    resolved: Sequence[ResolvedCommand], start: str
+) -> list[tuple[ResolvedCommand, list[str]]]:
+    """Each command with the folders the line may be in by then, taking the list in its own order. A
+    `cd` may not take effect (`cd X &`, `(cd X)`, a folder that is not there), so the folders the
+    line was in before it stay possible."""
+    possible = [start]
+    walked: list[tuple[ResolvedCommand, list[str]]] = []
     for rc in resolved:
         if rc.program in ("cd", "pushd"):
             to = [w for w in _no_redirects(rc.argv[1:]) if w == "-" or not w.startswith("-")]
-            folder = _placed(folder, to[0] if to else "~")
-        walked.append((rc, folder))
+            entered = [_placed(folder, to[0] if to else "~") for folder in possible]
+            possible = list(dict.fromkeys(possible + entered))
+            if len(possible) > _MOST_FOLDERS:
+                possible = [*possible[:_MOST_FOLDERS], _placed(start, "~")]
+        walked.append((rc, possible))
     return walked
 
 
 def _with_folders(
     resolved: Sequence[ResolvedCommand], start: str, text: str = ""
 ) -> Iterator[tuple[ResolvedCommand, str]]:
-    """Each command with the folder it runs in. One listed ahead of where it is written (`hoisted`)
-    gets every folder the line is in, or the one `_entered_first` is sure of."""
+    """Each command with every folder it may run in. A line that is one `cd DIR && ...` runs in DIR.
+    A command listed ahead of where it is written (`hoisted`) gets the folder `_entered_first` is sure
+    of, or every folder the line may be in."""
     walked = _walked(resolved, start)
-    sure = _entered_first(text, start, sum(rc.program in _MOVES for rc in resolved))
-    anywhere = [sure] if sure is not None else list(dict.fromkeys([start, *(f for _, f in walked)]))
-    for rc, folder in walked:
-        yield from ((rc, place) for place in (anywhere if rc.hoisted else [folder]))
+    sure, whole = _entered_first(text, start, sum(rc.program in _MOVES for rc in resolved))
+    anywhere = list(dict.fromkeys(folder for _, folders in walked for folder in folders))
+    for rc, folders in walked:
+        places = [sure] if sure is not None and (whole or rc.hoisted) else folders
+        yield from ((rc, place) for place in (anywhere if rc.hoisted and sure is None else places))
 
 
 def _shows_only_names(rc: ResolvedCommand, globbed: bool) -> bool:

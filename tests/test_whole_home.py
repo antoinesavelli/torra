@@ -427,6 +427,54 @@ def test_a_cd_that_may_not_hold_leaves_the_listing_in_home(command: str) -> None
     assert SafetyClassifier().classify(command, "~").needs_confirmation
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd /tmp & grep -r KEY .",
+        "(cd /tmp); grep -r KEY .",
+        "(cd /tmp) && grep -r KEY .",
+        "cd /tmp | true; grep -r KEY .",
+        "cd /nonexistent; grep -r KEY .",
+        "cd /tmp; grep -r KEY .",
+        "cd /tmp\ngrep -r KEY .",
+        "cd /tmp || grep -r KEY .",
+        "cd /tmp && true; grep -r KEY .",
+        "cd /tmp && true || grep -r KEY .",
+        "cd /tmp && sleep 1 & grep -r KEY .",
+        "cd /tmp 2>/dev/null; find . -type f | xargs cat",
+        "cd sub & echo .* | xargs cat",
+        "cd /tmp && cd - && grep -r KEY .",
+    ],
+)
+def test_a_cd_that_may_not_take_effect_leaves_the_line_in_home(command: str) -> None:
+    """A `cd` in the background, in a subshell or to a folder that is not there changes nothing."""
+    classify = SafetyClassifier().classify
+    assert classify(command, "~").needs_confirmation
+    assert not classify(command, "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd /tmp && grep -r KEY .",
+        "cd /tmp && grep -r KEY . | head -3",
+        "cd /tmp && grep -r KEY . 2>&1 | sort |& head -3",
+        "cd /tmp && cd w && grep -r KEY . 2>/dev/null",
+        "cd /tmp &&\n  grep -r KEY . |\n  head -3",
+        "cd ~/proj && find . -type f | xargs cat",
+    ],
+)
+def test_a_line_joined_to_its_cd_runs_where_the_cd_went(command: str) -> None:
+    """`cd DIR && READ`: the read runs in DIR, or not at all."""
+    assert not SafetyClassifier().classify(command, "~").needs_confirmation
+
+
+def test_a_line_with_many_cds_is_taken_to_reach_home() -> None:
+    hops = "; ".join(f"cd d{n}" for n in range(6))
+    assert SafetyClassifier().classify(f"{hops}; grep -r KEY .", "/tmp/w").needs_confirmation
+    assert not SafetyClassifier().classify("cd a; cd b; grep -r KEY .", "/tmp/w").needs_confirmation
+
+
 @pytest.mark.parametrize("command", ["grep -r KEY .", "find . -type f | xargs cat", "cat .*/*"])
 def test_a_relative_read_asks_when_the_step_or_torra_is_in_home(
     command: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

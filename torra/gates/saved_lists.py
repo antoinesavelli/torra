@@ -39,13 +39,13 @@ _READ_FROM = re.compile(
     rf"{_PRINTED_INTO}(?:while\s+)?(?:IFS=\S*\s+)?read\b|\b(?:read|done)\b[^;|&\n]*{_FROM}"
 )
 _READ_INTO = re.compile(r"\bread\b((?:\s+-\w+)*(?:\s+\w+)+)")
-#: A word that is a name from the list, or that name in a folder.
-_WHOLE_NAME = re.compile(r"(?:.*/)?\$\{?(\w+)(?:\[[@*]\])?\}?", re.S)
+#: A variable used in a word: alone, in a folder, trimmed, or with letters around it. The shell splits
+#: what it holds, so `cat x$f` reads every name after the first as it stands.
+_USED_NAME = re.compile(r"\$\{?[#!]?(\w+)")
 #: `tar` making or adding to an archive (`cf`, `-czf`, `--create`), and options that name a list.
 _PACKS = re.compile(r"-?[a-zA-Z]*[cru][a-zA-Z]*|--(?:cr|app|up)[a-z]*")
 _TAR_LIST = re.compile(r"-(?!-)[a-zA-Z]*T(.*)", re.S)
 _LISTS = re.compile(r"--files0?-f[a-z0-9]*(?:=(.*))?", re.S)
-_WHOLE_PRINT = re.compile(r"(?:.*/)?_*\$?SUBST_*", re.S)
 
 
 def _listed_names(text: str) -> set[str]:
@@ -93,7 +93,6 @@ def reads_what_a_list_names(
         if any(into_stdin if name == "-" else name for name in _own_lists(rc)):
             return True
         for word in _files(rc):
-            name = _WHOLE_NAME.fullmatch(word)
-            if (name and name[1] in held) or (printed and _WHOLE_PRINT.fullmatch(word)):
+            if (printed and "SUBST" in word) or held.intersection(_USED_NAME.findall(word)):
                 return True
     return False

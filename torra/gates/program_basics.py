@@ -19,7 +19,9 @@ _CREDENTIAL_NAME = re.compile(
     r"|secrets?\.(?:ya?ml|json|toml)|ssh_host_\w+_key|.+\.(?:key|p12|pfx|kdbx)|secring\.gpg"
     r"|\.(?:bash|zsh|psql|mysql|python)_history|terraform\.tfstate(?:\.backup)?|wp-config\.php"
     r"|rclone\.conf|environ|\.envrc|\.htpasswd|\.my\.cnf|\.s3cfg"
-    r"|(?!(?:.*[-_.])?public[-_.]key\.pem$)(?:.*[-_.])?(?:priv)?key\.pem"
+    # A `.pem` may hold a private key (`prod.pem`), unless its name says certificate or public key.
+    r"|(?!(?:(?!.*key).*[-_.])?(?:(?:full)?chain|(?:ca[-_]?)?(?:cert(?:ificate)?s?|bundle)|ca|crt"
+    r"|pub(?:lic)?(?:[-_.]key)?)\.pem$)[^\\^]+\.pem"
     r"|(?!(?:example|sample|template|dist|process|import\.meta)\.env$)[^\\^]+\.env"
     r"|(?:credentials|passwords?)\.(?:ya?ml|json|toml|ini|csv|txt)"
     r"|(?:client[-_]?secret|service[-_]?account).*\.json)$",
