@@ -11,6 +11,8 @@ import codecs
 import re
 import shlex
 
+from . import keys_on_disk
+from .keys_on_disk import key_on_disk
 from .known_programs import REDIRECT_WORD
 from .opened_lists import with_lists_opened
 from .program_basics import names_git_dir
@@ -339,10 +341,13 @@ class SafetyClassifier(CommandResolver, CommandJudge):
             found.append((RiskLevel.DANGEROUS, "reads files from a folder that holds credentials"))
         if not self.lists_opened and reads_what_a_list_names(resolved, text, xargs):
             found.append((RiskLevel.DANGEROUS, _READS_A_LIST))
-        if reads_all_of_home(resolved, [self.cwd or ".", *self.wrapper_dirs], text, xargs):
+        starts = [self.cwd or ".", *self.wrapper_dirs]
+        if reads_all_of_home(resolved, starts, text, xargs):
             found.append(
                 (RiskLevel.DANGEROUS, "reads all of a home folder or its .config, keys included")
             )
+        elif key := key_on_disk(resolved, starts, text, xargs):
+            found.append((RiskLevel.DANGEROUS, keys_on_disk.why(key)))
         fed = re.findall(r"(?<![<\d&])<\s*(?![<(])([^\s;|&<>()]+)", self._mask_quoted(text))
         if any(self._holds_credentials(f) for f in fed) or reads_from_inside(
             [ResolvedCommand(["<", *fed], text)], entries

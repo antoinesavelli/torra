@@ -13,7 +13,7 @@ from conftest import scripted
 from torra.agent import Agent
 from torra.core import MachineState, OllamaClient, TaskSpec
 from torra.gates import SafetyClassifier, StateVerifier
-from torra.gates.kept_keys import WHY, ask_before_using_kept
+from torra.gates.kept_keys import WHY, WHY_UNREAD, ask_before_using_kept
 from torra.pipeline import Torra
 
 
@@ -109,6 +109,51 @@ def test_a_step_that_uses_what_a_key_reading_step_saved_asks(
 
 @pytest.mark.parametrize(("first", "then"), LEAVES)
 def test_a_step_that_uses_something_else_runs(folder: Path, first: str, then: str) -> None:
+    assert not _asks(first, then)
+
+
+UNREAD = [
+    ("python3 tool.py > out.txt", "cat out.txt"),
+    ("python3 tool.py --out report.txt", "head report.txt"),
+    (
+        "python3 -c \"import shutil; shutil.copy(SRC, '/tmp/kept-new/k.txt')\"",
+        "cat /tmp/kept-new/k.txt",
+    ),
+    ("./tool --dump > notes/old.txt", "cat notes/old.txt"),
+    ("make report > build.log 2>&1", "tail build.log"),
+    ("bash run.sh | tee run.log", "grep -n error run.log"),
+    ("OUT=result.txt; node app.js > $OUT", "cat result.txt"),
+    ("awk -f prog.awk notes/old.txt > out.txt", "cat out.txt"),
+    ("./sort notes/old.txt > out.txt", "cat out.txt"),
+    ("sqlite3 app.db .dump > dump.sql", "head dump.sql"),
+]
+UNREAD_LEAVES = [
+    ("python3 tool.py > out.txt", "cat notes/old.txt"),
+    ("python3 tool.py > out.txt", "ls -l out.txt"),
+    ("python3 tool.py", "cat notes/old.txt"),
+    # The earlier step runs without a tick: nobody was asked about it.
+    ("git log > out.txt", "cat out.txt"),
+    # torra has a table for the program, and it runs no code: what it read is on its line.
+    ("sort -o out.txt notes/old.txt", "cat out.txt"),
+    ("curl -s https://example.com/x -o out.txt", "cat out.txt"),
+]
+
+
+@pytest.mark.parametrize(("first", "then"), UNREAD)
+def test_a_step_that_uses_what_an_unknown_program_may_have_written_asks(
+    folder: Path, first: str, then: str
+) -> None:
+    earlier = SafetyClassifier().classify(first)
+    verdict = SafetyClassifier().classify(then)
+    assert earlier.needs_confirmation and not verdict.needs_confirmation
+    ask_before_using_kept(verdict, None, [(earlier, None)])
+    assert verdict.reasons[0] == WHY_UNREAD
+
+
+@pytest.mark.parametrize(("first", "then"), UNREAD_LEAVES)
+def test_a_step_after_an_unknown_program_that_uses_something_else_runs(
+    folder: Path, first: str, then: str
+) -> None:
     assert not _asks(first, then)
 
 

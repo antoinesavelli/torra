@@ -1,10 +1,13 @@
 """Whether a line reads files from all of a home folder or its `.config`, the keys there among them.
 
 `grep -r KEY ~` and `find ~ -type f | xargs cat` name no key, yet print every one. A search limited to
-names no key has (`find ~ -name '*.py' | xargs cat`), and one that only lists names, still runs.
+names no key has (`find ~ -name '*.py' | xargs cat`), and one that only lists names, still runs. A folder
+named only by what may come to nothing (`grep -r KEY $D`) is taken to be the one the command is in, and an
+`ls -a` whose names go on hands on `.` and `..` too.
 
 Depends on: torra.gates.secret_folders, torra.gates.safety_types (`ResolvedCommand`), torra.gates.program_basics
-(brace lists), the redirect patterns of torra.gates.assignments and torra.gates.known_programs.
+(brace lists), torra.gates.handed_on (`goes_on`), the redirect patterns of torra.gates.assignments and
+torra.gates.known_programs.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from fnmatch import fnmatchcase
 from itertools import dropwhile, pairwise, takewhile
 
 from .assignments import REDIRECT
+from .handed_on import goes_on
 from .known_programs import REDIRECT_WORD
 from .program_basics import _brace_words
 from .safety_types import ResolvedCommand
@@ -29,6 +33,7 @@ KEY_FILES = tuple(
     .config/rclone/rclone.conf .config/gcloud/credentials.db .config/gcloud/credentials.json""".split()
 )
 _HOMES = ("/home/me", "/root")
+_SAMPLE = tuple(f"{home}/{key}" for home in _HOMES for key in KEY_FILES)
 #: Another user's home is read as this one, but not through a wildcard, which could match further.
 _ANY_HOME = re.compile(r"^/home/[^/*?\[]+(?=/|$)")
 _HOME_WORD = re.compile(r"(?:~[\w-]*|\$HOME|\$\{HOME\})(?=/|$)")
@@ -49,6 +54,8 @@ _ONLY_NAMES = {
 _GREP_NAMES = re.compile(r"-(?!-)[^efABCmdD]*[lLcq].*|--(?:files|count|quiet|silent)[a-z-]*")
 #: Programs that only list the names in the folders they are given.
 _LISTS = frozenset({"ls", "du", "tree"})
+#: `ls -a` and `ls -f` print `..` too: what takes their names is handed the folder above.
+_LS_ALL = re.compile(r"-(?!-)[a-zA-Z\d]*[af][a-zA-Z\d]*|--all")
 _NAMES = _LISTS | {"find", "fd", "fdfind"}
 #: What a number may follow and belong to (`-A 3`, `ls -w 80`); any other is a folder or the pattern.
 _TAKES_COUNT = re.compile(
@@ -183,12 +190,13 @@ def _patterns(argv: Sequence[str]) -> Iterator[str]:
                 yield from (p.rsplit("/", 1)[-1] for p in _brace_words(value))
 
 
-def _narrowed(rc: ResolvedCommand) -> bool:
-    """Whether a search is limited to names no key has."""
+def _narrowed(rc: ResolvedCommand, keys: Sequence[str] = _SAMPLE) -> bool:
+    """Whether a search is limited to names none of `keys` has: by default, one of each kind of key
+    under a home."""
     if rc.program == "find":
         tests = list(dropwhile(lambda w: w in _FIND_LINKS or w[:1] not in "-!(", rc.argv[1:]))
-        return not any(_Find(tests, f"{home}/{key}").shown for home in _HOMES for key in KEY_FILES)
-    names = {key.rsplit("/", 1)[-1] for key in KEY_FILES}
+        return not any(_Find(tests, key).shown for key in keys)
+    names = {key.rsplit("/", 1)[-1] for key in keys}
     patterns = list(_patterns(rc.argv))
     # A `grep` told first what to leave out reads all the rest, whatever `--include` adds.
     if not patterns or [m[1] for m in map(_CHOOSES.match, rc.argv) if m][:1] == ["exc"]:
@@ -234,8 +242,38 @@ def _recurses(argv: Sequence[str]) -> bool:
     )
 
 
-def _searched(rc: ResolvedCommand) -> list[str] | None:
+def _with_above(rc: ResolvedCommand, listed: list[str], text: str) -> list[str]:
+    """The folders listed, and for `ls -a` the one above each, which it prints as `..`, when what it
+    prints goes on."""
+    all_names = rc.program == "ls" and any(map(_LS_ALL.fullmatch, rc.argv[1:]))
+    if not all_names or not goes_on(rc, text):
+        return listed
+    # What takes the names reads `.` and `..` from where it is itself.
+    return [*(listed or ["."]), *(f"{w}/.." for w in listed or ["."]), ".", ".."]
+
+
+#: A word that is one expansion and nothing else, which may come to nothing: `$X`, `${X[@]}`, `$(...)`.
+_MAY_VANISH = re.compile(r"\$\{?(\w+|[@*])[^}]*\}?|SUBST")
+_LOOP_NAME = re.compile(r"\bfor\s+(\w+)\s+in\b")
+_NEVER_EMPTY = frozenset({"HOME", "PWD"})
+
+
+def _or_here(words: list[str], text: str) -> list[str]:
+    """`words`, and the folder the command is in when every one of them may come to nothing:
+    `grep -r KEY $D` with `$D` empty goes through where it is. A `for` loop's name is never empty."""
+    kept = _NEVER_EMPTY | set(_LOOP_NAME.findall(text))
+    gone = [m for m in map(_MAY_VANISH.fullmatch, words) if m and m[1] not in kept]
+    return [*words, "."] if words and len(gone) == len(words) else words
+
+
+def _searched(rc: ResolvedCommand, text: str = "") -> list[str] | None:
     """The folders a command goes through (none named is the one it is in), or None if it does not."""
+    words = _named(rc, text)
+    return words and _or_here(words, text)
+
+
+def _named(rc: ResolvedCommand, text: str) -> list[str] | None:
+    """The folders named for a command to go through, or None if it goes through none."""
     words = [
         w for old, w in pairwise(rc.argv) if not w.startswith("-") and not _is_value(rc, old, w)
     ]
@@ -243,7 +281,7 @@ def _searched(rc: ResolvedCommand) -> list[str] | None:
         return _find_folders(rc.argv[1:])
     recurses = _recurses(rc.argv)
     if rc.program in _LISTS or (rc.program == "diff" and recurses):
-        return _no_redirects(words)
+        return _with_above(rc, _no_redirects(words), text)
     if rc.program in ("rg", "fd", "fdfind") or (rc.program in _GREPS and recurses) or _no_index(rc):
         named = any(map(_PATTERN_OPTION.match, rc.argv))
         return _no_redirects(words) if named else _past_pattern(words)
@@ -254,9 +292,9 @@ def _no_index(rc: ResolvedCommand) -> bool:
     return rc.program == "git" and "--no-index" in rc.argv
 
 
-def _searches_home(rc: ResolvedCommand, folder: str) -> bool:
+def _searches_home(rc: ResolvedCommand, folder: str, text: str) -> bool:
     """Whether a command goes through all of a home folder, not limited to names no key has."""
-    paths = _searched(rc)
+    paths = _searched(rc, text)
     return (
         paths is not None
         and any(WHOLE_HOME.fullmatch(_placed(folder, p)) for p in paths or ["."])
@@ -359,7 +397,7 @@ def reads_all_of_home(
     )
     for rc, folder in placed:
         globbed = any(_glob_takes_keys(_placed(folder, w)) for w in rc.argv[1:])
-        found = globbed or _searches_home(rc, folder)
+        found = globbed or _searches_home(rc, folder, text)
         if found and not _shows_only_names(rc, globbed):
             return True
         listed |= found

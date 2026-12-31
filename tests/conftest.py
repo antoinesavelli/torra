@@ -16,6 +16,14 @@ from torra.core import MachineState, OllamaClient
 from torra.pipeline import Torra
 
 
+@pytest.fixture(autouse=True)
+def _no_key_files_on_this_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A line is rated the same on every machine: the check that looks on the disk for key files in
+    the folders a line names (`/tmp`, the folder the tests run in) finds none, unless a test puts the
+    real one back, as `tests/test_keys_on_disk.py` does."""
+    monkeypatch.setattr("torra.gates.safety.key_on_disk", lambda *_: None)
+
+
 def scripted(
     *replies: dict[str, Any], models: list[str] | None = None
 ) -> Callable[[str, dict[str, Any], float], dict[str, Any]]:

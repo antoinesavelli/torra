@@ -2,11 +2,14 @@
 
 A step that reads keys asks, and says so. Once ticked it may save what it read
 (`grep -r token ~ > found.txt`), and the step after it would show that file with no tick of its own.
+So may a step whose program torra does not know (`python3 tool.py > out.txt`): what it read is not
+on its line.
 This compares names. It looks at the disk only to tell a new name from an old one and a file from a
 folder, and never opens a file.
 
 Depends on: torra.gates.safety_types (ResolvedCommand, RiskLevel, Verdict), torra.gates.program_checks
-(`_operands`), torra.gates.whole_home (`_no_redirects`).
+(`_operands`), torra.gates.whole_home (`_no_redirects`), and the program tables of
+torra.gates.known_programs, torra.gates.program_tables and torra.gates.safety_tables.
 """
 
 from __future__ import annotations
@@ -16,13 +19,25 @@ import os
 import re
 from collections.abc import Iterator, Sequence
 
+from .known_programs import READ_ONLY_PROGRAMS, WRITER_PROGRAMS, _program
 from .program_checks import _operands
+from .program_tables import PREDICATES, SUBCOMMANDS
+from .safety_tables import INTERPRETERS
 from .safety_types import ResolvedCommand, RiskLevel, Verdict
 from .whole_home import _no_redirects
 
 #: What the reasons of a step that reads keys say (`safety.py`, `safety_judge.py`).
-_READS_KEYS = ("credentials", "keys included", "a list torra does not open")
+_READS_KEYS = ("credentials", "keys included", "a list torra does not open", "key file")
 WHY = "uses a file that an earlier step of this plan, one that reads keys, may have written"
+#: What the reason says of a program torra cannot vouch for, and those among the ones it has a table
+#: for that run code of their own: what such a program reads is not on its line.
+_UNKNOWN = re.compile(r"unrecognised program '([^']*)'")
+_RUNS_CODE = frozenset({*INTERPRETERS, "awk", "gawk", "cargo", "go", "java", "docker"})
+_TABLES = (READ_ONLY_PROGRAMS, PREDICATES, SUBCOMMANDS, WRITER_PROGRAMS)
+WHY_UNREAD = (
+    "uses a file that an earlier step of this plan, one whose program torra does not know, "
+    "may have written"
+)
 _HOME = re.compile(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)")
 #: A redirect at the start of a word, and the file a redirect in a line writes or reads.
 _REDIRECT = re.compile(r"^(?:\d*|&|\{\w+\})[<>]+[|&]?")
@@ -44,18 +59,36 @@ def ask_before_using_kept(
     verdict: Verdict, cwd: str | None, earlier: Sequence[tuple[Verdict, str | None]]
 ) -> None:
     """Make a step that would run without a tick ask when it uses a file that an earlier step of the
-    plan, one that reads keys, may have written. `earlier`: each step before it, with its folder."""
+    plan may have written: one that reads keys, or one whose program torra does not know. `earlier`:
+    each step before it, with its folder."""
     if verdict.needs_confirmation:
         return
-    kept = {name for old, folder in earlier if _reads_keys(old) for name in _kept(old, folder)}
-    if kept and any(_reaches(path, kept) for path in _used(verdict, cwd)):
-        verdict.level = RiskLevel.DANGEROUS
-        verdict.reasons.insert(0, WHY)
+    used = list(_used(verdict, cwd))
+    for told, why in ((_reads_keys, WHY), (_runs_unread, WHY_UNREAD)):
+        kept = {name for old, folder in earlier if told(old) for name in _kept(old, folder)}
+        if kept and any(_reaches(path, kept) for path in used):
+            verdict.level = RiskLevel.DANGEROUS
+            verdict.reasons.insert(0, why)
+            return
 
 
 def _reads_keys(verdict: Verdict) -> bool:
     return verdict.needs_confirmation and any(
         mark in why for why in verdict.reasons for mark in _READS_KEYS
+    )
+
+
+def _follows(rc: ResolvedCommand) -> bool:
+    """Whether what the command reads is on its line: torra has a table for it, and it runs no code."""
+    program = _program(rc.argv[0]) if rc.argv else None
+    return rc.program not in _RUNS_CODE and any(program in table for table in _TABLES)
+
+
+def _runs_unread(verdict: Verdict) -> bool:
+    """Whether the step asks for a program whose reading torra cannot follow."""
+    names = {name for why in verdict.reasons for name in _UNKNOWN.findall(why)}
+    return verdict.needs_confirmation and any(
+        rc.program in names and not _follows(rc) for rc in verdict.resolved
     )
 
 

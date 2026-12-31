@@ -452,8 +452,19 @@ BASE64 = OptionSpec(
 )
 
 
+#: A redirect, its file glued on (`<in`, `2>err`) or in the next word (`<`, `>>`).
+_REDIRECT = re.compile(r"\d*(?:<<<|<|>>?|&>>?)(.*)", re.S)
+
+
 def at_most_one_file(parsed: Parsed) -> bool:
-    return len(_operands(parsed)) <= 1
+    """One name at most, beside redirects. A quoted `<` or `>` is a second name to base64, at which it
+    stops; a real one is judged by the classifier itself."""
+    names, taken = 0, False
+    for word in _operands(parsed):
+        redirect = None if taken else _REDIRECT.fullmatch(word)
+        names += not taken and redirect is None
+        taken = redirect is not None and not redirect[1]
+    return names <= 1
 
 
 def names_a_user_dir(parsed: Parsed) -> bool:

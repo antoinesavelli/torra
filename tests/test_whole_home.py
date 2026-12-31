@@ -501,3 +501,41 @@ def test_a_deleted_current_folder_does_not_stop_the_check(
     gone.rmdir()
     assert not SafetyClassifier().classify("echo hello", "/tmp").needs_confirmation
     assert SafetyClassifier().classify("grep -r KEY ~", "/tmp").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd ~/proj\nX=$(ls -a | tail -n 4); grep -r KEY $X",
+        "cd ~/proj && ls -a | xargs grep -r KEY",
+        "cd ~/proj && ls -la | xargs cat",
+        "cd ~/proj && ls -f | xargs cat",
+        "cd ~/proj && ls --all | xargs cat",
+        "ls -a ~/proj | xargs cat",
+        "ls -a ~/proj | head -3 | xargs cat",
+        'ls -a ~/proj | while read f; do cat "$f"; done',
+        "cat $(ls -a ~/.config/app)",
+        "cat `ls -a ~/proj`",
+    ],
+)
+def test_a_listing_that_prints_the_folder_above_hands_on_home(command: str) -> None:
+    """`ls -a` prints `..`, so what takes its names is handed home from a folder right under it."""
+    assert SafetyClassifier().classify(command, "/tmp/w").needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd ~/proj && ls -A | xargs cat",
+        "cd ~/proj && ls -l | xargs cat",
+        "cd ~/proj && ls -la",
+        "ls -la ~/proj",
+        "ls -la ~/proj; cat $F",
+        "ls -la ~/proj || cat $F",
+        "ls -la ~/proj && wc -l $F",
+        "cd ~/proj/src && ls -a | xargs cat",
+        "cd ~/proj && tree -a | head",
+    ],
+)
+def test_a_listing_that_prints_no_folder_above_home_still_runs(command: str) -> None:
+    assert not SafetyClassifier().classify(command, "/tmp/w").needs_confirmation

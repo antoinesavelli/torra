@@ -1193,9 +1193,10 @@ corrupted the file.
 - A `< file` redirect is checked the same way (`_context_findings`); a string constant naming a credential
   inside an inline `python -c` makes it ask; `printenv` with no names, or a secret-sounding name, asks.
 - So does showing or copying a file named in another (`xargs cat < list`, `cat x$(cat list)`): an earlier step
-  can put keys there (`tests/test_saved_lists.py`; §2.105 opens some). So does reading all of home or `~/.config`,
-  but not by names no key has (`tests/test_whole_home.py`). A later step that uses a file such a step may have
-  written asks too (`kept_keys.py`, `tests/test_kept_keys.py`).
+  can put keys there (`tests/test_saved_lists.py`; §2.105 opens some). So does reading all of home, `~/.config`
+  or a folder or glob with a key (`keys_on_disk.py`), unless by names no key has
+  (`tests/test_whole_home.py`). So does using a file such a step or an unknown program may have written
+  (`kept_keys.py`, `tests/test_kept_keys.py`).
 - `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before the write, one
   string at a time so a line-end pattern cannot eat a closing quote.
 - Every unbounded quantifier in `REDACTIONS` is bounded, and a `Cookie:` header is redacted mid-line as well
@@ -1561,8 +1562,8 @@ mount as `-v/:/h`, `-itv` or `--mount`, `--pid host`, `--cap-add ALL`; `install 
 `sudo --chdir=DIR` (as a `cd`). A bare `env`, `export`, `set` or `declare`, and `echo "$API_KEY"`, ask as `printenv` does; so does curl
 to a spelled-out scheme other than http or https. So does `install`, `ln` or `rsync` whose destination an option or a redirect
 follows (`_last_operands`), and a redirect glued to a word (`cp a /etc>log`, `part_redirects`).
-**Why:** Each ran without a tick while its plain form asked (2026-12-24 audit).
-`install a ~/.bashrc 2>&1` did too, until 2026-12-28.
+**Why:** Each ran without a tick while its plain form asked (2026-12-24 audit);
+`install a ~/.bashrc 2>&1` did until 2026-12-28.
 **Guarded by:** `tests/test_same_act_spellings.py::test_one_act_asks_however_it_is_spelled`, `test_an_ordinary_neighbour_keeps_its_level`
 
 ### 2.100 A command run as root asks unless torra knows it only reads
@@ -1599,12 +1600,11 @@ step also asks for an address the operator never typed (`typed_addresses.py`).
 
 **Rule:** `overwrites.py` looks at the disk when a plan is made. A model's step that needs no tick asks if it writes whole a
 file that is not empty, replaces a name in a zip, undoes edits with `git checkout`, writes to a name the line does not show, unpacks a name the folder holds (`archive_names.py`), or keeps a backup under an older one's name (`old_backups.py`).
-**Why:** `cp a report.txt` ran without a tick, and a successful run deletes torra's own copy. Residual: in-place edits; what
-changes after the plan.
+**Why:** `cp a report.txt` ran without a tick, and a successful run deletes torra's own copy. Residual: in-place edits, later changes.
 **Guarded by:** `tests/test_overwrites.py`, `tests/test_old_backups.py`
 
 ### 2.105 A reader that gets its file names elsewhere is judged by those names
 
 **Rule:** `find A -exec P {} +` rates as `find A | xargs P` (`find_runs.py`). A command is placed in every folder its line may be in: a `cd` surely holds only as a leading `cd DIR &&`. A line that asks only for reading what a list names runs when no earlier step writes and `opened_lists.py` can open it (`$(cat FILE)` or a `while read` loop, 20 plain names), as typed. `xdg-open` of one document or folder by a path from `/` or `~/` only reads, as does `base64`. `IFS=` in front of `read` holds for it alone.
-**Why:** 7 of 34 everyday plans asked needlessly; `cd ~ && cat $(ls -A)` ran when torra started elsewhere. Residual: a list changed after the plan by something outside it.
+**Why:** 7 of 34 everyday plans asked needlessly. `cd ~ && cat $(ls -A)` ran when torra started elsewhere. Residual: a list changed later from outside.
 **Guarded by:** `tests/test_find_runs.py`, `tests/test_opened_lists.py`, `tests/test_whole_home.py`, `tests/test_opening_a_document.py`, `tests/test_env_and_git_dir.py`
