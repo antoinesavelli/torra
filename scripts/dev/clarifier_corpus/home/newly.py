@@ -1,4 +1,7 @@
-"""Which planned steps ask only since the rules under test: newly.py OUT.jsonl OLD_COPY_OF_TORRA
+"""Which planned steps ask only since the rules under test: newly.py OUT.jsonl OLD_COPY_OF_TORRA [--recorded]
+
+`--recorded` takes what torra said when it planned, in the case's own home, as today's answer: a rule that
+looks at the files on the disk cannot be asked again in an empty home.
 
 Writes OUT.jsonl.newly, a list of commands, for `run.py score`. The rule on replacing files is in both versions and is
 not counted here.
@@ -32,7 +35,9 @@ def asks(repo: str, steps: list[list[str | None]]) -> list[bool]:
 out = Path(sys.argv[1])
 rows = [json.loads(ln) for ln in out.read_text(encoding="utf-8").splitlines()]
 steps = [[s["run"], s["cwd"]] for r in rows for s in r["steps"]]
-now, before = asks(str(Path(__file__).resolve().parents[4]), steps), asks(sys.argv[2], steps)
+recorded = [s["asks"] for r in rows for s in r["steps"]]
+now = recorded if "--recorded" in sys.argv else asks(str(Path(__file__).resolve().parents[4]), steps)
+before = asks(sys.argv[2], steps)
 newly = [run for (run, _), a, b in zip(steps, now, before, strict=True) if a and not b]
 Path(f"{out}.newly").write_text(json.dumps(newly), encoding="utf-8")
 print(
