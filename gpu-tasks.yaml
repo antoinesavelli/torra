@@ -12,3 +12,12 @@ tasks:
     ollama_env: TORRA_OLLAMA_HOST
     model_env: TORRA_BENCH_MODEL
     reader: {run: [.venv/bin/python, scripts/dev/model_bench/read_results.py]}
+  - id: tests
+    kind: test
+    argv: [.venv/bin/python, scripts/dev/pastore_tests.py]
+    cwd: .
+    env: {}
+    needs: {cpus: 2, mem_gib: 2}
+    timeout: 15m
+    resumable: true
+    reader: {run: [.venv/bin/python, scripts/dev/pastore_tests.py, --read]}
