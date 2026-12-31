@@ -1,5 +1,7 @@
 # torra: status
 
+**Stage: live monitoring.** Per the owner, 2026-12-30. Its watcher and its alert route are not named yet.
+
 Single owner of dynamic status. Edit in place; nothing else restates it. Last updated 2026-12-30.
 
 **Phase: built, in use on the owner's workstation, in progress.** `main` is public on GitHub, with history since

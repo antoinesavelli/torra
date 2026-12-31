@@ -1,13 +1,15 @@
-"""Stage 7, report: the model's summary, the audit file and the telemetry record for one RunResult.
+"""Stage 7, report: unit states, the model's summary, the audit file and the telemetry record.
 
 Depends on: torra.agent (Agent), torra.gates (DecisionLog), torra.pipeline_types (RunResult,
-Stage), torra.telemetry (TaskLogger), torra.telemetry.scrub (redact_tree).
+Stage), torra.telemetry (TaskLogger), torra.telemetry.scrub (redact_tree),
+torra.unit_state (unit_lines).
 """
 
 from __future__ import annotations
 
 import json
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from .agent import Agent
@@ -15,6 +17,7 @@ from .gates import DecisionLog
 from .pipeline_types import RunResult, Stage
 from .telemetry import TaskLogger
 from .telemetry.scrub import redact_tree
+from .unit_state import unit_lines
 
 
 def safe_filename(task_id: str) -> str:
@@ -34,14 +37,24 @@ def safe_filename(task_id: str) -> str:
     return "".join(c if c.isalnum() or c in "-_." else "_" for c in task_id)
 
 
-def summarize(agent: Agent, decisions: DecisionLog, result: RunResult) -> str:
+def summarize(
+    agent: Agent, decisions: DecisionLog, result: RunResult, units: dict[str, str]
+) -> str:
     """The model's own account of what its steps found, requested only
     when a model actually authored this plan -- same rule as telemetry:
-    a failure here must never break the run it is reporting on."""
+    a failure here must never break the run it is reporting on. `units` is each
+    step's unit state, shown to the model with what the step printed."""
     assert result.plan is not None
+    results = []
+    for r in result.results:
+        if state := units.get(r.step_id):
+            state = f"Unit state torra read from systemd afterwards: {state}"
+            ran = f"The command exited without an error.\n{state}\n{r.output}"
+            r = replace(r, output=ran, error=f"{r.error}\n{state}")
+        results.append(r)
     try:
         return agent.summarize(
-            result.request, [sp.step for sp in result.plan.steps], result.results, result.plan.model
+            result.request, [sp.step for sp in result.plan.steps], results, result.plan.model
         )
     except Exception as exc:
         decisions.log(Stage.REPORT.value, "summary failed", f"{type(exc).__name__}: {exc}")
@@ -81,8 +94,20 @@ def finish(
     # ("your SSH keys are present and correctly configured") with zero
     # real evidence behind it, indistinguishable from a genuine
     # post-execution summary to the operator reading it.
-    if not dry_run and result.plan and result.plan.model and result.results:
-        result.summary = summarize(agent, decisions, result)
+    if not dry_run and result.plan and result.results:
+        # A declined step has a result too, but it never ran.
+        units = {
+            sp.step.step_id: "\n".join(lines)
+            for sp in result.plan.steps
+            if sp.approved and sp.result and (lines := unit_lines(sp.verdict.resolved))
+        }
+        # Steps that only acted on units and printed nothing leave the model nothing to add: given
+        # an unreadable state, devstral:24b reported that the restart had failed.
+        silent = all(r.ok and not r.output and r.step_id in units for r in result.results)
+        told = ""
+        if result.plan.model and not silent:
+            told = summarize(agent, decisions, result, units)
+        result.summary = "\n\n".join(filter(None, ["\n".join(units.values()), told]))
     # Live wire: docs/LIVE_WIRES.md §5.23
     result.decisions = decisions.trail()
 

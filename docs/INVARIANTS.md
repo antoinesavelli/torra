@@ -128,16 +128,16 @@ click after a real run would overwrite the outcome and write an audit record cla
 **Rule:** `pipeline_report.summarize()` (called once from `_finish()`) can only report: `Agent.summarize()`
 calls `ollama.chat(..., json_mode=False)` so the reply is plain text never fed through
 `_parse()`/`_extract_json()`, `_finish()` calls it only when `result.plan.model` is truthy (a hand-written
-task makes zero model calls), and a raised exception is caught and logged without flipping a completed run to
-failed.
-**Why:** It is the only place execution results are fed back to the model and sits next to §2.2; if its reply
-ever drives anything but a string shown to the operator it becomes the second code path this project keeps
-removing.
+task makes zero model calls), and a raised exception is logged, never failing the run. Unit states
+come from systemd (`unit_state.py`), never from silence.
+**Why:** It is the only place results go back to the model (§2.2); a reply that drives more than shown
+text is a second code path.
 **Guarded by:** `tests/test_agent.py::test_summarize_sends_step_output_as_plain_text_not_json`,
 `tests/test_agent.py::test_summarize_reports_a_failed_step_by_error_not_output`,
 `tests/test_pipeline.py::test_a_completed_run_gets_a_synthesized_summary`,
 `tests/test_pipeline.py::test_a_hand_written_plan_gets_no_summary_and_consults_no_model`,
-`tests/test_pipeline.py::test_a_failed_summarize_call_does_not_break_the_run`
+`tests/test_pipeline.py::test_a_failed_summarize_call_does_not_break_the_run`,
+`tests/test_unit_state.py::test_a_state_that_cannot_be_read_is_said_so`
 **See:** §2.2, `docs/agents/PLAYBOOKS.md` "Before adding any feature" question 2
 
 ### 2.12 Every filename built from `task_id` goes through `safe_filename`
@@ -1192,16 +1192,16 @@ corrupted the file.
   azure and `gh` folders, in any case.
 - A `< file` redirect is checked alike (`_context_findings`); a credential named in a string
   of an inline `python -c` asks; `printenv` with no names or a secret-sounding name asks.
-- So does showing or copying a file named in another or in a search's lines (`xargs cat < list`, `cat x$(cat list)`): an earlier step
+- So does showing or copying a file named in another or a search's lines (`xargs cat < list`, `cat x$(cat list)`): an earlier step
   can put keys there (`tests/test_saved_lists.py`; §2.105 opens some). So does reading all of home, `~/.config`
   or a folder or glob with a key, or packing one (`keys_on_disk.py`), unless by names no key has
   (`tests/test_whole_home.py`) or for a plain word no key there holds (`word_sought.py`). So does using a file such a step or an unknown program may have written
   (`kept_keys.py`, `tests/test_kept_keys.py`).
 - `telemetry/scrub.redact_tree` scrubs every string of the audit JSON at any depth before writing, string
-  by string so a line-end pattern cannot eat a closing quote.
-- Every quantifier in `REDACTIONS` is bounded, and a `Cookie:` header is redacted mid-line too.
+  by string so no line-end pattern eats a closing quote.
+- Every quantifier in `REDACTIONS` is bounded; a `Cookie:` header is redacted mid-line too.
 - A hostile task field (a path with a NUL or over 4096 characters, a non-string entry, a non-list
-  `rollback`, an `estimated_seconds` too large for a float, a JSON integer past the parser's digit limit) is
+  `rollback`, an `estimated_seconds` too big for a float, a JSON integer past the parser's digit limit) is
   a `TaskSpecError`/`ReplyError`.
 - `resume.load` tolerates a path the filesystem rejects and `_pid_alive` a pid out of range.
 - `UndoGenerator.cleanup` clears its snapshot list, so a later plan counts no deleted copy.

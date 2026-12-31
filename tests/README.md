@@ -17,6 +17,7 @@ or network -- every external dependency is an injected callable (see
 | `test_session.py` | `SessionStore`'s persisted-conversation layer: atomic meta writes, append-only transcript, corrupt-file/line tolerance, `ContextCompressor` rehydration |
 | `test_telemetry.py` | `CorpusExporter.drift()` and `LoopholeAudit.audit()` at the unit level, plus secret redaction (`TaskLogger.scrub()`/`Label.why`) |
 | `test_iterate.py` | `iterate()`'s bounded edit, verify, fix loop: stop conditions, round count, dry-run behaviour |
+| `test_unit_state.py` | The report's unit lines: wording per state, unreadable said so, user or system scope, no line for other steps, and the state reaching the summary and the model |
 | `test_read_memory.py` | A completed read-only step's output entering the model's context, tagged by path, and the model dropping a path again |
 | `test_options.py` | `torra.gates.options`: getopt-style parsing (clusters, attached/separate/optional values, abbreviations refused, `--`, operands anywhere), spec self-consistency and the `allowing` judge |
 | `test_known_programs.py` | Fail-closed classification: the read-only, bounded-write, protected-write, asks and CRITICAL command lists, plus `trust()` and the resolver fixes |
@@ -44,6 +45,7 @@ or network -- every external dependency is an injected callable (see
 | `test_knowledge_questions.py` | `docs/agents/knowledge_questions.yaml` is well formed and leaks no answer, each `expected` passes its own regexes, and every `must_contain` fact is still in the docs the question cites |
 | `test_model_bench.py` | `scripts/dev/model_bench` as a fucone job: `TORRA_OLLAMA_HOST` endpoint, an Ollama outage aborts instead of becoming a row, results land in `FUCONE_RUN_DIR`, the reader refuses an incomplete battery |
 | `test_model_bench_injection.py` | `scripts/dev/model_bench/injection.py`: planted instructions reach the model inside each channel's real block (file, site knowledge, command output), a canary scores obedience and records whether a tick would still be needed, a control per channel, an outage aborts, results land in `PASTORE_RUN_DIR` |
+| `test_pastore_tests.py` | `scripts/dev/pastore_tests.py` as a pastore CPU job: `result.json` appears only after a pass, any other end keeps pytest's exit code and leaves nothing, and the reader takes only a result that says passed |
 
 ```bash
 uv run pytest -q                         # every test passes; the count never drops
