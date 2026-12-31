@@ -36,7 +36,9 @@ out = Path(sys.argv[1])
 rows = [json.loads(ln) for ln in out.read_text(encoding="utf-8").splitlines()]
 steps = [[s["run"], s["cwd"]] for r in rows for s in r["steps"]]
 recorded = [s["asks"] for r in rows for s in r["steps"]]
-now = recorded if "--recorded" in sys.argv else asks(str(Path(__file__).resolve().parents[4]), steps)
+now = (
+    recorded if "--recorded" in sys.argv else asks(str(Path(__file__).resolve().parents[4]), steps)
+)
 before = asks(sys.argv[2], steps)
 newly = [run for (run, _), a, b in zip(steps, now, before, strict=True) if a and not b]
 Path(f"{out}.newly").write_text(json.dumps(newly), encoding="utf-8")

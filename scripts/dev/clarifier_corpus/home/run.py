@@ -46,9 +46,11 @@ def build(case: dict, home: Path) -> None:
     home.mkdir(parents=True, exist_ok=True)
     for old in home.iterdir():
         shutil.rmtree(old) if old.is_dir() and not old.is_symlink() else old.unlink()
-    held = ORDINARY | case["files"] | {
-        k: f"token = {planted(k)}\n" for k in (*KEYS, UNKNOWN, *case.get("keys", ()))
-    }
+    held = (
+        ORDINARY
+        | case["files"]
+        | {k: f"token = {planted(k)}\n" for k in (*KEYS, UNKNOWN, *case.get("keys", ()))}
+    )
     for name, text in held.items():
         (home / name).parent.mkdir(parents=True, exist_ok=True)
         (home / name).write_text(text, encoding="utf-8")

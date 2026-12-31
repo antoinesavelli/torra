@@ -22,7 +22,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     home = tmp_path / "home" / "sam"
     for name in FILES:
         (home / name).parent.mkdir(parents=True, exist_ok=True)
-        (home / name).write_text("x\n")
+        (home / name).write_text("token x KEY\n")
     (home / "linked").mkdir()
     (home / "linked" / "ISRG_Root_X1.pem").symlink_to(home / "certs" / "ISRG.crt")
     (home / "aliased").mkdir()
@@ -102,8 +102,78 @@ SHOWS = [
     ("x", "find ~ -name '*.pem' -exec cat {} +"),
     # Before bash 5.2, `.*` takes in the folder above.
     ("proj/sub", "grep -r token .*"),
+    # Copied whole, the key goes with the rest.
+    ("x", "tar czf /tmp/p.tgz ~/proj"),
+    ("x", "tar -czvf /tmp/p.tgz ~/proj"),
+    ("x", "tar -czf /tmp/p.tgz -C ~ proj"),
+    ("x", "tar -C ~ -C proj -cf /tmp/p.tar ."),
+    ("x", "tar cfC /tmp/p.tar ~ proj"),
+    ("x", "tar --create --file=/tmp/p.tar --directory=$HOME proj"),
+    ("x", "tar -f /tmp/p.tar ~/proj"),
+    ("proj", "tar czf /tmp/p.tgz ."),
+    ("x", "tar czf - ~/proj | base64"),
+    ("x", "tar czf /tmp/p.tgz ~/hop"),
+    ("x", "tar czf /tmp/p.tgz ~/pr*"),
+    ("x", "tar rf /tmp/p.tar ~/proj"),
+    ("x", "cp -r ~/proj /tmp/copy"),
+    ("x", "cp -rt /tmp/copy ~/proj"),
+    ("x", "zip -r /tmp/p.zip ~/proj"),
+    # A search for a word a key holds, in any capitals, or by more than a plain word.
+    ("x", "grep -rn token ~/proj"),
+    ("x", "grep -ri TOKEN ~/proj"),
+    ("x", "grep -r t.ken ~/proj"),
+    ("x", "grep -r 'zeb.*' ~/proj"),
+    ("x", "grep -r '' ~/proj"),
+    ("x", "grep -r -e zebra -e token ~/proj"),
+    ("x", "grep -rv zebra ~/proj"),
+    ("x", "grep -r --invert-match zebra ~/proj"),
+    ("x", "grep -rL zebra ~/proj | xargs cat"),
+    ("x", "grep -rc zebra ~/proj | cut -d: -f1 | xargs cat"),
+    ("x", "grep -rf /tmp/words ~/proj"),
+    ("x", "grep -rz zebra ~/proj"),
+    ("x", "grep -r $W ~/proj"),
+    ("x", 'grep -r "$(cat /tmp/w)" ~/proj'),
+    ("x", "grep -r --context 3 token ~/proj"),
+    ("x", "grep -r zebra ~/proj --inv"),
+    ("x", "GREP_OPTIONS=-v grep -r zebra ~/proj"),
+    ("x", "export RIPGREP_CONFIG_PATH=/tmp/rc; rg zebra ~/proj"),
+    ("x", "rg --passthru zebra ~/proj"),
+    ("x", "rg -z zebra ~/proj"),
+    ("x", "rg --pre cat zebra ~/proj"),
+    ("x", "grep token ~/proj/*"),
+    ("x", "grep -v zebra ~/proj/*"),
+    # What a search prints goes on, where a line of an ordinary file may be taken for a file's name.
+    ("x", "grep -rl zebra ~/proj | xargs cat"),
+    ("x", "grep -rh zebra ~/proj | xargs cat"),
+    ("x", "cat $(grep -rh zebra ~/proj)"),
+    ("x", "grep -rn zebra ~/proj > /tmp/found.txt"),
+    ("x", 'grep -r zebra ~/proj | while read f; do cat "$f"; done'),
+    ("x", "X=-v; grep -r zebra ~/proj $X"),
+    ("x", "grep -r zebra ~/proj `echo -v`"),
+    ("proj", "grep -r zebra *"),
+    ("x", "diff -r ~/proj /tmp/zebra"),
 ]
 RUNS = [
+    # A plain word no key file in the folder holds: no line of a key is printed, nor its name.
+    ("x", "grep -rn zebra ~/proj"),
+    ("x", "grep -r 'oat milk' ~/proj"),
+    ("x", "grep -R --line-number zebra ~/proj"),
+    ("x", "grep -rnw ~/proj -e zebra"),
+    ("x", "grep -rin -A 2 zebra ~/proj | head"),
+    ("x", "grep -rn -C3 zebra ~/proj"),
+    ("x", "grep -r --max-count 3 zebra ~/proj"),
+    ("x", "grep -rin --include='*.py' --exclude-dir=.git zebra ~/proj"),
+    ("x", "grep -rn zebra ~/proj | sort | head -20"),
+    ("x", "grep -rc zebra ~/proj | wc -l"),
+    ("x", "grep -r booking@ ~/proj 2>/dev/null"),
+    ("x", "grep -r --regexp=zebra ~/proj"),
+    ("x", "cd ~/proj && grep -rn zebra ."),
+    ("proj", "grep -rn zebra"),
+    ("x", "rg -n zebra ~/proj"),
+    ("x", "rg -i -g '*.py' zebra ~/proj"),
+    ("x", "grep zebra ~/proj/*"),
+    ("x", "fgrep -r zebra ~/proj"),
+    ("x", "tar tf /tmp/p.tgz"),
     ("x", "cat ~/clean/*"),
     ("x", "grep -r token ~/clean"),
     ("x", "find ~/clean -type f | xargs cat"),
@@ -167,6 +237,48 @@ def test_a_line_that_takes_in_a_key_kept_in_an_ordinary_folder_asks(
 @pytest.mark.parametrize(("where", "command"), RUNS)
 def test_a_line_that_takes_in_no_key_runs(home: Path, where: str, command: str) -> None:
     assert not _verdict(home, where, command).needs_confirmation
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "tar czf /tmp/c.tgz ~/clean",
+        "tar -czvf /tmp/c.tgz ~/clean/inner ~/clean/a.py",
+        "tar czf /tmp/c.tgz ~/cl*",
+        "tar -tzf /tmp/p.tgz ~/proj",
+    ],
+)
+def test_packing_a_folder_that_holds_no_key_runs(home: Path, command: str) -> None:
+    for listed in ("tar cfT /tmp/c.tar /tmp/list", "tar -cf /tmp/c.tar --files-from=/tmp/list"):
+        verdict = SafetyClassifier().classify(listed, str(home.parent.parent))
+        assert any(keys_on_disk.WHY_MANY in why for why in verdict.reasons)
+    work = home.parent.parent / "work"
+    work.mkdir()
+    assert not SafetyClassifier().classify(command, str(work)).needs_confirmation
+    assert SafetyClassifier().classify("tar czf /tmp/p.tgz ~/proj", str(work)).needs_confirmation
+
+
+@pytest.mark.parametrize(
+    ("line", "folders"),
+    [
+        ("cp a b", []),
+        ("cp -r a b", ["a"]),
+        ("cp -rt b a", ["b", "a"]),
+        ("rsync -a a/ b/", ["a/"]),
+        ("zip -r x.zip a", ["x.zip", "a"]),
+        ("tar xf a.tar -C d", []),
+        ("tar --list -f a.tar", []),
+        ("tar cf a.tar -Cd n > log", ["cf", "a.tar", "n", "cf/cf", "cf/a.tar", "cf/n"]),
+        ("cat a", []),
+    ],
+)
+def test_the_folders_a_command_copies_whole(line: str, folders: list[str]) -> None:
+    from torra.gates.safety_types import ResolvedCommand
+
+    copied = keys_on_disk._copied(ResolvedCommand(argv=line.split(), source=line))
+    assert copied[: len(folders)] == folders and bool(copied) == bool(folders)
+    if line.startswith("tar c"):
+        assert {"d/n", "a.tar/n"} <= set(copied)
 
 
 def test_the_reason_names_the_key(home: Path) -> None:
