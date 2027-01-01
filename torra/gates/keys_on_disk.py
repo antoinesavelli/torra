@@ -3,7 +3,8 @@
 `cat ~/proj/p*` beside a `prod.pem`, and `grep -r X ~/proj` over a `.env`, print a key, and
 `tar czf /tmp/p.tgz ~/proj` copies one. `whole_home` knows where keys are kept under a home; this
 looks on the disk for the ones kept anywhere else. It reads names, and opens a key file only to see
-whether it holds the word looked for by a search that prints to the screen (`word_sought`). It sees
+whether it holds the word looked for by a search that prints to the screen, or prints only the
+names of the files that hold it (`word_sought`). It sees
 the disk as it is when the line is rated: a path is where the disk says it is, through links and
 `..`. A folder with more names than it looks through asks, unless the search leaves out every kind
 of key by name.
@@ -38,7 +39,7 @@ from .whole_home import (
     _shows_only_names,
     _with_folders,
 )
-from .word_sought import Wanted, may_hold, sought
+from .word_sought import Wanted, may_hold, named_holding, sought
 
 #: What the reason says: the key found, or that the folder was too large to look through.
 WHY = "takes in a key file that is in its folder now"
@@ -269,9 +270,11 @@ def _command_key(
     """The key a command takes in, and whether it shows or copies what is in it, not its name."""
     if copied := _copied_key(rc, folder, memo):
         return copied, True
-    wanted = sought(rc, text)
-    # What a search prints may be taken for file names once it goes on: then any key counts.
-    wanted = None if wanted is None or goes_on(rc, text) else wanted
+    # What a search prints may be taken for file names once it goes on: then any key counts, but
+    # for a search that prints only the names of the files that hold its word.
+    plain, named = sought(rc, text), named_holding(rc, text)
+    # Where the output goes is looked at only for a search: it means going through the whole line.
+    wanted = plain if plain is named or not goes_on(rc, text) else named
     globbed = next(
         (
             key

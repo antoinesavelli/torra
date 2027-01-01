@@ -6,16 +6,23 @@ file in the folder is opened and looked through for it: one that does not hold i
 Nothing read is kept or put in a reason. A key file that is not plain text, is large, or will not
 open is taken to hold the word, and capitals are not told apart.
 
-Depends on: torra.gates.whole_home (which word belongs to an option), torra.gates.safety_tables
-(`EXPANSION`), torra.gates.safety_types (`ResolvedCommand`).
+`grep -rl deposit ~/proj` prints only the names of the files that hold the word, so what those
+names go on to (`| xargs head`) is handed no key file that does not hold it. The same for the one
+search a `find` gives every name to: `find ~/proj -type f -exec grep -l deposit {} +`.
+
+Depends on: torra.gates.whole_home (which word belongs to an option), torra.gates.find_runs (the
+command a `find` runs), torra.gates.safety_tables (`EXPANSION`), torra.gates.safety_types
+(`ResolvedCommand`).
 """
 
 from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterator
 from itertools import pairwise
 
+from .find_runs import exec_clauses
 from .safety_tables import EXPANSION
 from .safety_types import ResolvedCommand
 from .whole_home import _is_value
@@ -56,6 +63,8 @@ _PLAIN = re.compile(r"[A-Za-z0-9 _@:,=/%#.-]+")
 _GLOB = re.compile(r"[*?\[{]")
 #: Settings that add options the line does not show.
 _ADDS_OPTIONS = ("GREP_OPTIONS", "RIPGREP_CONFIG_PATH")
+#: What a `find` may do with a name besides handing it to its `-exec`: print it, or delete it.
+_FIND_ACTS = re.compile(r"-f?print.*|-f?ls|-delete")
 
 
 def _odd(kind: str, word: str, allowed: re.Pattern[str]) -> bool:
@@ -67,16 +76,23 @@ def _odd(kind: str, word: str, allowed: re.Pattern[str]) -> bool:
     return (_GLOB.search if kind == "value" else _GLOB.match)(word) is not None
 
 
-def _words(rc: ResolvedCommand, allowed: re.Pattern[str]) -> list[str] | None:
-    """The patterns a search is given, or None with a word not known to be harmless."""
-    named: list[str] = []
-    loose: list[str] = []
+def _kinds(rc: ResolvedCommand) -> Iterator[tuple[str, str, str]]:
+    """Each word of a search with what it is (an option, the value an option takes, or loose) and
+    the word before it."""
     kind = ""
     for before, word in pairwise(rc.argv):
         option = word.startswith("-") and word != "-"
         # A word an option took takes none itself: in `--include -A zebra`, `zebra` is the pattern.
         taken = kind != "value" and _is_value(rc, before, word)
         kind = "value" if taken else "option" if option else "loose"
+        yield kind, before, word
+
+
+def _words(rc: ResolvedCommand, allowed: re.Pattern[str]) -> list[str] | None:
+    """The patterns a search is given, or None with a word not known to be harmless."""
+    named: list[str] = []
+    loose: list[str] = []
+    for kind, before, word in _kinds(rc):
         if _odd(kind, word, allowed):
             return None
         if kind == "loose":
@@ -98,6 +114,28 @@ def sought(rc: ResolvedCommand, text: str) -> Wanted:
         return None
     any_of = (b"".join(b"." if c == "." else re.escape(c.encode()) for c in w) for w in words)
     return re.compile(b"|".join(any_of), re.IGNORECASE)
+
+
+def _run_by_find(rc: ResolvedCommand) -> ResolvedCommand:
+    """The one command a `find` hands every name to and does nothing else with, as it would be
+    typed without the names: `grep -l W` for `find DIR -exec grep -l W {} +`. Else `rc` itself."""
+    clauses = exec_clauses(rc.argv) if rc.program == "find" else None
+    if not clauses or len(clauses) != 1 or any(map(_FIND_ACTS.fullmatch, rc.argv)):
+        return rc
+    return ResolvedCommand(argv=[w for w in clauses[0] if w != "{}"], source=rc.source)
+
+
+def named_holding(rc: ResolvedCommand, text: str) -> Wanted:
+    """What a search looks for, when all it prints is the names of the files that hold it (`-l`):
+    then no file without it is named to whatever the names go on to."""
+    search = _run_by_find(rc)
+    wanted = sought(search, text)
+    # Every option is a known one by now, so an `l` in a short one is `-l` and no value.
+    lists = any(
+        kind == "option" and (word == "--files-with-matches" or (word[1] != "-" and "l" in word))
+        for kind, _, word in _kinds(search)
+    )
+    return wanted if lists else None
 
 
 def may_hold(path: str, wanted: Wanted) -> bool:

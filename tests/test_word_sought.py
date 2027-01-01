@@ -12,7 +12,7 @@ import pytest
 
 from torra.gates import word_sought
 from torra.gates.safety_types import ResolvedCommand
-from torra.gates.word_sought import may_hold, sought
+from torra.gates.word_sought import may_hold, named_holding, sought
 
 
 def _rc(line: str) -> ResolvedCommand:
@@ -134,3 +134,49 @@ def test_a_key_that_will_not_open_is_taken_to_hold_the_word(tmp_path: Path) -> N
     (tmp_path / "shut").write_text("nothing here\n")
     (tmp_path / "shut").chmod(0)
     assert may_hold(str(tmp_path / "shut"), sought(_rc("grep -r zebra proj"), ""))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "grep -rl zebra proj",
+        "grep -r --files-with-matches zebra proj",
+        "grep -rli -e zebra proj",
+        "grep -l -e -l proj",
+        "rg -l zebra proj",
+        "find proj -type f -exec grep -l zebra {} +",
+        "find proj -name *.py -exec grep -il zebra {} ;",
+    ],
+)
+def test_a_search_that_prints_only_the_names_of_files_that_hold_its_word(line: str) -> None:
+    assert named_holding(_rc(line), line) is not None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "grep -r zebra proj",
+        "grep -rn --line-number zebra proj",
+        "grep -rL zebra proj",
+        "grep -rc zebra proj",
+        "grep -rlv zebra proj",
+        "grep -r -e -l zebra proj",
+        "grep -r --include -l zebra proj",
+        "grep -rl zeb.*a proj",
+        "grep -rl $W proj",
+        "grep -rl --null zebra proj",
+        "find proj -type f",
+        "find proj -type f -exec grep zebra {} +",
+        "find proj -type f -exec grep -l zebra {} + -print",
+        "find proj -type f -exec grep -l zebra {} + -print0",
+        "find proj -type f -fprint /tmp/n -exec grep -l zebra {} +",
+        "find proj -type f -exec grep -l zebra {} + -exec cat {} +",
+        "find proj -type f -execdir grep -l zebra {} +",
+        "find proj -type f -exec grep -l zebra {} + -delete",
+        "find proj -type f -exec cat {} +",
+        "find proj -type f -exec grep -l zebra {}.bak ;",
+        "ls proj",
+    ],
+)
+def test_any_other_search_is_not_taken_to_name_only_files_that_hold_its_word(line: str) -> None:
+    assert named_holding(_rc(line), line) is None
