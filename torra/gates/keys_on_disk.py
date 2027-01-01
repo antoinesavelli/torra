@@ -4,15 +4,17 @@
 `tar czf /tmp/p.tgz ~/proj` copies one. `whole_home` knows where keys are kept under a home; this
 looks on the disk for the ones kept anywhere else. It reads names, and opens a key file only to see
 whether it holds the word looked for by a search that prints to the screen, or prints only the
-names of the files that hold it (`word_sought`). It sees
-the disk as it is when the line is rated: a path is where the disk says it is, through links and
-`..`. A folder with more names than it looks through asks, unless the search leaves out every kind
-of key by name.
+names of the files that hold it (`word_sought`). It sees the disk as it is when the line is rated:
+a path is where the disk says it is, through links and `..`. A folder with more names than it looks
+through asks, unless the search leaves out every kind of key by name. A `find` or `ls` whose names
+go on may name a link to a folder, and what takes the name may go in (`find DIR | xargs grep -r X`):
+the keys behind such a link count, unless the listing is kept to files or leaves the link out.
 
 Depends on: torra.gates.whole_home (the folders a line may be in, what a search goes through and
 which names it keeps), torra.gates.word_sought, torra.gates.handed_on (`goes_on`),
-torra.gates.program_basics (`reads_credentials`, brace lists), torra.gates.secret_folders,
-torra.gates.safety_types (`ResolvedCommand`).
+torra.gates.find_runs (a `find` without the commands it runs), torra.gates.program_basics
+(`reads_credentials`, brace lists), torra.gates.secret_folders, torra.gates.safety_types
+(`ResolvedCommand`).
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from collections.abc import Iterator, Sequence
 from fnmatch import fnmatchcase
 from itertools import islice, pairwise
 
+from .find_runs import without_exec
 from .handed_on import goes_on
 from .program_basics import _CREDENTIAL_LITERALS, _brace_words, reads_credentials
 from .safety_types import ResolvedCommand
@@ -65,6 +68,11 @@ _BY_PLACE = frozenset({"-path", "-ipath", "-wholename"})
 #: The searches that stay out of a folder reached through a link, unless an option sends them in.
 _STAYS_OUT = frozenset({"grep", "egrep", "fgrep", "rg", "find", "ls"})
 _GOES_IN = re.compile(r"-[a-zA-Z\d]*[RL][a-zA-Z\d]*|--dereference.*|--follow|-follow")
+#: The listings that print a link to a folder by its own name. What takes that name may go in:
+#: `grep -r` and `rg` follow a link they are given, though not one they come upon.
+_NAMES_LINKS = frozenset({"find", "ls"})
+#: With one of these a `find` told `-type f` may print a link all the same.
+_FIND_ELSE = frozenset({"-o", "-or", ",", "!", "-not", "-H"})
 #: `tar` told to read an archive, and told to make or add to one. Told neither, it is taken to pack.
 _TAR_READS = re.compile(r"-?[a-zA-Z]*[xt][a-zA-Z]*|--(?:extract|get|list)")
 _TAR_PACKS = re.compile(
@@ -169,16 +177,64 @@ def _looked(root: str, links: bool, memo: Memo) -> Keys:
     return memo[root, links]
 
 
-def _shown(rc: ResolvedCommand, word: str, root: str, memo: Memo, wanted: Wanted) -> str | None:
+def _hands_on_a_link(rc: ResolvedCommand) -> bool:
+    """Whether a listing may print a link to a folder: not a `find` kept to files or to folders."""
+    own = without_exec(rc.argv)  # not the words of a command it runs: `-exec grep -H W {} +`
+    kept = any(old == "-type" and kind in ("f", "d") for old, kind in pairwise(own))
+    return rc.program in _NAMES_LINKS and not (kept and _FIND_ELSE.isdisjoint(own))
+
+
+def _link_to(root: str, key: str) -> str:
+    """The first link on the way from `root` down to `key`."""
+    at = root
+    for part in os.path.relpath(key, root).split(os.sep):
+        at = os.path.join(at, part)
+        if os.path.islink(at):
+            break
+    return at
+
+
+def _behind_links(
+    rc: ResolvedCommand, root: str, start: str, memo: Memo, wanted: Wanted, keys: Sequence[str]
+) -> str | None:
+    """The first key that only a link to a folder under `root` leads to, for a listing whose names
+    go on. The listing's tests are on the link, which it names, not on what is behind it."""
+    if _through_links(rc) or not _hands_on_a_link(rc):
+        return None
+    more, many = _looked(root, True, memo)
+    if many:
+        return MANY if _may_keep_a_key(rc, _as_seen(start, root, root)) else None
+    return next(
+        (
+            key
+            for key in more
+            if key not in keys
+            and may_hold(key, wanted)
+            and not _narrowed(rc, [_as_seen(start, root, _link_to(root, key))])
+        ),
+        None,
+    )
+
+
+def _as_seen(start: str, root: str, path: str) -> str:
+    """A path under `root` as the line names it, untidied as `find` prints it, in a home that
+    stands for any."""
+    below = os.path.relpath(path, root)
+    return _ANY_HOME.sub("/home/me", start if below == "." else os.path.join(start, below))
+
+
+def _shown(
+    rc: ResolvedCommand, word: str, root: str, memo: Memo, wanted: Wanted, handed: bool
+) -> str | None:
     """The first key under `root` that a search through it is not limited away from, by its name
-    or by the word looked for."""
+    or by the word looked for. `handed`: it is a listing whose names go on to another command."""
     keys, many = _looked(root, _through_links(rc), memo)
     # `find` tests the path as it prints it: from the folder as the line names it.
     start = root if _GLOB.search(word) or word[:1] in "~$" else word
     if many and _may_keep_a_key(rc, _ANY_HOME.sub("/home/me", start)):
         return MANY
     seen = (_ANY_HOME.sub("/home/me", os.path.join(start, os.path.relpath(k, root))) for k in keys)
-    return next(
+    found = next(
         (
             key
             for key, path in zip(keys, seen, strict=False)
@@ -186,6 +242,9 @@ def _shown(rc: ResolvedCommand, word: str, root: str, memo: Memo, wanted: Wanted
         ),
         None,
     )
+    if found or many or not handed:
+        return found
+    return _behind_links(rc, root, start, memo, wanted, keys)
 
 
 def _roots(path: str) -> list[str]:
@@ -199,7 +258,7 @@ def _roots(path: str) -> list[str]:
 
 
 def _searched_key(
-    rc: ResolvedCommand, folder: str, memo: Memo, text: str, wanted: Wanted
+    rc: ResolvedCommand, folder: str, memo: Memo, text: str, wanted: Wanted, handed: bool
 ) -> str | None:
     """A key under a folder the command goes through."""
     paths = _searched(rc, text)
@@ -209,7 +268,7 @@ def _searched_key(
             key
             for word in words
             for root in _roots(_real(folder, word))
-            if (key := _shown(rc, word, root, memo, wanted))
+            if (key := _shown(rc, word, root, memo, wanted, handed))
         ),
         None,
     )
@@ -287,7 +346,8 @@ def _command_key(
     names_only = _shows_only_names(rc, globbed is not None)
     if names_only and not goes_on(rc, text):  # names that stay on the screen are handed to no one
         return None, False
-    found = globbed or _searched_key(rc, folder, memo, text, wanted)
+    # Past the line above, a command that shows only names hands them on.
+    found = globbed or _searched_key(rc, folder, memo, text, wanted, names_only)
     return found, found is not None and not names_only
 
 
